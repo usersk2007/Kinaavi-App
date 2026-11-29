@@ -272,7 +272,9 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
                     ?: ATMOS_NEVER
             }
         } else {
-            atmosHint()?.let { params.putIfAbsent(ATMOS_KEY, it) }
+            atmosHint()?.let { hint ->
+                params[ATMOS_KEY] = hint
+            }
         }
         return params
     }

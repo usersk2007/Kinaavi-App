@@ -930,6 +930,7 @@ fun NowPlayingScreen(
     onQueueRemoveEntries: suspend (List<QueueEntryIdentity>) -> Unit = {},
     onQueueAddAllToPlaylist: (List<Song>) -> Unit = {},
     onOpenMenu: () -> Unit,
+    onUpgradeQuality: (() -> Unit)? = null,
     onOpenAlbum: (String) -> Unit,
     /**
      * Opens an artist's page. [browseId] is null for anyone but the lead credit:
@@ -1937,6 +1938,7 @@ fun NowPlayingScreen(
                 song = song,
                 hazeState = playerHaze,
                 onDismiss = { showAudioFormatSheet = false },
+                onUpgradeQuality = onUpgradeQuality,
             )
         }
         if (showVideoQuality) {

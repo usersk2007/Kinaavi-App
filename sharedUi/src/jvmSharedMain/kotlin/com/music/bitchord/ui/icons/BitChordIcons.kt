@@ -13,12 +13,12 @@ import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 
 /**
- * Thick-stroke, round-capped icons in the spirit of Telegram's modern icon set.
+ * Thick-stroke, round-capped icons in the spirit of modern glassmorphic icon sets.
  * Drawn as strokes so the 2.2px weight + round joins read as a single polished
  * family. Tint is applied by [androidx.compose.material3.Icon].
- *
- * [Home] is the exception and says why it is one.
  */
+typealias KinaaviIcons = BitChordIcons
+
 object BitChordIcons {
 
     private const val STROKE = 2.2f

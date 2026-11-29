@@ -61,6 +61,7 @@ internal fun AudioFormatSheet(
     song: Song,
     hazeState: HazeState,
     onDismiss: () -> Unit,
+    onUpgradeQuality: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val haptics = rememberHaptics()
@@ -123,6 +124,7 @@ internal fun AudioFormatSheet(
                     haptics.play(Haptic.Select)
                     AppSettings.dolbyAtmos.value = true
                     AppSettings.directSourceStream.value = true
+                    onUpgradeQuality?.invoke()
                     onDismiss()
                 },
             )
@@ -146,6 +148,7 @@ internal fun AudioFormatSheet(
                     AppSettings.audioQualityWifi.value = AudioQuality.LOSSLESS
                     AppSettings.audioQualityCellular.value = AudioQuality.LOSSLESS
                     AppSettings.directSourceStream.value = true
+                    onUpgradeQuality?.invoke()
                     onDismiss()
                 },
             )
@@ -167,6 +170,8 @@ internal fun AudioFormatSheet(
                 onSelect = {
                     haptics.play(Haptic.Select)
                     AppSettings.audioQualityWifi.value = AudioQuality.LOSSLESS
+                    AppSettings.audioQualityCellular.value = AudioQuality.LOSSLESS
+                    onUpgradeQuality?.invoke()
                     onDismiss()
                 },
             )
@@ -181,6 +186,8 @@ internal fun AudioFormatSheet(
                 onSelect = {
                     haptics.play(Haptic.Select)
                     AppSettings.audioQualityWifi.value = AudioQuality.HIGH
+                    AppSettings.audioQualityCellular.value = AudioQuality.HIGH
+                    onUpgradeQuality?.invoke()
                     onDismiss()
                 },
             )

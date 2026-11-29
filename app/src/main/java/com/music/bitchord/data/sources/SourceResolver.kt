@@ -1154,6 +1154,10 @@ object SourceResolver {
             // [strictLength] — so with nothing to measure by, it is not strict.
             val strict = strictLength && matchOn.durationSec != null
             var matches = TrackMatcher.ranked(candidates, matchOn)
+            if (atmosWanted()) {
+                // Boost Dolby Atmos matches to the very top so immersive streams are chosen first
+                matches = matches.sortedByDescending { it.sourceQuality == ModuleSource.DOLBY }
+            }
             if (requireSharedArtist) {
                 matches = matches.filter { TrackMatcher.sharesArtist(matchOn.artist, it.artist) }
             }

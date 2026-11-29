@@ -476,11 +476,19 @@ private fun HomeTitle(
         ) {
             Icon(
                 painter = painterResource(Res.drawable.ic_logo),
-                contentDescription = null,
+                contentDescription = "Kinaavi",
                 tint = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier
-                    .height(logoHeight)
-                    .aspectRatio(LOGO_ASPECT),
+                    .size(logoHeight)
+                    .padding(end = 8.dp),
+            )
+            Text(
+                text = "Kinaavi",
+                style = MaterialTheme.typography.headlineMedium.copy(
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.5).sp,
+                ),
+                color = MaterialTheme.colorScheme.onBackground,
             )
             if (replayYear != null) {
                 Spacer(Modifier.width(14.dp))

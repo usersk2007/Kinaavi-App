@@ -264,7 +264,7 @@ private fun StationTile(
                     tint = Color.White,
                     modifier = Modifier
                         .fillMaxWidth(TILE_LOGO_FRACTION)
-                        .aspectRatio(LOGO_ASPECT),
+                        .aspectRatio(1f),
                 )
             }
             Text(
