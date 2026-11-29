@@ -180,14 +180,20 @@ object SourceResolver {
      * loader thread with nothing but a DataSpec in hand — see
      * [toMediaItem][com.music.bitchord.playback.toMediaItem].
      */
-    fun targetIn(uri: Uri) = TrackMatcher.Target(
-        title = uri.getQueryParameter("n").orEmpty(),
-        artist = uri.getQueryParameter("a").orEmpty(),
-        durationSec = uri.getQueryParameter("d")?.toIntOrNull(),
-        album = uri.getQueryParameter("l"),
-        isExplicit = uri.getQueryParameter("e")?.let { it == "1" },
-        isVideo = uri.getQueryParameter("m") == "1",
-    )
+    fun targetIn(uri: Uri): TrackMatcher.Target {
+        val videoId = uri.getQueryParameter("v")
+        val knownIsrc = uri.getQueryParameter("isrc")
+            ?: videoId?.let { com.music.bitchord.data.lyrics.LyricsRepository.isrcFor(it) }
+        return TrackMatcher.Target(
+            title = uri.getQueryParameter("n").orEmpty(),
+            artist = uri.getQueryParameter("a").orEmpty(),
+            durationSec = uri.getQueryParameter("d")?.toIntOrNull(),
+            album = uri.getQueryParameter("l"),
+            isExplicit = uri.getQueryParameter("e")?.let { it == "1" },
+            isVideo = uri.getQueryParameter("m") == "1",
+            isrc = knownIsrc,
+        )
+    }
 
     /**
      * @param target is what a cross-source match is made on. Without it the

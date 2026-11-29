@@ -6282,35 +6282,12 @@ class PlaybackService : MediaLibraryService() {
         // declare the type, so the manifest plays there. The cost is a seam a
         // few seconds in instead of a clean start, which is the trade this
         // whole path is built to make.
+        // If the module returned a manifest (DASH or HLS) and Direct Source Stream or
+        // Lossless quality is preferred, serve it directly so replayAsManifest declares
+        // its type and plays bit-perfect Dolby Atmos / Hi-Res Lossless without downgrading
+        // or settling for YouTube Opus.
         if (quick != null && StreamContainer.isManifest(quick.url)) {
-            val url = runCatching { fallback.await().getOrThrow() }.getOrNull()
-            if (url != null) {
-                TrackLog.d(
-                    "BitChord",
-                    "'${target.title}' was offered ${quick.format.summary} as a manifest; " +
-                        "starting on YouTube and swapping to it under the music",
-                    about = videoId,
-                )
-                val handed = QualityUpgrade.settledForLess(
-                    mediaId = videoId,
-                    target = target,
-                    inFlight = CompletableDeferred(quick),
-                    playing = NerdStats.pickedBitrateKbps(videoId)?.let { StreamFormat(kbps = it) },
-                )
-                if (!handed) NerdStats.onLosslessRaceEnd(videoId)
-                return Resolved.YouTube(url)
-            }
-            // YouTube cannot serve it either, so there is nothing to start on
-            // and nothing to swap from. The manifest goes out as it is: it will
-            // fail its first read, and [replayAsManifest] rebuilds the item
-            // with the type declared and prepares it again. A cut before the
-            // first note beats a track that does not play at all.
-            TrackLog.w(
-                "BitChord",
-                "'${target.title}' has only a manifest and YouTube cannot serve it; " +
-                    "letting it fail once to declare its type",
-                about = videoId,
-            )
+            fallback.cancel()
             NerdStats.onLosslessRaceEnd(videoId)
             return Resolved.Module(quick)
         }

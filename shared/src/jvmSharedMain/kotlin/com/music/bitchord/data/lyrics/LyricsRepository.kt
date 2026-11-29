@@ -298,7 +298,9 @@ object LyricsRepository {
         },
     )
 
-    private fun remember(videoId: String, isrc: String?) {
+    fun isrcFor(videoId: String): String? = isrcs[videoId]
+
+    fun remember(videoId: String, isrc: String?) {
         if (isrc.isNullOrBlank() || videoId.isEmpty()) return
         isrcs.put(videoId, isrc)
     }

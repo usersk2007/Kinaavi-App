@@ -1009,6 +1009,7 @@ fun NowPlayingScreen(
     var showAudioPipeline by remember { mutableStateOf(false) }
     var showCast by remember { mutableStateOf(false) }
     var showAudioOutput by remember { mutableStateOf(false) }
+    var showAudioFormatSheet by remember { mutableStateOf(false) }
     var showVideoQuality by remember { mutableStateOf(false) }
     var showLyricsProviders by remember { mutableStateOf(false) }
     // Gated on the Bluetooth permission the first time — see [rememberOutputPicker].
@@ -1384,6 +1385,8 @@ fun NowPlayingScreen(
     // back has to close it first rather than taking the drawer out from
     // under it.
     PlayerBackHandler(enabled = showAudioOutput) { showAudioOutput = false }
+
+    PlayerBackHandler(enabled = showAudioFormatSheet) { showAudioFormatSheet = false }
 
     PlayerBackHandler(enabled = showVideoQuality) { showVideoQuality = false }
 
@@ -1929,6 +1932,13 @@ fun NowPlayingScreen(
     // whichever layout is on screen, by [FrostedPlayerFrame] — they are
     // overlays over the player, not part of any shape of it.
     val playerOverlays: @Composable () -> Unit = {
+        if (showAudioFormatSheet && song != null) {
+            AudioFormatSheet(
+                song = song,
+                hazeState = playerHaze,
+                onDismiss = { showAudioFormatSheet = false },
+            )
+        }
         if (showVideoQuality) {
             VideoQualitySheet(
                 hazeState = playerHaze,
@@ -2296,6 +2306,7 @@ fun NowPlayingScreen(
                             PlaybackQualityLabel(
                                 song = song,
                                 isLoading = isLoading,
+                                onClick = { showAudioFormatSheet = true },
                                 modifier = Modifier
                                     .align(Alignment.Center)
                                     .padding(horizontal = 8.dp),
@@ -2575,6 +2586,7 @@ fun NowPlayingScreen(
                                     PlaybackQualityLabel(
                                         song = song,
                                         isLoading = isLoading,
+                                        onClick = { showAudioFormatSheet = true },
                                         modifier = Modifier
                                             .align(Alignment.Center)
                                             .padding(horizontal = 8.dp),
@@ -4630,6 +4642,7 @@ fun NowPlayingScreen(
                         PlaybackQualityLabel(
                             song = song,
                             isLoading = isLoading,
+                            onClick = { showAudioFormatSheet = true },
                             modifier = Modifier
                                 .align(Alignment.Center)
                                 .padding(horizontal = 8.dp),

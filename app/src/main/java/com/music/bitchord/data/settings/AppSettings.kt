@@ -387,7 +387,7 @@ object AppSettings {
      * of its transition — see [DirectSourceGate][com.music.bitchord.playback.DirectSourceGate].
      * Automix analysis is untouched: it keeps reading its own YouTube Opus copy.
      */
-    val directSourceStream = MutableStateFlow(false)
+    val directSourceStream = MutableStateFlow(true)
 
     /**
      * The listener's word that their YouTube account has Premium, and that
@@ -1111,7 +1111,7 @@ object AppSettings {
         loudnessNormalization.value = prefs.getBoolean(KEY_LOUDNESS_NORMALIZATION, true)
         loudnessOffOnSpeaker.value = prefs.getBoolean(KEY_LOUDNESS_OFF_ON_SPEAKER, true)
         dolbyAtmos.value = prefs.getBoolean(KEY_DOLBY_ATMOS, true)
-        directSourceStream.value = prefs.getBoolean(KEY_DIRECT_SOURCE_STREAM, false)
+        directSourceStream.value = prefs.getBoolean(KEY_DIRECT_SOURCE_STREAM, true)
         youtubePremiumAudio.value = prefs.getBoolean(KEY_YOUTUBE_PREMIUM_AUDIO, false)
         spatialAudio.value = prefs.getBoolean(KEY_SPATIAL_AUDIO, false)
         equalizerEnabled.value = prefs.getBoolean(KEY_EQ_ENABLED, false)

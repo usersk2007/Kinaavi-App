@@ -52,6 +52,8 @@ object TrackMatcher {
         val isExplicit: Boolean? = null,
         /** Music-video timing includes visual intros/outros that catalogue audio omits. */
         val isVideo: Boolean = false,
+        /** ISRC (International Standard Recording Code) if known, for exact catalogue matching. */
+        val isrc: String? = null,
     )
 
     fun targetOf(song: Song) = Target(
@@ -67,24 +69,22 @@ object TrackMatcher {
 
     /**
      * What to put to a source's search box, best query first.
-     *
-     * The raw title is deliberately *not* one of them. A YouTube title carries
-     * the packaging — `Paniyon Sa (From "Satyamev Jayate")` — and handing that
-     * verbatim to a catalogue that lists the track as `Paniyon Sa` is asking it
-     * to match on words it has never stored. Most search backends score that as
-     * a poor hit or no hit at all, and the track was then written off as
-     * missing before any of the matching below ever ran.
-     *
-     * Two queries, not one: the second drops the artist, for the catalogues
-     * that credit a track to the composer or the film rather than the singer
-     * and would otherwise score every result down. A kana title gets a third,
-     * in the other script (below).
+     * If an ISRC is known, it is prioritized first for exact catalogue matches on Tidal/Deezer/Qobuz.
      */
     fun queries(target: Target): List<String> {
+        val out = mutableListOf<String>()
+        if (!target.isrc.isNullOrBlank()) {
+            out += target.isrc
+        }
         val title = searchableTitle(target.title, target.artist)
-        if (title.isBlank()) return emptyList()
+        if (title.isBlank()) return out
         val artist = primaryArtist(target.artist)
-        val out = if (artist.isBlank()) mutableListOf(title) else mutableListOf("$title $artist", title)
+        if (artist.isBlank()) {
+            out += title
+        } else {
+            out += "$title $artist"
+            out += title
+        }
         // The other script, asked once and without the artist: a pure-katakana
         // title ("コイコガレ") never meets its romaji-filed row ("Koi Kogare")
         // when only one script is asked for, and neither index answers the
