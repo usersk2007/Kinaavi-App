@@ -43,7 +43,7 @@ object AppUpdateChecker {
     private const val CACHE_SUBDIR = "updates"
 
     private const val LATEST_RELEASE_URL =
-        "https://api.github.com/repos/usersk2007/Kinaavi/releases/latest"
+        "https://api.github.com/repos/usersk2007/Kinaavi-App/releases/latest"
 
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -114,16 +114,22 @@ object AppUpdateChecker {
             ?.mapNotNull { asset ->
                 val name = asset["name"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
                 val url = asset["browser_download_url"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
-                val ours = name.startsWith(BuildConfig.UPDATE_APK_PREFIX, ignoreCase = true) &&
-                    name.endsWith(".apk", ignoreCase = true) &&
-                    asset["state"]?.jsonPrimitive?.contentOrNull == "uploaded"
-                if (ours) name.removeSuffix(".apk").removeSuffix(".APK") to url else null
+                val state = asset["state"]?.jsonPrimitive?.contentOrNull
+                val isApk = name.endsWith(".apk", ignoreCase = true) && state == "uploaded"
+                val isTv = name.contains("TV", ignoreCase = true) || name.contains("wear", ignoreCase = true)
+                if (isApk && !isTv) name.removeSuffix(".apk").removeSuffix(".APK") to url else null
             }
             .orEmpty()
-        apks.firstOrNull { (name, _) -> '_' !in name }?.second
-            ?: Build.SUPPORTED_ABIS.firstNotNullOfOrNull { abi ->
-                apks.firstOrNull { (name, _) -> name.endsWith("_$abi") }?.second
-            }
+        // Priority 1: device ABI match (e.g. arm64-v8a)
+        val abiMatch = Build.SUPPORTED_ABIS.firstNotNullOfOrNull { abi ->
+            apks.firstOrNull { (name, _) -> name.contains(abi, ignoreCase = true) }?.second
+        }
+        if (abiMatch != null) return@runCatching abiMatch
+        // Priority 2: universal build
+        val universalMatch = apks.firstOrNull { (name, _) -> name.contains("universal", ignoreCase = true) }?.second
+        if (universalMatch != null) return@runCatching universalMatch
+        // Priority 3: any non-split APK
+        apks.firstOrNull { (name, _) -> '_' !in name && '-' !in name }?.second ?: apks.firstOrNull()?.second
     }.getOrNull()
 
     /**
@@ -142,7 +148,7 @@ object AppUpdateChecker {
             val dir = File(context.cacheDir, CACHE_SUBDIR).apply { mkdirs() }
             // Drop anything left over from an earlier attempt.
             dir.listFiles()?.forEach { it.delete() }
-            val target = File(dir, "bitchord-${info.version}.apk")
+            val target = File(dir, "kinaavi-${info.version}.apk")
 
             val request = Request.Builder().url(url).build()
             Http.client.newCall(request).execute().use { response ->

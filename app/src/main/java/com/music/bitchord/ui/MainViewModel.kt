@@ -1635,6 +1635,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // downloaded it — see AppUpdateChecker.clearCache.
             AppUpdateChecker.clearCache(getApplication())
             AppUpdateChecker.check()
+            // Check periodically in the background so updates pushed while running
+            // are notified immediately without needing an app restart
+            while (isActive) {
+                kotlinx.coroutines.delay(15 * 60 * 1000L) // every 15 minutes
+                AppUpdateChecker.check()
+            }
         }
     }
 
