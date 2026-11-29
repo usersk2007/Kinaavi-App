@@ -1,0 +1,77 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+    <!-- Kinaavi Liquid Wavemark & Dynamic Prism Icon -->
+    <group
+        android:pivotX="512"
+        android:pivotY="512"
+        android:scaleX="0.82"
+        android:scaleY="0.82">
+        <!-- Glow Aura -->
+        <path
+            android:pathData="M320,512 C320,380 400,300 512,300 C624,300 704,380 704,512 C704,644 624,724 512,724 C400,724 320,644 320,512 Z"
+            android:fillAlpha="0.18">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:startX="320"
+                    android:startY="300"
+                    android:endX="704"
+                    android:endY="724"
+                    android:type="linear">
+                    <item android:color="#00F0FF" android:offset="0.0" />
+                    <item android:color="#D946EF" android:offset="1.0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <!-- Stylized Kinaavi Fluid Wave (Letter K & Audio Waveform convergence) -->
+        <path
+            android:pathData="M340,240 C356,240 370,254 370,270 L370,754 C370,770 356,784 340,784 C324,784 310,770 310,754 L310,270 C310,254 324,240 340,240 Z"
+            android:strokeWidth="1">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:startX="310"
+                    android:startY="240"
+                    android:endX="370"
+                    android:endY="784"
+                    android:type="linear">
+                    <item android:color="#38BDF8" android:offset="0.0" />
+                    <item android:color="#818CF8" android:offset="1.0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <!-- Fluid upper wing -->
+        <path
+            android:pathData="M370,512 C440,490 540,360 670,260 C684,250 704,260 704,278 C704,286 698,294 690,300 C580,388 496,500 450,530 C490,560 590,680 700,750 C712,758 710,778 696,784 C688,788 678,784 670,778 C550,700 450,560 370,512 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:startX="370"
+                    android:startY="250"
+                    android:endX="710"
+                    android:endY="784"
+                    android:type="linear">
+                    <item android:color="#00F0FF" android:offset="0.0" />
+                    <item android:color="#A855F7" android:offset="0.5" />
+                    <item android:color="#EC4899" android:offset="1.0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <!-- Dynamic Liquid Pulse Dot -->
+        <path
+            android:pathData="M520,512 A36,36 0 1,0 592,512 A36,36 0 1,0 520,512 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:startX="520"
+                    android:startY="476"
+                    android:endX="592"
+                    android:endY="548"
+                    android:type="linear">
+                    <item android:color="#FFFFFF" android:offset="0.0" />
+                    <item android:color="#F43F5E" android:offset="1.0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+    </group>
+</vector>
