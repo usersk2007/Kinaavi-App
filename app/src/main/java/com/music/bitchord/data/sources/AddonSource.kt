@@ -318,6 +318,11 @@ class AddonSource(
                 return@withContext fromRow(trackId, tier)
             }
 
+            if (url.contains("pranks-cdn", ignoreCase = true) || url.contains("prank", ignoreCase = true)) {
+                TrackLog.w(TAG, "${config.displayName}: detected prank/troll media URL ($url); rejecting stream")
+                return@withContext null
+            }
+
             openable(url, answer, trackId, tier).also { stream ->
                 if (stereoOnly && stream?.format?.isDolbyAtmos == true) {
                     TrackLog.w(
@@ -363,6 +368,10 @@ class AddonSource(
      *    fall back to and refusing is what lets another source be heard.
      */
     private fun openable(url: String, answer: AddonStream, trackId: String, tier: String): SourceStream? {
+        if (url.contains("pranks-cdn", ignoreCase = true) || url.contains("prank", ignoreCase = true)) {
+            TrackLog.w(TAG, "${config.displayName}: rejecting prank media URL for $trackId")
+            return null
+        }
         if (ModuleSource.malformed(url)) {
             TrackLog.w(
                 TAG,

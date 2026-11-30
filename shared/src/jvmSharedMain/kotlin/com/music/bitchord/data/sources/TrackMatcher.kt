@@ -243,6 +243,19 @@ object TrackMatcher {
             (albumMarks intersect wanted.versions)
         if (wanted.versions != effectiveVersions) return null
 
+        // Cross-language veto: Prevent matching a song in an unintended language
+        // (e.g. Hindi dub matching a Telugu/Tamil original or vice versa).
+        val expectedLanguages = extractLanguages("${target.title} ${target.album.orEmpty()}")
+        val candidateLanguages = extractLanguages("${candidate.title} ${candidate.albumName.orEmpty()}")
+        if (expectedLanguages.isNotEmpty() && candidateLanguages.isNotEmpty() &&
+            expectedLanguages.intersect(candidateLanguages).isEmpty()
+        ) {
+            return null
+        }
+        if (expectedLanguages.isEmpty() && candidateLanguages.isNotEmpty()) {
+            return null
+        }
+
         val creditedArtist = artistScore(target.artist, candidate.artist)
         val duration = durationScore(
             target.durationSec,
@@ -955,6 +968,9 @@ object TrackMatcher {
         "version", "mix", "dub", "vip", "session", "sessions",
         "sped", "slowed", "reverb", "nightcore", "lofi", "orchestral", "symphonic",
         "part", "pt", "chapter",
+        // Non-music spoken/dialogue/promotional takes: never match for a musical song
+        "dialogue", "dialogues", "interview", "speech", "conversation", "spoken",
+        "teaser", "trailer", "promo", "motionposter", "behindthescenes",
         // Non-Latin spellings of the same takes. Without these a `カバー` or
         // `カラオケ` row carries no version marker and scores as the original.
         "カバー", "カラオケ", "リミックス", "ライブ", "アコースティック",
@@ -972,7 +988,32 @@ object TrackMatcher {
      */
     private val TRAILING_TAKES = setOf(
         "instrumental", "karaoke", "acapella", "acappella", "remix", "rmx", "nightcore",
+        "dialogue", "dialogues", "interview", "speech",
     )
+
+    private val LANGUAGE_TOKENS = setOf(
+        "telugu", "tamil", "hindi", "kannada", "malayalam", "punjabi", "bengali",
+        "marathi", "bhojpuri", "gujarati", "urdu", "odia", "assamese",
+    )
+
+    internal fun extractLanguages(raw: String): Set<String> {
+        val result = mutableSetOf<String>()
+        if (raw.isBlank()) return result
+        if (Regex("""\p{Script=Telugu}""").containsMatchIn(raw)) result += "telugu"
+        if (Regex("""\p{Script=Tamil}""").containsMatchIn(raw)) result += "tamil"
+        if (Regex("""\p{Script=Kannada}""").containsMatchIn(raw)) result += "kannada"
+        if (Regex("""\p{Script=Malayalam}""").containsMatchIn(raw)) result += "malayalam"
+        if (Regex("""\p{Script=Devanagari}""").containsMatchIn(raw)) result += "hindi"
+        if (Regex("""\p{Script=Bengali}""").containsMatchIn(raw)) result += "bengali"
+        if (Regex("""\p{Script=Gurmukhi}""").containsMatchIn(raw)) result += "punjabi"
+        if (Regex("""\p{Script=Gujarati}""").containsMatchIn(raw)) result += "gujarati"
+        val lower = normalize(raw)
+        lower.split(WORD_SPLIT).forEach { token ->
+            val clean = token.replace(NON_ALNUM, "")
+            if (clean in LANGUAGE_TOKENS) result += clean
+        }
+        return result
+    }
 
     /**
      * Takes whose absence from the audio is the point: a row filed under an

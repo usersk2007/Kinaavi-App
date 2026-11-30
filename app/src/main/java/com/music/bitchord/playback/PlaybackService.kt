@@ -10912,6 +10912,13 @@ private fun withoutUnreliablePlatformDecoders(selector: MediaCodecSelector) =
         val ffmpegFirst = when (mimeType) {
             MimeTypes.AUDIO_ALAC -> ffmpegDecodesAlac
             MimeTypes.AUDIO_AC4 -> ffmpegDecodesAc4
+            MimeTypes.AUDIO_E_AC3,
+            MimeTypes.AUDIO_E_AC3_JOC,
+            MimeTypes.AUDIO_AC3 -> {
+                // If the device does not have hardware Atmos JOC HAL (e.g. Redmi 13 5G),
+                // bypass MediaCodec and route straight to FFmpeg software decoding so Dolby Atmos plays unconditionally!
+                !com.lastwave.app.playback.FfmpegCompat.hasPlatformAtmosDecoder() && ffmpegDecodesEac3
+            }
             else -> false
         }
         if (ffmpegFirst) {
@@ -10928,6 +10935,7 @@ private fun withoutUnreliablePlatformDecoders(selector: MediaCodecSelector) =
  */
 private val ffmpegDecodesAlac by lazy { FfmpegLibrary.supportsFormat(MimeTypes.AUDIO_ALAC) }
 private val ffmpegDecodesAc4 by lazy { FfmpegLibrary.supportsFormat(MimeTypes.AUDIO_AC4) }
+private val ffmpegDecodesEac3 by lazy { FfmpegLibrary.supportsFormat(MimeTypes.AUDIO_E_AC3) }
 
 /**
  * Every lyric setting the service's lyrics depend on, emitting once per real

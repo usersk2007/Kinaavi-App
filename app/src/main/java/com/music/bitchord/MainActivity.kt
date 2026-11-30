@@ -915,8 +915,8 @@ private fun BitChordApp(
      */
     val updateNotice = updateAvailable
 
-    LaunchedEffect(updateNotice) {
-        if (updateNotice != null && !updateDialogShown) {
+    LaunchedEffect(updateNotice, onboardingComplete) {
+        if (updateNotice != null && onboardingComplete && !updateDialogShown) {
             updateDialogShown = true
             showUpdateDialog = true
         }

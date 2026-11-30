@@ -77,7 +77,9 @@ object FfmpegCompat {
             lower.contains("ac4") ||
             lower.contains("mha1") ||
             lower.contains("mhm1")
-        if (isSpatial) return true
+        // Only route to platform spatial MediaCodec when genuine platform Atmos decoder exists;
+        // otherwise (e.g. on Redmi 13 5G and unsupported devices) defer to FFmpeg software decoding!
+        if (isSpatial) return hasPlatformAtmos
         val isLegacyDolby = lower.contains("eac3") || lower.contains("ec-3") ||
             lower.contains("ac-3") || lower.contains("ac3")
         if (!isLegacyDolby) return false

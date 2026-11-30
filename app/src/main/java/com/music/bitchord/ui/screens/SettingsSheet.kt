@@ -176,6 +176,9 @@ import com.music.bitchord.data.settings.PlayerTheme
 import com.music.bitchord.data.stats.Backup
 import com.music.bitchord.playback.AudioCache
 import com.music.bitchord.ui.player.fullBleedArtworkAvailable
+import com.music.bitchord.data.AppUpdateChecker
+import com.music.bitchord.ui.components.UpdateAvailableDialog
+import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import java.util.Locale
@@ -425,6 +428,11 @@ fun SettingsScreen(
             context.packageManager.getPackageInfo(context.packageName, 0).versionName
         }.getOrNull() ?: "1.0"
     }
+
+    var manualCheckingUpdate by remember { mutableStateOf(false) }
+    var updateAvailableDialogInfo by remember { mutableStateOf<AppUpdateChecker.UpdateInfo?>(null) }
+    val updateScope = rememberCoroutineScope()
+    val dialogHazeState = remember { HazeState() }
 
     // Made fresh on every pass rather than remembered: it tallies the rows
     // that answered to the query, and that tally has to start from zero each
@@ -1976,6 +1984,34 @@ fun SettingsScreen(
                     }
                 }
             }
+
+            val checkUpdatesTitle = "Check for Updates"
+            row(checkUpdatesTitle, "update", "version", "upgrade", "github", "apk") {
+                SettingsRow(
+                    icon = SfIcons.Download,
+                    title = checkUpdatesTitle,
+                    subtitle = if (manualCheckingUpdate) "Checking for updates..." else "Current version: $version",
+                    onClick = {
+                        if (!manualCheckingUpdate) {
+                            manualCheckingUpdate = true
+                            updateScope.launch {
+                                try {
+                                    val info = com.music.bitchord.data.AppUpdateChecker.check(force = true)
+                                    if (info != null) {
+                                        updateAvailableDialogInfo = info
+                                    } else {
+                                        Toast.makeText(context, "Kinaavi is up to date ($version)", Toast.LENGTH_SHORT).show()
+                                    }
+                                } catch (e: Exception) {
+                                    Toast.makeText(context, "Failed to check for updates", Toast.LENGTH_SHORT).show()
+                                } finally {
+                                    manualCheckingUpdate = false
+                                }
+                            }
+                        }
+                    },
+                )
+            }
         }
 
         if (shows(SettingsCategory.LANGUAGE)) SearchableSettingsGroup(search, header = stringResource(R.string.language)) {
@@ -2010,7 +2046,7 @@ fun SettingsScreen(
                         textDecoration = TextDecoration.Underline,
                     ),
                 )
-                withLink(LinkAnnotation.Url("https://github.com/usersk2007/Kinaavi", linkStyles)) {
+                withLink(LinkAnnotation.Url("https://github.com/usersk2007/Kinaavi-App", linkStyles)) {
                     append("GitHub Releases")
                 }
                 append("\n~YouTube Music & Listen Together Backend")
@@ -2261,6 +2297,35 @@ fun SettingsScreen(
                 TextButton(onClick = { showLastfmLoginDialog = false }, enabled = !lastfmLoading) {
                     Text(stringResource(R.string.cancel))
                 }
+            },
+        )
+    }
+
+    updateAvailableDialogInfo?.let { update ->
+        UpdateAvailableDialog(
+            version = update.version,
+            notes = update.notes,
+            hazeState = dialogHazeState,
+            onDismiss = { updateAvailableDialogInfo = null },
+            onDownload = {
+                if (update.apkUrl != null) {
+                    updateScope.launch { AppUpdateChecker.downloadApk(context) }
+                } else {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(update.releaseUrl)))
+                    updateAvailableDialogInfo = null
+                }
+            },
+            onCancelDownload = {
+                AppUpdateChecker.cancelDownload()
+            },
+            onInstall = {
+                val ready = AppUpdateChecker.download.value as? AppUpdateChecker.DownloadState.Ready
+                ready?.let { AppUpdateChecker.installApk(context, it.file) }
+            },
+            onOpenReleasePage = {
+                AppUpdateChecker.resetDownload()
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(update.releaseUrl)))
+                updateAvailableDialogInfo = null
             },
         )
     }

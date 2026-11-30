@@ -116,7 +116,7 @@ bool AudioEngine::startLocked(std::int32_t preferredOutputSampleRate) {
 
     const auto framesPerBurst = std::max(openedStream->getFramesPerBurst(), 1);
     // A medium device buffer (~60 ms when capacity allows) absorbs OEM CPU
-    // governor spikes â€” the primary source of One UI crackle. The ring
+    // governor spikes - the primary source of One UI crackle. The ring
     // buffer in front of the device already provides gapless continuity, so
     // this costs no perceptible latency for a streaming music player.
     const auto targetDeviceBufferFrames = std::min(
@@ -633,7 +633,7 @@ oboe::DataCallbackResult AudioEngine::onAudioReady(
 
     const bool playingNow = playbackEnabled_.load(std::memory_order_acquire);
     // While paused, keep draining any queued tail under the 5 ms output
-    // volume ramp instead of hard-cutting to silence â€” a mid-sample gate is
+    // volume ramp instead of hard-cutting to silence - a mid-sample gate is
     // audible as a click on every device class.
     const bool drainingPauseTail =
         !playingNow && currentOutputVolume_ > 0.0F &&
@@ -688,7 +688,7 @@ oboe::DataCallbackResult AudioEngine::onAudioReady(
             }
             const std::size_t offset = frame * kOutputChannels;
             // Pausing fades toward zero through the same ramp; resuming fades
-            // back up â€” both click-free.
+            // back up - both click-free.
             const float volumeTarget = playingNow
                 ? targetOutputVolume_.load(std::memory_order_relaxed)
                 : 0.0F;

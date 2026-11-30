@@ -609,7 +609,7 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
         private const val BACKOFF_BASE_MS = 500L
         private const val BACKOFF_CAP_MS = 8_000L
 
-        private val USER_AGENT = "LastWave-Player/1.0 (BitChord/v${com.music.bitchord.BuildConfig.VERSION_NAME})"
+        private val USER_AGENT = "LastWave-Player/1.0 (Kinaavi/v${com.music.bitchord.BuildConfig.VERSION_NAME})"
 
         /**
          * What [probeSearch] asks for. Deliberately an ordinary word rather
