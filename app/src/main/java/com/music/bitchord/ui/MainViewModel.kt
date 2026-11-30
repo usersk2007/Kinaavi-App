@@ -26,6 +26,7 @@ import java.io.File
 import java.time.LocalDate
 import java.time.LocalDateTime
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.first
 import kotlin.coroutines.cancellation.CancellationException
 import com.music.bitchord.data.model.SPOTIFY_MISSING_PREFIX

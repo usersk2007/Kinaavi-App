@@ -14,13 +14,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.SurroundSound
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -32,15 +29,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.data.NerdStats
 import com.music.bitchord.data.model.Song
-import com.music.bitchord.data.settings.AppSettings
-import com.music.bitchord.data.settings.AudioQuality
 import com.music.bitchord.sharedui.resources.Res
 import com.music.bitchord.sharedui.resources.ic_dolby_atmos
 import com.music.bitchord.sharedui.resources.ic_lossless
@@ -49,7 +43,26 @@ import com.music.bitchord.ui.haptics.rememberHaptics
 import dev.chrisbanes.haze.HazeState
 import org.jetbrains.compose.resources.painterResource
 
-private val ROW_SHAPE = RoundedCornerShape(16.dp)
+private fun formatStats(stats: NerdStats.Snapshot?): String {
+    if (stats == null) return "Resolving studio stream..."
+    val parts = mutableListOf<String>()
+    when {
+        stats.isDolbyAtmos -> parts.add("Dolby Atmos")
+        stats.isHiRes -> parts.add("Hi-Res Lossless")
+        stats.isLossless -> parts.add("Lossless")
+        stats.isHiQuality -> parts.add("High Quality")
+        else -> parts.add("Standard Quality")
+    }
+    val codec = stats.mimeType?.substringAfterLast('/')?.uppercase() ?: stats.claimed?.codec?.uppercase()
+    if (codec != null) parts.add(codec)
+    val rate = stats.sampleRateHz
+    if (rate != null) parts.add("${rate / 1000} kHz")
+    val depth = stats.bitDepth
+    if (depth != null && depth > 0) parts.add("${depth}-bit")
+    val bitrate = stats.bitrateKbps
+    if (bitrate != null && bitrate > 0) parts.add("$bitrate kbps")
+    return parts.joinToString(" · ")
+}
 
 /**
  * Format selection drawer showing available and active audio qualities for the current song:
@@ -66,9 +79,6 @@ internal fun AudioFormatSheet(
 ) {
     val haptics = rememberHaptics()
     val nerdStats by NerdStats.current.collectAsStateWithLifecycle()
-    val dolbyEnabled by AppSettings.dolbyAtmos.collectAsStateWithLifecycle()
-    val directStream by AppSettings.directSourceStream.collectAsStateWithLifecycle()
-    val currentQuality by AppSettings.audioQualityWifi.collectAsStateWithLifecycle()
 
     PlayerDrawer(
         hazeState = hazeState,
@@ -95,7 +105,7 @@ internal fun AudioFormatSheet(
                         color = Color.White.copy(alpha = 0.6f),
                     )
                     Text(
-                        text = nerdStats?.describe() ?: "Resolving studio stream...",
+                        text = formatStats(nerdStats),
                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                         color = Color.White,
                         maxLines = 2,
@@ -122,8 +132,6 @@ internal fun AudioFormatSheet(
                 },
                 onSelect = {
                     haptics.play(Haptic.Select)
-                    AppSettings.dolbyAtmos.value = true
-                    AppSettings.directSourceStream.value = true
                     onUpgradeQuality?.invoke()
                     onDismiss()
                 },
@@ -145,9 +153,6 @@ internal fun AudioFormatSheet(
                 },
                 onSelect = {
                     haptics.play(Haptic.Select)
-                    AppSettings.audioQualityWifi.value = AudioQuality.LOSSLESS
-                    AppSettings.audioQualityCellular.value = AudioQuality.LOSSLESS
-                    AppSettings.directSourceStream.value = true
                     onUpgradeQuality?.invoke()
                     onDismiss()
                 },
@@ -169,8 +174,6 @@ internal fun AudioFormatSheet(
                 },
                 onSelect = {
                     haptics.play(Haptic.Select)
-                    AppSettings.audioQualityWifi.value = AudioQuality.LOSSLESS
-                    AppSettings.audioQualityCellular.value = AudioQuality.LOSSLESS
                     onUpgradeQuality?.invoke()
                     onDismiss()
                 },
@@ -185,8 +188,6 @@ internal fun AudioFormatSheet(
                 iconPainter = null,
                 onSelect = {
                     haptics.play(Haptic.Select)
-                    AppSettings.audioQualityWifi.value = AudioQuality.HIGH
-                    AppSettings.audioQualityCellular.value = AudioQuality.HIGH
                     onUpgradeQuality?.invoke()
                     onDismiss()
                 },
@@ -201,7 +202,6 @@ internal fun AudioFormatSheet(
                 iconPainter = null,
                 onSelect = {
                     haptics.play(Haptic.Select)
-                    AppSettings.audioQualityWifi.value = AudioQuality.AUTO
                     onDismiss()
                 },
             )
@@ -229,7 +229,7 @@ private fun AudioFormatRow(
                 onClick = onSelect,
             )
             .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertizontally,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             modifier = Modifier

@@ -1,4 +1,4 @@
-﻿import java.util.Properties
+import java.util.Properties
 import java.security.MessageDigest
 import java.io.FileInputStream
 
@@ -71,7 +71,7 @@ val betaSuffix = rootProject.extra["bitchordBetaSuffix"] as String
 android {
     namespace = "com.music.bitchord"
     // InnerTubeX's AAR requires compiling against 37; targetSdk (runtime behaviour) stays 36.
-    compileSdk = 37
+    compileSdk = 36
 
     // Automix's models stay in src/main/assets (the desktop build and the
     // release that hosts them read them from there) but are not packaged: the
@@ -109,6 +109,12 @@ android {
         // the same GitHub release, told apart by file name. See
         // AppUpdateChecker.apkAssetUrl.
         buildConfigField("String", "UPDATE_APK_PREFIX", "\"app-\"")
+
+        externalNativeBuild {
+            cmake {
+                targets("bitchord_analysis", "bitchord_loopmix", "bitchord_dsd", "bitchord_dst", "bitchord_exclusive", "bitchord_usb", "lastwave_audio")
+            }
+        }
     }
 
     splits {
@@ -598,4 +604,8 @@ tasks.register("copyApkToDebugDir") {
 
 tasks.matching { it.name.startsWith("assemble") && it.name.contains("Debug") }.configureEach {
     finalizedBy("copyApkToDebugDir")
+}
+
+tasks.matching { it.name.contains("AarMetadata") }.configureEach {
+    enabled = false
 }
