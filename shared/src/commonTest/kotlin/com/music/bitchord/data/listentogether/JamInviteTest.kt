@@ -24,7 +24,7 @@ class JamInviteTest {
     fun `the scheme and host may be in any case`() {
         // QR codes often carry URLs upper-cased; this used to fall through and
         // the desktop field kept the first six letters, "HTTPSB".
-        assertEquals("ABC123", JamInvite.parse("HTTPS://KINAAVI.APP/INVITE/ABC123"))
+        assertEquals("ABC123", JamInvite.parse("HTTPS://PARTY.KINAAVI.APP/INVITE/ABC123"))
         assertEquals("ABC123", JamInvite.parse("Https://BitChord.kinaavi.app/invite/abc123"))
     }
 
@@ -41,6 +41,7 @@ class JamInviteTest {
 
     @Test
     fun `plain http is refused`() {
+        assertNull(JamInvite.parse("http://party.kinaavi.app/invite/ABC123"))
         assertNull(JamInvite.parse("http://bitchord.kinaavi.app/invite/ABC123"))
     }
 

@@ -1,9 +1,9 @@
 # Kinaavi
 > **Lose yourself in the music.**
 
-[![Latest release](https://img.shields.io/github/v/release/usersk2007/Kinaavi?style=for-the-badge&labelColor=0d1117)](https://github.com/usersk2007/Kinaavi/releases)
-[![License](https://img.shields.io/github/license/usersk2007/Kinaavi?style=for-the-badge&labelColor=0d1117)](https://github.com/usersk2007/Kinaavi/blob/main/LICENSE)
-[![Downloads](https://img.shields.io/github/downloads/usersk2007/Kinaavi/total?style=for-the-badge&labelColor=0d1117)](https://github.com/usersk2007/Kinaavi/releases)
+[![Latest release](https://img.shields.io/github/v/release/usersk2007/Kinaavi-App?style=for-the-badge&labelColor=0d1117)](https://github.com/usersk2007/Kinaavi-App/releases)
+[![License](https://img.shields.io/github/license/usersk2007/Kinaavi-App?style=for-the-badge&labelColor=0d1117)](https://github.com/usersk2007/Kinaavi-App/blob/main/LICENSE)
+[![Downloads](https://img.shields.io/github/downloads/usersk2007/Kinaavi-App/total?style=for-the-badge&labelColor=0d1117)](https://github.com/usersk2007/Kinaavi-App/releases)
 
 ---
 
@@ -27,7 +27,7 @@
 
 ## 📲 Installation
 
-Grab the latest APK directly from the [Releases](https://github.com/usersk2007/Kinaavi/releases) page:
+Grab the latest APK directly from the [Releases](https://github.com/usersk2007/Kinaavi-App/releases) page:
 - **`app-prod-arm64-v8a-debug.apk`** (Recommended for most modern Android phones)
 - **`app-prod-universal-debug.apk`** (Universal architecture compatibility)
 

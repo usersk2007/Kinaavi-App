@@ -15,7 +15,7 @@ The following behaviors are unacceptable within the project:
 - Unwelcome sexual attention, advances, or inappropriate language.
 
 ## Reporting
-If you experience or witness unacceptable behavior, report it via [Kinaavi Issues](https://github.com/usersk2007/Kinaavi/issues).
+If you experience or witness unacceptable behavior, report it via [Kinaavi Issues](https://github.com/usersk2007/Kinaavi-App/issues).
 
 Reports will be handled privately and with appropriate discretion.
 
