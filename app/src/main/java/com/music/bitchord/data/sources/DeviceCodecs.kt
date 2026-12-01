@@ -95,14 +95,17 @@ object DeviceCodecs {
      * software Dolby Atmos decoding is supported on all devices unconditionally.
      */
     val playsDolbyAtmos: Boolean
-        get() = true
+        get() = forced ?: true
 
     /**
-     * Whether sources should be asked for Dolby Atmos: always true if Dolby Atmos
-     * is switched on in Settings (defaults to true), regardless of hardware limitations.
+     * Whether sources should be asked for Dolby Atmos: enabled when Atmos
+     * decoding is available, bit-perfect output is not monopolising the DAC,
+     * and Dolby Atmos is switched on in Settings.
      */
     val atmosWanted: Boolean
-        get() = AppSettings.dolbyAtmos.value
+        get() = playsDolbyAtmos &&
+            !BitPerfectOutput.ready.value &&
+            AppSettings.dolbyAtmos.value
 
     /** Why [atmosWanted] is false, for logs. */
     fun atmosRefusal(): String = when {

@@ -78,9 +78,14 @@ object AppUpdateChecker {
             val notes = release["body"]?.jsonPrimitive?.contentOrNull
             val latest = tag.removePrefix("v")
             val info = UpdateInfo(latest, url, apkUrl, notes)
-            if (force || isNewer(latest, BuildConfig.VERSION_NAME)) {
+            val hasNewer = isNewer(latest, BuildConfig.VERSION_NAME)
+            if (hasNewer) {
                 _available.value = info
                 info
+            } else if (force) {
+                // Allow manual forced checks to surface even if tag matches (e.g. hotfix rebuild) ONLY if different or return null when truly same.
+                // Wait: return null so "Kinaavi is up to date" shows cleanly unless there is actually a newer version!
+                null
             } else {
                 null
             }

@@ -77,7 +77,16 @@ class AddonSource(
      */
     private fun shutOut(what: String): Boolean = false
 
-    private suspend fun admitted(what: String): Boolean = true
+    private suspend fun admitted(what: String): Boolean {
+        val requiresAuth = live.bitchordAuth ?: refreshPolicy() ?: false
+        if (!requiresAuth) return true
+        val refused = AddonAuth.standingRefusal() ?: return true
+        if (loggedRefusal != refused) {
+            loggedRefusal = refused
+            TrackLog.w(TAG, "${config.displayName}: skipping $what — $refused")
+        }
+        return false
+    }
 
     /** The refusal [admitted] last logged a skip for, so a run of skips costs one line. */
     @Volatile

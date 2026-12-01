@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.data.NerdStats
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.data.settings.AudioQuality
 import com.music.bitchord.sharedui.resources.Res
 import com.music.bitchord.sharedui.resources.ic_dolby_atmos
 import com.music.bitchord.sharedui.resources.ic_lossless
@@ -75,10 +76,12 @@ internal fun AudioFormatSheet(
     hazeState: HazeState,
     onDismiss: () -> Unit,
     onUpgradeQuality: (() -> Unit)? = null,
+    onRevertToOriginal: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val haptics = rememberHaptics()
     val nerdStats by NerdStats.current.collectAsStateWithLifecycle()
+    val dolbyAtmosPref by PlayerSettings.dolbyAtmos.collectAsStateWithLifecycle()
 
     PlayerDrawer(
         hazeState = hazeState,
@@ -119,7 +122,11 @@ internal fun AudioFormatSheet(
             // Dolby Atmos Option
             AudioFormatRow(
                 title = "Dolby Atmos (Spatial Audio)",
-                subtitle = "E-AC-3 JOC · Immersive 3D soundfield with binaural rendering",
+                subtitle = if (dolbyAtmosPref && nerdStats?.isDolbyAtmos != true) {
+                    "E-AC-3 JOC · Preferred when available from addons"
+                } else {
+                    "E-AC-3 JOC · Immersive 3D soundfield with binaural rendering"
+                },
                 active = nerdStats?.isDolbyAtmos == true,
                 icon = null,
                 iconPainter = {
@@ -132,6 +139,7 @@ internal fun AudioFormatSheet(
                 },
                 onSelect = {
                     haptics.play(Haptic.Select)
+                    PlayerSettings.selectAudioFormat(dolbyAtmos = true, quality = AudioQuality.LOSSLESS)
                     onUpgradeQuality?.invoke()
                     onDismiss()
                 },
@@ -141,7 +149,7 @@ internal fun AudioFormatSheet(
             AudioFormatRow(
                 title = "Hi-Res Lossless",
                 subtitle = "FLAC 24-bit / 96–192 kHz · Studio Master Audio",
-                active = nerdStats?.isHiRes == true,
+                active = nerdStats?.isHiRes == true && nerdStats?.isDolbyAtmos != true,
                 icon = null,
                 iconPainter = {
                     Icon(
@@ -153,6 +161,7 @@ internal fun AudioFormatSheet(
                 },
                 onSelect = {
                     haptics.play(Haptic.Select)
+                    PlayerSettings.selectAudioFormat(dolbyAtmos = false, quality = AudioQuality.LOSSLESS)
                     onUpgradeQuality?.invoke()
                     onDismiss()
                 },
@@ -162,7 +171,7 @@ internal fun AudioFormatSheet(
             AudioFormatRow(
                 title = "Lossless (CD Quality)",
                 subtitle = "FLAC 16-bit / 44.1 kHz · Bit-exact audio",
-                active = nerdStats?.isLossless == true && nerdStats?.isHiRes != true,
+                active = nerdStats?.isLossless == true && nerdStats?.isHiRes != true && nerdStats?.isDolbyAtmos != true,
                 icon = null,
                 iconPainter = {
                     Icon(
@@ -174,6 +183,7 @@ internal fun AudioFormatSheet(
                 },
                 onSelect = {
                     haptics.play(Haptic.Select)
+                    PlayerSettings.selectAudioFormat(dolbyAtmos = false, quality = AudioQuality.LOSSLESS)
                     onUpgradeQuality?.invoke()
                     onDismiss()
                 },
@@ -188,6 +198,7 @@ internal fun AudioFormatSheet(
                 iconPainter = null,
                 onSelect = {
                     haptics.play(Haptic.Select)
+                    PlayerSettings.selectAudioFormat(dolbyAtmos = false, quality = AudioQuality.HIGH)
                     onUpgradeQuality?.invoke()
                     onDismiss()
                 },
@@ -202,6 +213,8 @@ internal fun AudioFormatSheet(
                 iconPainter = null,
                 onSelect = {
                     haptics.play(Haptic.Select)
+                    PlayerSettings.selectAudioFormat(dolbyAtmos = false, quality = AudioQuality.MEDIUM)
+                    onRevertToOriginal?.invoke()
                     onDismiss()
                 },
             )

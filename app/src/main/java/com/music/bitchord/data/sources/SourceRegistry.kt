@@ -174,15 +174,21 @@ object SourceRegistry {
         forceJioSaavnOff: Boolean,
     ): List<SourceConfig> {
         val builtInAddonUrls = listOf(
+            "https://lastwaveaddons.clashprojects.qd.je/a/a287744b94594fd132e78d1ba2b725ea1ce88b95ce35b4262145e2d8cc7d3817" to "LastWave Hi-Res & Atmos",
             "https://bitchord.confih.tech" to "Confih Lossless Station",
             "https://addon.palv.org" to "Palv Addon",
-            "https://buebit.juicepe0929.workers.dev" to "Buebit HiFi",
-            "https://lastwaveaddons.clashprojects.qd.je/a/a287744b94594fd132e78d1ba2b725ea1ce88b95ce35b4262145e2d8cc7d3817" to "LastWave Hi-Res & Atmos",
             "https://bitchord-addon.kouzu.in/muzo_live_bdb7a0ad200883c173f0efb7748e9bf782a328d1f4ef6b11" to "Muzo Live Addon"
         )
 
+        // Purge retired/dead addons such as BlueBit/Buebit HiFi automatically from existing installs
+        val cleanedStored = stored.filterNot {
+            it.baseUrl.contains("buebit", ignoreCase = true) ||
+                it.label.contains("Buebit", ignoreCase = true) ||
+                it.label.contains("BlueBit", ignoreCase = true)
+        }
+
         val seededAddons = builtInAddonUrls
-            .filter { (url, _) -> stored.none { it.baseUrl.trimEnd('/') == url.trimEnd('/') } }
+            .filter { (url, _) -> cleanedStored.none { it.baseUrl.trimEnd('/') == url.trimEnd('/') } }
             .map { (url, label) ->
                 SourceConfig(
                     id = java.util.UUID.nameUUIDFromBytes(url.toByteArray()).toString(),
@@ -192,11 +198,11 @@ object SourceRegistry {
                     enabled = true,
                     allowDownloads = true,
                     checkValidLossless = false,
-                    bitchordAuth = true
+                    bitchordAuth = url.contains("confih") || url.contains("palv")
                 )
             }
 
-        val baseStored = stored + seededAddons
+        val baseStored = seededAddons + cleanedStored
 
         val seeded = baseStored + BUILT_IN_KINDS
             .filter { kind -> baseStored.none { it.kind == kind } }

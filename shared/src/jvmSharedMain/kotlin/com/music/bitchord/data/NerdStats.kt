@@ -104,7 +104,8 @@ object NerdStats {
          * said" is not.
          */
         val isLossless: Boolean
-            get() = isLosslessMime(mimeType) || (claimed?.isLossless == true && mimeType != "audio/opus")
+            get() = isLosslessMime(mimeType) ||
+                (mimeType != null && mimeType != "audio/opus" && claimed?.isLossless == true)
 
         /** Dolby Atmos decoded as E-AC-3 JOC or declared by Atmos source; deliberately distinct from lossless. */
         val isDolbyAtmos: Boolean

@@ -444,7 +444,7 @@ fun SettingsScreen(
     val search = SettingsSearch(if (section == null) searchQuery else "", inPage = section != null)
     val searching = section == null && searchQuery.isNotBlank()
     fun shows(category: SettingsCategory) = section == category || searching
-    val watchAvailable = remember { WatchInstaller.available(context) }
+    val watchAvailable = false
 
     // What is left after a keystroke is a different list, and the offset the
     // last one was scrolled to means nothing in it.
@@ -606,10 +606,31 @@ fun SettingsScreen(
             // when their rows answer here instead (below).
             if (!searching) {
                 SettingsCategoryList(onOpen = onOpenSection)
-                if (watchAvailable) {
-                    SettingsGroup {
-                        WearOsSettingsRow(onClick = onWearOs)
-                    }
+                SettingsGroup {
+                    SettingsRow(
+                        icon = SfIcons.Download,
+                        title = "Check for Updates",
+                        subtitle = if (manualCheckingUpdate) "Checking for updates..." else "Current version: $version",
+                        onClick = {
+                            if (!manualCheckingUpdate) {
+                                manualCheckingUpdate = true
+                                updateScope.launch {
+                                    try {
+                                        val info = com.music.bitchord.data.AppUpdateChecker.check(force = true)
+                                        if (info != null) {
+                                            updateAvailableDialogInfo = info
+                                        } else {
+                                            Toast.makeText(context, "Kinaavi is up to date ($version)", Toast.LENGTH_SHORT).show()
+                                        }
+                                    } catch (e: Exception) {
+                                        Toast.makeText(context, "Failed to check for updates", Toast.LENGTH_SHORT).show()
+                                    } finally {
+                                        manualCheckingUpdate = false
+                                    }
+                                }
+                            }
+                        },
+                    )
                 }
             }
         }
@@ -1687,17 +1708,6 @@ fun SettingsScreen(
             }
         }
 
-        // Only in a build that carries the watch app — see app/build.gradle.kts.
-        // On the main page it is listed with the categories; here it answers
-        // a search.
-        if (searching && watchAvailable) {
-            SearchableSettingsGroup(search) {
-                row(stringResource(R.string.wear_os_section), "watch", "wear os", "galaxy watch", "pixel watch", "install") {
-                    WearOsSettingsRow(onClick = onWearOs)
-                }
-            }
-        }
-
         if (shows(SettingsCategory.YOUR_DATA)) SearchableSettingsGroup(search, header = stringResource(R.string.your_data)) {
             val replayTitle = stringResource(R.string.replay)
             row(replayTitle, "stats", "history", "wrapped") {
@@ -1921,95 +1931,6 @@ fun SettingsScreen(
                         )
                     },
                     onClick = { AppSettings.setShowNerdStats(!nerdStats) },
-                )
-            }
-            val appIconTitle = stringResource(R.string.app_icon)
-            row(appIconTitle, "icon", "launcher", "logo") {
-                var selectedIcon by remember { mutableStateOf(AppIcon.current(context)) }
-                SettingsRow(icon = SfIcons.Apps, title = appIconTitle)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    AppIcon.entries.forEach { option ->
-                        val selected = option == selectedIcon
-                        Column(
-                            modifier = Modifier
-                                .width(84.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .clickable {
-                                    selectedIcon = option
-                                    AppIcon.apply(context, option)
-                                }
-                                .padding(vertical = 6.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            // A glass foreground holds the finished icon in its own shape on the
-                            // central 72 of 108 dp: scaled 1.5× it fills the tile as designed.
-                            // Only the default goes through an adaptive mask.
-                            val preview = option.previewRes
-                            if (preview == null) {
-                                AndroidView(
-                                    factory = { ctx ->
-                                        android.widget.ImageView(ctx).apply { setImageResource(option.iconRes) }
-                                    },
-                                    modifier = Modifier
-                                        .size(68.dp)
-                                        .clip(RoundedCornerShape(22.dp)),
-                                )
-                            } else {
-                                Image(
-                                    painter = painterResource(preview),
-                                    contentDescription = null,
-                                    contentScale = ContentScale.Fit,
-                                    modifier = Modifier
-                                        .size(68.dp)
-                                        .scale(1.5f),
-                                )
-                            }
-                            Text(
-                                text = stringResource(option.labelRes),
-                                textAlign = TextAlign.Center,
-                                maxLines = 2,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = if (selected) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                                modifier = Modifier.padding(top = 6.dp),
-                            )
-                        }
-                    }
-                }
-            }
-
-            val checkUpdatesTitle = "Check for Updates"
-            row(checkUpdatesTitle, "update", "version", "upgrade", "github", "apk") {
-                SettingsRow(
-                    icon = SfIcons.Download,
-                    title = checkUpdatesTitle,
-                    subtitle = if (manualCheckingUpdate) "Checking for updates..." else "Current version: $version",
-                    onClick = {
-                        if (!manualCheckingUpdate) {
-                            manualCheckingUpdate = true
-                            updateScope.launch {
-                                try {
-                                    val info = com.music.bitchord.data.AppUpdateChecker.check(force = true)
-                                    if (info != null) {
-                                        updateAvailableDialogInfo = info
-                                    } else {
-                                        Toast.makeText(context, "Kinaavi is up to date ($version)", Toast.LENGTH_SHORT).show()
-                                    }
-                                } catch (e: Exception) {
-                                    Toast.makeText(context, "Failed to check for updates", Toast.LENGTH_SHORT).show()
-                                } finally {
-                                    manualCheckingUpdate = false
-                                }
-                            }
-                        }
-                    },
                 )
             }
         }

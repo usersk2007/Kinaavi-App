@@ -931,6 +931,7 @@ fun NowPlayingScreen(
     onQueueAddAllToPlaylist: (List<Song>) -> Unit = {},
     onOpenMenu: () -> Unit,
     onUpgradeQuality: (() -> Unit)? = null,
+    onRevertToOriginal: (() -> Unit)? = null,
     onOpenAlbum: (String) -> Unit,
     /**
      * Opens an artist's page. [browseId] is null for anyone but the lead credit:
@@ -1939,6 +1940,7 @@ fun NowPlayingScreen(
                 hazeState = playerHaze,
                 onDismiss = { showAudioFormatSheet = false },
                 onUpgradeQuality = onUpgradeQuality,
+                onRevertToOriginal = onRevertToOriginal,
             )
         }
         if (showVideoQuality) {

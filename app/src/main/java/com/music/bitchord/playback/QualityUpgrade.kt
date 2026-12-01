@@ -370,7 +370,10 @@ object QualityUpgrade {
         // an Atmos mix can be replayed from disk, and [cachedFloor] describes it
         // only by bitrate: judged as lossy, it would have a stereo FLAC cut in
         // over the mix the listener chose.
-        if (NerdStats.isLosslessMime(playingMime) || NerdStats.isDolbyAtmosMime(playingMime)) {
+        val wantsAtmosUpgrade = mediaId in handAsked &&
+            com.music.bitchord.data.settings.AppSettings.dolbyAtmos.value &&
+            !NerdStats.isDolbyAtmosMime(playingMime)
+        if (NerdStats.isDolbyAtmosMime(playingMime) || (NerdStats.isLosslessMime(playingMime) && !wantsAtmosUpgrade)) {
             asked += mediaId
             // The codec is named because this line is a dead end — the track is
             // in [asked] by now and will never be offered an upgrade again — and

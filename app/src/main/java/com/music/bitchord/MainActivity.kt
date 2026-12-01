@@ -2820,6 +2820,9 @@ private fun BitChordApp(
             onUpgradeQuality = {
                 controller?.upgradeQuality()
             },
+            onRevertToOriginal = {
+                controller?.revertToOriginal()
+            },
             // Pushed over whatever page is under the player, so back from it
             // returns there.
             onOpenAlbum = { id ->

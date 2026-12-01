@@ -252,21 +252,7 @@ private fun StationTile(
         // The mark is centred in the room the name leaves above it, not in the
         // whole tile, so it sits in the middle of what is actually empty.
         Column(Modifier.fillMaxSize()) {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    painter = painterResource(Res.drawable.ic_logo),
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier
-                        .fillMaxWidth(TILE_LOGO_FRACTION)
-                        .aspectRatio(1f),
-                )
-            }
+            Spacer(modifier = Modifier.weight(1f))
             Text(
                 text = item.title,
                 style = MaterialTheme.typography.labelMedium,

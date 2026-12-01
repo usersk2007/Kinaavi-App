@@ -162,7 +162,8 @@ object AddonAuth {
      * would only re-throw this, and a resolve tries several queries per source,
      * so the same refusal filled the log a dozen times per track.
      */
-    fun standingRefusal(): String? = null
+    fun standingRefusal(): String? =
+        refusal?.takeIf { System.currentTimeMillis() < it.untilMs }?.message
 
     /** JVM tests only: a refusal as [session] would record it, without attesting. */
     internal fun refuseForTest(message: String?, transient: Boolean = false) {

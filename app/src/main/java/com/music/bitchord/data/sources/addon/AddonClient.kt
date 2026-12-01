@@ -273,7 +273,7 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
             }
         } else {
             atmosHint()?.let { hint ->
-                params[ATMOS_KEY] = hint
+                params.putIfAbsent(ATMOS_KEY, hint)
             }
         }
         return params
@@ -471,7 +471,9 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
      * can't: a well-formed manifest says nothing about whether the auth service
      * will let this phone in (an unlocked bootloader, a revoked keybox).
      */
-    suspend fun checkAuth(): Result<Unit> = Result.success(Unit)
+    suspend fun checkAuth(): Result<Unit> =
+        runCatching { authHeaders(baseUrl, rejectedToken = null); Unit }
+            .onFailure { if (it is CancellationException) throw it }
 
     /** How long to wait after a 429, from the header when it sent one. */
     private fun retryAfterMs(header: String?, attempt: Int): Long {

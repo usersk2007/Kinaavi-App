@@ -20,6 +20,14 @@ class LocalizationTest {
     }
 
     @Test
+    fun supportedLanguages_containsTamil() {
+        val taLanguage = SUPPORTED_LANGUAGES.firstOrNull { it.tag == "ta" }
+        assertNotNull("Tamil language must be in SUPPORTED_LANGUAGES", taLanguage)
+        assertEquals(R.string.tamil, taLanguage?.nameRes)
+        assertEquals(R.string.tamil, languageDisplayNameRes("ta"))
+    }
+
+    @Test
     fun localesConfig_matchesSupportedLanguages() {
         val projectRoot = File(".").canonicalFile
         val resDir = if (File(projectRoot, "app/src/main/res").exists()) {

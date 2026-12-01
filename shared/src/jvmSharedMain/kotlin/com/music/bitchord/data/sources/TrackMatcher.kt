@@ -244,15 +244,17 @@ object TrackMatcher {
         if (wanted.versions != effectiveVersions) return null
 
         // Cross-language veto: Prevent matching a song in an unintended language
-        // (e.g. Hindi dub matching a Telugu/Tamil original or vice versa).
+        // (e.g. Hindi dub matching a Telugu/Tamil original or vice versa), while not
+        // rejecting songs simply because they appear on a regional compilation album.
         val expectedLanguages = extractLanguages("${target.title} ${target.album.orEmpty()}")
         val candidateLanguages = extractLanguages("${candidate.title} ${candidate.albumName.orEmpty()}")
+        val candidateTitleLanguages = extractLanguages(candidate.title)
         if (expectedLanguages.isNotEmpty() && candidateLanguages.isNotEmpty() &&
             expectedLanguages.intersect(candidateLanguages).isEmpty()
         ) {
             return null
         }
-        if (expectedLanguages.isEmpty() && candidateLanguages.isNotEmpty()) {
+        if (expectedLanguages.isEmpty() && candidateTitleLanguages.isNotEmpty()) {
             return null
         }
 
