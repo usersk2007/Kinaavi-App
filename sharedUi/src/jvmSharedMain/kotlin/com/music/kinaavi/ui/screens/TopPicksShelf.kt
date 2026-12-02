@@ -3,11 +3,13 @@ package com.music.kinaavi.ui.screens
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -52,6 +54,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.kinaavi.data.canvas.CanvasArtwork
 import com.music.kinaavi.data.canvas.CanvasSource
 import com.music.kinaavi.ui.AppUi
+import com.music.kinaavi.ui.icons.KinaaviIcons
 import com.music.kinaavi.ui.player.CanvasArtworkPlayer
 import com.music.kinaavi.ui.player.PlayerSettings
 import androidx.compose.ui.Alignment
@@ -133,16 +136,16 @@ import kotlin.math.sin
  * card leaves composition.
  */
 
-/** Width over height: Apple's cards are a 3:4 portrait. */
-private const val TOP_PICK_RATIO = 0.75f
+/** Width over height: Kinaavi wide Aurora Prism stage cards, distinct from portrait clones. */
+private const val TOP_PICK_RATIO = 1.24f
 
-/** Share of the row a card takes, so the next one shows past it. */
-private const val TOP_PICK_FRACTION = 0.60f
+/** Share of the row a card takes, keeping the next prism stage peeking in. */
+private const val TOP_PICK_FRACTION = 0.84f
 
-/** Held back on a tablet, so a card doesn't blow up into a poster. */
-private val TOP_PICK_MAX_WIDTH = 280.dp
+/** Held back on a tablet so a hero card reads as a balanced stage card. */
+private val TOP_PICK_MAX_WIDTH = 360.dp
 
-private val TopPickShape = RoundedCornerShape(12.dp)
+private val TopPickShape = RoundedCornerShape(24.dp)
 
 private fun topPickWidth(available: Dp): Dp = minOf(available * TOP_PICK_FRACTION, TOP_PICK_MAX_WIDTH)
 
@@ -386,42 +389,103 @@ private fun TopPickCard(
                 branded = false
             }
         }
-        CardCaption(text, eyebrowColor, Modifier.align(Alignment.BottomStart))
+        Box(
+            Modifier
+                .matchParentSize()
+                .border(
+                    width = 1.dp,
+                    brush = Brush.linearGradient(
+                        listOf(
+                            Color.White.copy(alpha = 0.34f),
+                            eyebrowColor.copy(alpha = 0.48f),
+                            Color.White.copy(alpha = 0.10f),
+                        ),
+                    ),
+                    shape = TopPickShape,
+                ),
+        )
+        // Top-left floating frosted eyebrow badge
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(14.dp)
+                .clip(CircleShape)
+                .background(Color.Black.copy(alpha = 0.46f))
+                .border(0.75.dp, Color.White.copy(alpha = 0.24f), CircleShape)
+                .padding(horizontal = 10.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Box(
+                Modifier
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(eyebrowColor),
+            )
+            Text(
+                text = text.eyebrow.uppercase(),
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.6.sp,
+                ),
+                color = Color.White.copy(alpha = 0.94f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        CardCaption(text, eyebrowColor, Modifier.align(Alignment.BottomCenter))
     }
 }
 
 @Composable
 private fun CardCaption(text: CardText, eyebrowColor: Color, modifier: Modifier) {
-    Column(
+    val dockShape = RoundedCornerShape(18.dp)
+    Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+            .padding(12.dp)
+            .clip(dockShape)
+            .background(Color.Black.copy(alpha = 0.56f))
+            .border(0.75.dp, Color.White.copy(alpha = 0.20f), dockShape)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(
-            text = text.eyebrow,
-            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp),
-            color = eyebrowColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-            text = text.title,
-            style = MaterialTheme.typography.titleMedium.copy(
-                fontSize = 17.sp,
-                lineHeight = 21.sp,
-                fontWeight = FontWeight.SemiBold,
-            ),
-            color = Color.White,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (text.subtitle.isNotBlank()) {
+        Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = text.subtitle,
-                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp),
-                color = Color.White.copy(alpha = 0.86f),
-                maxLines = 2,
+                text = text.title,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontSize = 16.sp,
+                    lineHeight = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                ),
+                color = Color.White,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+            )
+            if (text.subtitle.isNotBlank()) {
+                Text(
+                    text = text.subtitle,
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 15.sp),
+                    color = eyebrowColor.copy(alpha = 0.92f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .background(eyebrowColor.copy(alpha = 0.26f))
+                .border(0.75.dp, eyebrowColor.copy(alpha = 0.62f), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = KinaaviIcons.Play,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(18.dp),
             )
         }
     }
@@ -1020,20 +1084,41 @@ private fun MoodArt(
     val loop = if (still) null else loopPhase(style.periodMs)
     val cache = remember(mood) { EmblemCache() }
     Canvas(if (still) modifier else modifier.then(RetainedArt)) {
-        drawRect(style.background)
+        drawRect(
+            Brush.linearGradient(
+                listOf(
+                    style.background,
+                    lerp(style.background, style.stroke, 0.22f),
+                    style.background,
+                ),
+            ),
+        )
         val w = size.width
         val h = size.height
         val f = if (square) {
-            val side = w * 0.70f
+            val side = w * 0.72f
             Frame(left = (w - side) / 2f, top = (h - side) / 2f, side = side)
         } else {
-            // Most of the card's width, but never down into the caption: the
-            // emblem keeps to the card's top two thirds whatever its proportions.
-            val side = minOf(w * 0.84f, h * 0.62f)
-            Frame(left = (w - side) / 2f, top = h * 0.37f - side / 2f, side = side)
+            val side = minOf(w * 0.82f, h * 0.58f)
+            Frame(left = (w - side) / 2f, top = h * 0.36f - side / 2f, side = side)
         }
-        val stroke = cache.stroke((if (square) 2.dp else 2.5.dp).toPx())
-        drawEmblem(mood, f, loop?.value ?: mood.stillPhase(), style.stroke, stroke, cache)
+        val phase = loop?.value ?: mood.stillPhase()
+        if (!still) {
+            // Subtle ambient orbital glow running continuously behind the kinetic emblem.
+            val orbitX = w * (0.5f + 0.16f * cos(phase * TAU))
+            val orbitY = h * (0.46f + 0.14f * sin(phase * TAU))
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(style.stroke.copy(alpha = 0.24f), Color.Transparent),
+                    center = Offset(orbitX, orbitY),
+                    radius = maxOf(w, h) * 0.52f,
+                ),
+                radius = maxOf(w, h) * 0.52f,
+                center = Offset(orbitX, orbitY),
+            )
+        }
+        val stroke = cache.stroke((if (square) 2.2.dp else 2.6.dp).toPx())
+        drawEmblem(mood, f, phase, style.stroke, stroke, cache)
     }
 }
 
@@ -1625,24 +1710,40 @@ fun MoodGridPage(
 @Composable
 private fun MoodTile(mood: TopPickMood, onClick: (TopPickMood, String) -> Unit, modifier: Modifier) {
     val title = stringResource(mood.titleRes())
+    val style = mood.style()
+    val tileShape = RoundedCornerShape(20.dp)
+    val animateMoods = LocalArtworkMotion.current
     Column(modifier.clickable { onClick(mood, title) }) {
         Box(
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .clip(RoundedCornerShape(12.dp))
-                .thumbnailBorder(RoundedCornerShape(12.dp)),
+                .clip(tileShape)
+                .border(
+                    width = 1.dp,
+                    brush = Brush.linearGradient(
+                        listOf(
+                            style.stroke.copy(alpha = 0.52f),
+                            Color.White.copy(alpha = 0.14f),
+                        ),
+                    ),
+                    shape = tileShape,
+                ),
         ) {
-            // Still. A shelf of tiles each breathing on its own loop kept the
-            // page under the glass bars redrawing — and the bars' blur with
-            // it — for as long as the shelf was in view; the motion is Top
-            // Picks' own, one card at a time.
-            MoodArt(mood, mood.style(), Modifier.fillMaxSize(), square = true, still = true)
+            MoodArt(mood, style, Modifier.fillMaxSize(), square = true, still = !animateMoods)
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(10.dp)
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(style.stroke.copy(alpha = 0.9f)),
+            )
         }
         Spacer(Modifier.height(10.dp))
         Text(
             text = title,
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
             color = MaterialTheme.colorScheme.onBackground,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

@@ -3,6 +3,7 @@ package com.music.kinaavi.ui.screens
 import com.music.kinaavi.sharedui.resources.*
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -174,7 +175,17 @@ fun MoodGenreSleeve(
     titleStyle: TextStyle = MaterialTheme.typography.titleMedium,
 ) {
     val tone = remember(item.stripeColor, item.title) { moodTone(item) }
-    Box(modifier = modifier.background(tone.stripe)) {
+    Box(
+        modifier = modifier
+            .background(tone.stripe)
+            .border(
+                width = 0.9.dp,
+                brush = Brush.linearGradient(
+                    listOf(Color.White.copy(alpha = 0.28f), Color.White.copy(alpha = 0.06f)),
+                ),
+                shape = MOOD_CARD_SHAPE,
+            ),
+    ) {
         Box(
             Modifier
                 .align(Alignment.CenterEnd)
@@ -265,10 +276,10 @@ private fun fallbackMoodColor(title: String): Color = when ((title.hashCode() an
 /** Gap between mood cards, in both directions. */
 private val MOOD_SPACING = 12.dp
 
-private val MOOD_CARD_SHAPE = RoundedCornerShape(18.dp)
+private val MOOD_CARD_SHAPE = RoundedCornerShape(20.dp)
 
-/** Width over height; a two-column phone row lands at about 100dp tall. */
-const val MOOD_CARD_ASPECT = 1.72f
+/** Width over height; balanced Kinaavi obsidian genre capsule proportion. */
+const val MOOD_CARD_ASPECT = 1.62f
 
 /** How much of the card the solid stripe covers before the artwork starts. */
 private const val MOOD_STRIPE_FRACTION = .28f

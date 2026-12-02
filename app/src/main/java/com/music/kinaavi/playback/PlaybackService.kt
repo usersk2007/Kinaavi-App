@@ -1614,6 +1614,14 @@ class PlaybackService : MediaLibraryService() {
                     .setUri(Uri.parse(radioUrl))
                     .build()
             }
+            if (com.music.kinaavi.data.radio.PodcastClient.isPodcastId(videoId)) {
+                val podcastUrl = com.music.kinaavi.data.radio.PodcastClient.streamUrlFor(videoId)
+                    ?: throw java.io.IOException("Podcast episode stream unavailable for $videoId")
+                NerdStats.recordSource(videoId, "Podcast RSS")
+                return@Resolver dataSpec.buildUpon()
+                    .setUri(Uri.parse(podcastUrl))
+                    .build()
+            }
             // Direct Source Stream holds every playback open of a track that
             // is neither playing nor next inside the window: read-ahead and
             // ExoPlayer's own early preparation of the next item alike. Not
@@ -7308,7 +7316,9 @@ class PlaybackService : MediaLibraryService() {
         // own audio — none of them is a substitute to measure.
         if (uri.scheme != "kinaavi" || uri.authority == "source") return
         val mediaIdRadio = uri.getQueryParameter("v")
-        if (com.music.kinaavi.data.radio.RadioBrowserClient.isRadioId(mediaIdRadio)) return
+        if (com.music.kinaavi.data.radio.RadioBrowserClient.isRadioId(mediaIdRadio) ||
+            com.music.kinaavi.data.radio.PodcastClient.isPodcastId(mediaIdRadio)
+        ) return
         if (QualityUpgrade.cacheTag(uri) != null) return
         val key = uri.toString()
         if (key == lengthCheckedUri) return

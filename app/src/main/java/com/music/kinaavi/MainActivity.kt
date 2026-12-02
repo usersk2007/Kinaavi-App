@@ -5026,7 +5026,10 @@ private fun KinaaviApp(
                 },
                 // The popup lives in the player, so the menu only has to close
                 // and ask for it; it lays the next transition out on its own.
-                onSetRingtone = if (!com.music.kinaavi.data.radio.RadioBrowserClient.isRadioId(song.videoId)) {
+                onSetRingtone = if (
+                    !com.music.kinaavi.data.radio.RadioBrowserClient.isRadioId(song.videoId) &&
+                    !com.music.kinaavi.data.radio.PodcastClient.isPodcastId(song.videoId)
+                ) {
                     {
                         songActions = null
                         ringtoneTarget = song

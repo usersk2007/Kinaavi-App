@@ -56,24 +56,43 @@ object RadioBrowserClient {
     fun streamUrlFor(videoId: String): String? = stationRegistry[videoId]?.streamUrl
 
     suspend fun loadRadioShelves(): List<HomeShelf> = withContext(Dispatchers.IO) {
-        val tamilLive = fetchStations("/json/stations/bytag/tamil?order=clickcount&reverse=true&limit=24&hidebroken=true")
-            .distinctBy { it.name.lowercase() }
-        val tamilMerged = (tamilLive + CURATED_TAMIL_STATIONS)
+        val brandTamilQueries = listOf(
+            "/json/stations/byname/mirchi?limit=6&hidebroken=true",
+            "/json/stations/byname/suryan?limit=6&hidebroken=true",
+            "/json/stations/byname/hello%20fm?limit=6&hidebroken=true",
+            "/json/stations/byname/radio%20city?limit=8&hidebroken=true",
+            "/json/stations/byname/big%20fm?limit=6&hidebroken=true",
+        )
+        val brandLive = brandTamilQueries.flatMap { fetchStations(it) }
+            .filter {
+                val lower = "${it.name} ${it.subtitle}".lowercase()
+                "tamil" in lower || "chennai" in lower || "coimbatore" in lower ||
+                    "mirchi" in lower || "suryan" in lower || "hello" in lower ||
+                    it.subtitle.contains("IN", ignoreCase = true)
+            }
             .distinctBy { it.name.lowercase().trim() }
-            .take(24)
+
+        val tamilTagLive = fetchStations("/json/stations/bytag/tamil?order=clickcount&reverse=true&limit=24&hidebroken=true")
+            .distinctBy { it.name.lowercase().trim() }
+
+        // Keep popular iconic Tamil FM brands (Radio Mirchi 98.3, Suryan FM, Hello FM, Radio City)
+        // prominently FIRST, then verified live mirrors.
+        val tamilMerged = (CURATED_TAMIL_STATIONS + brandLive + tamilTagLive)
+            .distinctBy { normalizeStationKey(it.name) }
+            .take(28)
 
         val indiaLive = fetchStations("/json/stations/bycountrycodeexact/IN?order=clickcount&reverse=true&limit=30&hidebroken=true")
-            .filterNot { station -> tamilMerged.any { it.name.equals(station.name, ignoreCase = true) } }
-        val indiaMerged = (indiaLive + CURATED_INDIA_STATIONS)
-            .distinctBy { it.name.lowercase().trim() }
+            .filterNot { station -> tamilMerged.any { normalizeStationKey(it.name) == normalizeStationKey(station.name) } }
+        val indiaMerged = (CURATED_INDIA_STATIONS + indiaLive)
+            .distinctBy { normalizeStationKey(it.name) }
             .take(24)
 
-        val worldLive = fetchStations("/json/stations/topvote/24?hidebroken=true")
-            .distinctBy { it.name.lowercase().trim() }
+        val worldLive = fetchStations("/json/stations/topvote/20?hidebroken=true")
+            .distinctBy { normalizeStationKey(it.name) }
 
         buildList {
             if (tamilMerged.isNotEmpty()) {
-                add(HomeShelf(title = "Tamil Nadu & Tamil Live FM", items = tamilMerged.map(::toShelfItem)))
+                add(HomeShelf(title = "Popular Tamil FM & Live Radio", items = tamilMerged.map(::toShelfItem)))
             }
             if (indiaMerged.isNotEmpty()) {
                 add(HomeShelf(title = "All-India Live FM Radio", items = indiaMerged.map(::toShelfItem)))
@@ -83,6 +102,9 @@ object RadioBrowserClient {
             }
         }
     }
+
+    private fun normalizeStationKey(name: String): String =
+        name.lowercase().replace(Regex("""[^a-z0-9]"""), "")
 
     private fun toShelfItem(station: RadioStation): ShelfItem = ShelfItem(
         title = station.name,
@@ -96,7 +118,7 @@ object RadioBrowserClient {
         for (mirror in MIRRORS) {
             val req = Request.Builder()
                 .url("$mirror$path")
-                .header("User-Agent", "Kinaavi/0.5.5")
+                .header("User-Agent", "Kinaavi/0.5.6")
                 .get()
                 .build()
             val body = runCatching {
@@ -158,30 +180,37 @@ object RadioBrowserClient {
 
     private val CURATED_TAMIL_STATIONS = listOf(
         RadioStation(
-            id = "${RADIO_PREFIX}suryan_fm_chennai",
-            name = "Suryan FM 93.5 Chennai",
-            subtitle = "Chennai, TN · Live FM",
-            streamUrl = "https://radios.crabdance.com:8002/5",
-            artworkUrl = "https://static-media.streema.com/media/cache/94/a0/94a0a1196a85c0b6f340a1e8f9bbcf9e.jpg",
-        ),
-        RadioStation(
             id = "${RADIO_PREFIX}radio_mirchi_tamil",
             name = "Radio Mirchi 98.3 Tamil",
-            subtitle = "Chennai, TN · Live FM",
+            subtitle = "Chennai, TN · 98.3 FM · Live",
             streamUrl = "https://14993.live.streamtheworld.com/NJS_HIN_ESTAAC/HLS/playlist.m3u8",
             artworkUrl = "https://upload.wikimedia.org/wikipedia/en/6/63/Radio_Mirchi_logo.png",
         ),
         RadioStation(
+            id = "${RADIO_PREFIX}suryan_fm_chennai",
+            name = "Suryan FM 93.5 Chennai",
+            subtitle = "Chennai, TN · 93.5 FM · Live",
+            streamUrl = "https://radios.crabdance.com:8002/5",
+            artworkUrl = "https://static-media.streema.com/media/cache/94/a0/94a0a1196a85c0b6f340a1e8f9bbcf9e.jpg",
+        ),
+        RadioStation(
             id = "${RADIO_PREFIX}hello_fm_chennai",
             name = "Hello FM 106.4 Chennai",
-            subtitle = "Chennai, TN · Live FM",
+            subtitle = "Chennai, TN · 106.4 FM · Live",
             streamUrl = "https://strw3.openstream.co/1319",
             artworkUrl = "https://upload.wikimedia.org/wikipedia/en/4/48/Hello_FM_106.4_Logo.jpg",
         ),
         RadioStation(
+            id = "${RADIO_PREFIX}big_fm_chennai",
+            name = "BIG FM 92.7 Chennai",
+            subtitle = "Chennai, TN · 92.7 FM · Live",
+            streamUrl = "https://stream.zeno.fm/r2gn122m62quv",
+            artworkUrl = "https://upload.wikimedia.org/wikipedia/en/0/03/BIG_FM_92.7_logo.png",
+        ),
+        RadioStation(
             id = "${RADIO_PREFIX}radio_city_tamil",
-            name = "Radio City Tamil",
-            subtitle = "Tamil Nadu · Live FM",
+            name = "Radio City 91.1 Tamil",
+            subtitle = "Tamil Nadu · 91.1 FM · Live",
             streamUrl = "https://stream.zeno.fm/u2x4h9s5f0hvv",
             artworkUrl = "https://upload.wikimedia.org/wikipedia/en/1/1d/Radio_City_logo.png",
         ),

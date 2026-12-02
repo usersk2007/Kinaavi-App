@@ -1579,6 +1579,9 @@ fun NowPlayingScreen(
         spotifyCanvasOnPhone ||
             (fullBleedArt && playerFillsWindow(windowWidth))
         )
+    // True full-screen edge-to-edge cover art on Phone when fullBleedArt is enabled
+    // (excludes Spotify 9:16 video Canvas which uses its own dedicated presentation).
+    val fullScreenStaticArt = heroMode && !spotifyCanvasOnPhone && fullBleedArt
 
     // Whether there's a still image to blow out — a placeholder tile is a card
     // or it is nothing, and going full-bleed with one would just tint the top
@@ -1731,10 +1734,11 @@ fun NowPlayingScreen(
         } else 0.dp
     // For the mounted clip — see [heroClipMounted].
     val clipBottom = if (clipPortrait) canvasBottom(canvasAspect) else 0.dp
+    val heroFadeFraction = if (fullScreenStaticArt && !clipPortrait) 0f else HERO_FADE_FRACTION
     // Match the old hero's fade height in physical pixels, not its much larger
     // percentage of a portrait video. The mask ends at the real video bottom.
-    fun clipFadeFraction(bottom: Dp): Float = if (bottom > 0.dp) {
-        (heroHeight.value * HERO_FADE_FRACTION / bottom.value).coerceIn(0f, 1f)
+    fun clipFadeFraction(bottom: Dp): Float = if (bottom > 0.dp && heroFadeFraction > 0f) {
+        (heroHeight.value * heroFadeFraction / bottom.value).coerceIn(0f, 1f)
     } else 0f
     val statusBarTop = stableStatusBarInsets().asPaddingValues().calculateTopPadding()
     // What sits between the status bar and the artwork: the drag strip. Read
@@ -2173,9 +2177,10 @@ fun NowPlayingScreen(
     // The clip's dissolve, held at the banner's height in pixels — see [clipFadeFraction].
     fun sleeveStillBottomPx(): Float = if (heroIncomingStill != null || gesturePair != null) 0f else stillBottomPx()
     fun stillFadeFraction(): Float {
+        if (heroFadeFraction <= 0f) return 0f
         val bottom = sleeveStillBottomPx()
-        if (bottom <= 0f) return HERO_FADE_FRACTION
-        return (with(density) { heroHeight.toPx() } * HERO_FADE_FRACTION / bottom).coerceIn(0f, 1f)
+        if (bottom <= 0f) return heroFadeFraction
+        return (with(density) { heroHeight.toPx() } * heroFadeFraction / bottom).coerceIn(0f, 1f)
     }
     // Where a clip starts, read once as it mounts — see each — from its still,
     // so the first frame it paints is the one already on screen.
@@ -2290,6 +2295,7 @@ fun NowPlayingScreen(
                                 ?.let { it.start..it.end },
                             onScrub = onScrub,
                             onScrubFinished = onScrubFinished,
+                            isPlaying = isPlaying && position.advancing,
                         ) {
                             PlaybackQualityLabel(
                                 song = song,
@@ -2570,6 +2576,7 @@ fun NowPlayingScreen(
                                         ?.let { it.start..it.end },
                                     onScrub = onScrub,
                                     onScrubFinished = onScrubFinished,
+                                    isPlaying = isPlaying && position.advancing,
                                 ) {
                                     PlaybackQualityLabel(
                                         song = song,
@@ -2840,7 +2847,13 @@ fun NowPlayingScreen(
                                         clip = true
                                     }
                                 }
-                                .then(if (heroMode) Modifier.artworkBottomFade({ 1f }, { HERO_FADE_FRACTION }) else Modifier)
+                                .then(
+                                    if (heroMode && heroFadeFraction > 0f) {
+                                        Modifier.artworkBottomFade({ 1f }, { heroFadeFraction })
+                                    } else {
+                                        Modifier
+                                    },
+                                )
                                 .hazeSource(playerHaze),
                         )
                     }
@@ -2872,7 +2885,7 @@ fun NowPlayingScreen(
                             // Spotify's 9:16 Canvas is the phone background, so it
                             // covers every edge. Other providers retain the contained
                             // portrait treatment introduced for motion cover art.
-                            contentMode = if (fullscreen) {
+                            contentMode = if (fullscreen || (fullScreenStaticArt && !portrait)) {
                                 CanvasContentMode.CROP
                             } else {
                                 CanvasContentMode.FIT_PORTRAIT
@@ -2942,7 +2955,7 @@ fun NowPlayingScreen(
                                 pair?.outgoingStillBannerReveal(
                                     autoMixFrames,
                                     IntSize(playerBounds.width, with(density) { heroHeight.roundToPx() }),
-                                    HERO_FADE_FRACTION,
+                                    heroFadeFraction,
                                     clipTransitionAlpha,
                                 )
                             } else null,
@@ -2972,14 +2985,14 @@ fun NowPlayingScreen(
                             bottomFade = when {
                                 fullscreen -> 0f
                                 portrait -> clipFadeFraction(bottom)
-                                else -> HERO_FADE_FRACTION
+                                else -> heroFadeFraction
                             },
                             bottomFadeEndPx = if (portrait) with(density) { bottom.toPx() }
                                 else null,
                             modifier = Modifier
                                 .align(Alignment.TopStart)
                                 .then(
-                                    if (fullscreen || portrait) Modifier.fillMaxSize()
+                                    if (fullscreen || portrait || fullScreenStaticArt) Modifier.fillMaxSize()
                                     else Modifier.fillMaxWidth().height(heroHeight),
                                 )
                                 .hazeSource(playerHaze),
@@ -3118,6 +3131,29 @@ fun NowPlayingScreen(
                         Modifier.matchParentSize()
                             .graphicsLayer { alpha = spotifyCanvasDim.value }
                             .background(Color.Black),
+                    )
+                }
+
+                // True full-screen edge-to-edge cover art keeps the top 60% sharp and
+                // unblurred; a sleek lower frosted gradient dock keeps the bottom title,
+                // squiggly seekbar, and essential controls crisp over light artwork.
+                if (fullScreenStaticArt && !spotifyCanvasPresentation) {
+                    Box(
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .fillMaxHeight(0.46f)
+                            .graphicsLayer {
+                                alpha = (1f - 2f * p()).coerceIn(0f, 1f) * dockFade()
+                            }
+                            .background(
+                                Brush.verticalGradient(
+                                    0.00f to Color.Transparent,
+                                    0.32f to Color.Black.copy(alpha = 0.42f),
+                                    0.72f to Color.Black.copy(alpha = 0.72f),
+                                    1.00f to Color.Black.copy(alpha = 0.86f),
+                                ),
+                            ),
                     )
                 }
 
@@ -3447,7 +3483,14 @@ fun NowPlayingScreen(
                         // player and has to be centred in it; collapsed, it belongs
                         // hard against the left edge with the credits beside it.
                         fun artStart(): Dp = lerp((maxWidth - fullArt) / 2, 0.dp, p())
-                        fun regularTitleTop(): Dp = lerp(groupTop + fullArt + ART_TITLE_GAP, 0.dp, p())
+                        fun regularTitleTop(): Dp {
+                            val expandedTop = if (fullScreenStaticArt) {
+                                (maxHeight - HEADER_HEIGHT).coerceAtLeast(0.dp)
+                            } else {
+                                groupTop + fullArt + ART_TITLE_GAP
+                            }
+                            return lerp(expandedTop, 0.dp, p())
+                        }
                         // Once Spotify's control deck has left, keep the only remaining
                         // player chrome against the bottom edge instead of stranding it
                         // where the artwork's title normally sits near mid-screen.
@@ -3479,8 +3522,12 @@ fun NowPlayingScreen(
                         // below it not to move when it appears. Everything between the
                         // screen's top and this box's own top is fixed padding, so it
                         // can simply be added back up rather than measured.
-                        val bannerBottom = statusBarTop + topStrip + ART_BOX_TOP_PAD +
-                            groupTop + fullArt + ART_TITLE_GAP / 2
+                        val bannerBottom = if (fullScreenStaticArt && playerBounds.height > 0) {
+                            with(density) { playerBounds.height.toDp() }
+                        } else {
+                            statusBarTop + topStrip + ART_BOX_TOP_PAD +
+                                groupTop + fullArt + ART_TITLE_GAP / 2
+                        }
                         // Frozen while lyrics are up. The controls now retain their full
                         // footprint across the transition, so this answer is identical
                         // on both sides; avoiding writes during the panel keeps the
@@ -4626,6 +4673,7 @@ fun NowPlayingScreen(
                             ?.let { it.start..it.end },
                         onScrub = onScrub,
                         onScrubFinished = onScrubFinished,
+                        isPlaying = isPlaying && position.advancing,
                     ) {
                         PlaybackQualityLabel(
                             song = song,
@@ -4653,41 +4701,44 @@ fun NowPlayingScreen(
                                 (!spotifyCanvasPresentation || spotifyCanvasControlsOpen || mixing),
                         )
                     }
-                    if (!hideVolumeBar) {
-                        // The transport rides midway between the two blocks it
-                        // separates: the scrubber above it, and the volume bar and
-                        // toggle row below, which sit close enough together to read
-                        // as one. Both of its own gaps take half the spread, so on a
-                        // tall screen it holds the centre rather than drifting up
-                        // under the seek bar.
-                        Spacer(Modifier.height(8.dp + controlSpread / 2))
+                    val tightDeck = fullScreenStaticArt || playerFillsWindow(windowWidth)
+                    val deckSpread = if (fullScreenStaticArt) (controlSpread / 4).coerceAtMost(8.dp) else controlSpread
+                    if (!hideVolumeBar && !fullScreenStaticArt) {
+                        Spacer(Modifier.height((if (tightDeck) 4.dp else 8.dp) + deckSpread / 2))
                         transport()
-                        Spacer(Modifier.height(12.dp + controlSpread / 2))
+                        Spacer(Modifier.height((if (tightDeck) 6.dp else 12.dp) + deckSpread / 2))
                         VolumeRow(
                             value = { volume.level.value },
                             onValueChange = onVolumeChange,
                             onValueChangeFinished = onVolumeChangeFinished,
                         )
-                        // The volume slider already has 13dp below its drawn track.
-                        // Balance that invisible inset with the caption gap below the icons.
+                        Spacer(Modifier.height(4.dp))
+                    } else if (!hideVolumeBar && fullScreenStaticArt) {
+                        // In full-screen edge-to-edge mode, keep essential controls compact & low
+                        // so the upper artwork stays completely unobstructed.
                         Spacer(Modifier.height(6.dp))
-                    } else {
-                        // No volume bar: the transport centres itself in the whole run
-                        // between the scrubber and the bottom row instead. The run is
-                        // exactly as tall as with the bar, so the half-player's height
-                        // never depends on the setting — only where the transport sits.
-                        // The scrubber draws its times 9dp above their slot, which
-                        // leaves that much more visible room above; half of it moves
-                        // from the top gap to the bottom one.
-                        val run = 8.dp + 12.dp + 6.dp + controlSpread + VOLUME_ROW_HEIGHT
-                        val lift = SCRUBBER_LABEL_LIFT / 2
-                        Spacer(Modifier.height(run / 2 - lift))
                         transport()
-                        Spacer(Modifier.height(run / 2 + lift))
+                        Spacer(Modifier.height(8.dp))
+                        VolumeRow(
+                            value = { volume.level.value },
+                            onValueChange = onVolumeChange,
+                            onValueChangeFinished = onVolumeChangeFinished,
+                        )
+                        Spacer(Modifier.height(2.dp))
+                    } else {
+                        val run = if (fullScreenStaticArt) {
+                            20.dp + deckSpread
+                        } else {
+                            8.dp + 12.dp + 6.dp + deckSpread + VOLUME_ROW_HEIGHT
+                        }
+                        val lift = SCRUBBER_LABEL_LIFT / 2
+                        Spacer(Modifier.height((run / 2 - lift).coerceAtLeast(4.dp)))
+                        transport()
+                        Spacer(Modifier.height((run / 2 + lift).coerceAtLeast(6.dp)))
                     }
 
                     playerActions()
-                    Spacer(Modifier.height(18.dp))
+                    Spacer(Modifier.height(if (tightDeck) 10.dp else 18.dp))
                     }
                     }
                     }

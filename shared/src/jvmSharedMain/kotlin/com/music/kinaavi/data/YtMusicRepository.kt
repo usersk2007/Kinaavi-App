@@ -160,7 +160,6 @@ object YtMusicRepository {
 
     val HOME_SUPPLEMENT_BROWSE_IDS = listOf(
         "FEmusic_new_releases",
-        "FEmusic_explore",
     )
 
     /**

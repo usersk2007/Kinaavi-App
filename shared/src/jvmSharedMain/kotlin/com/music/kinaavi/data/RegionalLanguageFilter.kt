@@ -63,11 +63,14 @@ object RegionalLanguageFilter {
 
     private val LANGUAGE_KEYWORDS: List<Pair<String, Regex>> = listOf(
         "ta" to TAMIL_WORD_REGEX,
-        "hi" to Regex("""\b(hindi|bollywood|bhojpuri|haryanvi|indipop)\b""", RegexOption.IGNORE_CASE),
-        "te" to Regex("""\b(telugu|tollywood)\b""", RegexOption.IGNORE_CASE),
+        "hi" to Regex(
+            """\b(hindi|bollywood|bhojpuri|haryanvi|indipop|kaashi|kashi|ishq|aashiqui|mohabbat|dilbar|sajna|baarish|tum\s*hi\s*ho)\b""",
+            RegexOption.IGNORE_CASE,
+        ),
+        "te" to Regex("""\b(telugu|tollywood|tfi)\b""", RegexOption.IGNORE_CASE),
         "ml" to Regex("""\b(malayalam|mollywood)\b""", RegexOption.IGNORE_CASE),
         "kn" to Regex("""\b(kannada|sandalwood)\b""", RegexOption.IGNORE_CASE),
-        "pa" to Regex("""\b(punjabi|pollywood)\b""", RegexOption.IGNORE_CASE),
+        "pa" to Regex("""\b(punjabi|pollywood|diljit|ap\s*dhillon|sidhu\s*moose)\b""", RegexOption.IGNORE_CASE),
         "mr" to Regex("""\b(marathi)\b""", RegexOption.IGNORE_CASE),
         "bn" to Regex("""\b(bengali|bangla)\b""", RegexOption.IGNORE_CASE),
         "gu" to Regex("""\b(gujarati)\b""", RegexOption.IGNORE_CASE),
@@ -295,77 +298,130 @@ object RegionalLanguageFilter {
         }
     }
 
-    private val REGIONAL_FILTERED_SHELVES = listOf(
-        "listen again",
-        "most listened",
-        "replay",
-        "quick picks",
-        "recommended music videos",
-        "top music videos",
-        "daily top music videos",
-        "video charts",
-        "music videos",
-        "trending",
-        "forgotten favorites",
-    )
+    private fun isBlockedCommunityShelf(shelf: HomeShelf): Boolean {
+        val lower = shelf.title.trim().lowercase(Locale.ROOT)
+        return lower.contains("from the community") ||
+            lower.contains("community playlist") ||
+            lower.contains("trending community") ||
+            lower == "community" ||
+            lower.contains("charts") && lower.contains("global")
+    }
+
+    private fun isPersonalRecentsShelf(shelf: HomeShelf): Boolean {
+        val lower = shelf.title.trim().lowercase(Locale.ROOT)
+        return lower == "recents" || lower == "recently played"
+    }
 
     private fun shouldFilterShelf(shelf: HomeShelf): Boolean {
-        if (shelf.layout == ShelfLayout.VIDEO) return true
-        val lower = shelf.title.trim().lowercase(Locale.ROOT)
-        return REGIONAL_FILTERED_SHELVES.any { lower.contains(it) }
+        if (isPersonalRecentsShelf(shelf)) return false
+        return true
     }
 
     /**
-     * Filters Home shelves so regional video shelves, Listen Again / Replay,
-     * and Quick Picks never display conflicting-language YouTube videos or songs.
+     * Filters Home shelves so community clutter ("From the community") is stripped,
+     * conflicting-language suggestions (like unrelated Hindi playlists/videos when
+     * listening to Tamil) never pollute Home, and all video shelves consolidate into
+     * one regional Music Videos row.
      */
     fun filterShelves(
         shelves: List<HomeShelf>,
         profile: ListenerRegionalProfile,
     ): List<HomeShelf> {
-        val targetLang = profile.primaryLanguage ?: return shelves
-        return shelves.mapNotNull { shelf ->
-            if (!shouldFilterShelf(shelf)) return@mapNotNull shelf
-            val shelfMatchesLang = detectLanguage(shelf.title) == targetLang
-            val isVideoShelf = shelf.layout == ShelfLayout.VIDEO ||
-                shelf.title.contains("video", ignoreCase = true) ||
-                shelf.title.contains("trending", ignoreCase = true) ||
-                shelf.title.contains("charts", ignoreCase = true)
+        val cleaned = shelves.filterNot(::isBlockedCommunityShelf)
+        val targetLang = profile.primaryLanguage
+        val filtered = if (targetLang == null) {
+            cleaned
+        } else {
+            cleaned.mapNotNull { shelf ->
+                if (!shouldFilterShelf(shelf)) return@mapNotNull shelf
+                val shelfLang = detectLanguage(shelf.title)
+                if (shelfLang != null && shelfLang != targetLang && isConflictLanguage(shelfLang, targetLang)) {
+                    return@mapNotNull null
+                }
+                val shelfMatchesLang = shelfLang == targetLang
+                val isVideoShelf = shelf.layout == ShelfLayout.VIDEO ||
+                    shelf.title.contains("video", ignoreCase = true) ||
+                    shelf.title.contains("trending", ignoreCase = true)
 
-            val nonConflicting = shelf.items.filterNot { item ->
-                hasConflictingLanguage(
-                    title = item.title,
-                    subtitleOrArtist = item.subtitle,
-                    targetLanguage = targetLang,
-                )
-            }
-
-            val filteredItems: List<ShelfItem> = if (isVideoShelf && !shelfMatchesLang) {
-                val confirmed = nonConflicting.filter { item ->
-                    isConfirmedRegional(
+                val nonConflicting = shelf.items.filterNot { item ->
+                    hasConflictingLanguage(
                         title = item.title,
-                        artist = item.subtitle,
+                        subtitleOrArtist = item.subtitle,
                         targetLanguage = targetLang,
-                        trustedArtists = profile.trustedArtists,
                     )
                 }
-                // For generic YouTube video/trending shelves, only keep regional/history matches
-                // so Bollywood/global pop videos don't flood the user's Tamil video shelf.
-                confirmed
-            } else {
-                val confirmed = nonConflicting.filter { item ->
-                    isConfirmedRegional(
-                        title = item.title,
-                        artist = item.subtitle,
-                        targetLanguage = targetLang,
-                        trustedArtists = profile.trustedArtists,
-                    )
-                }
-                val neutral = nonConflicting.filterNot { it in confirmed }
-                confirmed + neutral
-            }
 
-            if (filteredItems.isEmpty()) null else shelf.copy(items = filteredItems)
+                val filteredItems: List<ShelfItem> = if (isVideoShelf && !shelfMatchesLang) {
+                    nonConflicting.filter { item ->
+                        isConfirmedRegional(
+                            title = item.title,
+                            artist = item.subtitle,
+                            targetLanguage = targetLang,
+                            trustedArtists = profile.trustedArtists,
+                        )
+                    }
+                } else {
+                    val confirmed = nonConflicting.filter { item ->
+                        isConfirmedRegional(
+                            title = item.title,
+                            artist = item.subtitle,
+                            targetLanguage = targetLang,
+                            trustedArtists = profile.trustedArtists,
+                        )
+                    }
+                    val neutral = nonConflicting.filterNot { it in confirmed }
+                    confirmed + neutral
+                }
+
+                if (filteredItems.isEmpty()) null else shelf.copy(items = filteredItems)
+            }
         }
+        return consolidateHomeShelves(filtered, profile)
+    }
+
+    private fun isConflictLanguage(lang: String, targetLang: String): Boolean =
+        lang != targetLang && !(targetLang == "en" && lang == "en")
+
+    /**
+     * Merges scattered video rows into a single Music Videos shelf and groups
+     * duplicate album rows cleanly so the Home screen never fragments.
+     */
+    fun consolidateHomeShelves(
+        shelves: List<HomeShelf>,
+        profile: ListenerRegionalProfile,
+    ): List<HomeShelf> {
+        if (shelves.isEmpty()) return emptyList()
+        val langName = profile.primaryLanguage?.let(::languageSearchName).orEmpty()
+        val unifiedVideoTitle = if (langName.isNotEmpty()) "$langName Music Videos" else "Music Videos"
+
+        val mergedVideos = LinkedHashMap<String, ShelfItem>()
+        val result = mutableListOf<HomeShelf>()
+        var videoSlotIndex = -1
+
+        for (shelf in shelves) {
+            if (isBlockedCommunityShelf(shelf)) continue
+            val isVideo = shelf.layout == ShelfLayout.VIDEO ||
+                shelf.title.contains("music video", ignoreCase = true)
+            if (isVideo) {
+                if (videoSlotIndex < 0) videoSlotIndex = result.size
+                for (item in shelf.items) {
+                    val key = item.videoId ?: item.title.lowercase(Locale.ROOT)
+                    mergedVideos.putIfAbsent(key, item.copy(isVideo = true))
+                }
+            } else {
+                result += shelf
+            }
+        }
+
+        if (mergedVideos.isNotEmpty()) {
+            val videoShelf = HomeShelf(
+                title = unifiedVideoTitle,
+                items = mergedVideos.values.take(18),
+                layout = ShelfLayout.VIDEO,
+            )
+            val insertAt = videoSlotIndex.coerceIn(0, result.size)
+            result.add(insertAt, videoShelf)
+        }
+        return result
     }
 }

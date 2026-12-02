@@ -1796,37 +1796,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 runCatching { com.music.kinaavi.data.radio.RadioBrowserClient.loadRadioShelves() }.getOrDefault(emptyList())
             }
             val podcastsDeferred = async(Dispatchers.IO) {
-                runCatching {
-                    val found = YtMusicRepository.search("music podcast show tamil india", SearchFilter.ALL).getOrNull().orEmpty()
-                    val items = found.mapNotNull { res ->
-                        when (res) {
-                            is SearchResult.Browse -> ShelfItem(
-                                title = res.item.title,
-                                subtitle = res.item.subtitle.ifBlank { "Podcast" },
-                                thumbnailUrl = res.item.thumbnailUrl,
-                                videoId = null,
-                                browseId = res.item.browseId,
-                            )
-                            is SearchResult.TopTrack -> ShelfItem(
-                                title = res.song.title,
-                                subtitle = res.song.artist.ifBlank { "Podcast Episode" },
-                                thumbnailUrl = res.song.thumbnailUrl,
-                                videoId = res.song.videoId,
-                                browseId = null,
-                            )
-                            is SearchResult.Track -> ShelfItem(
-                                title = res.song.title,
-                                subtitle = res.song.artist.ifBlank { "Podcast Episode" },
-                                thumbnailUrl = res.song.thumbnailUrl,
-                                videoId = res.song.videoId,
-                                browseId = null,
-                            )
-                        }
-                    }.distinctBy { it.browseId ?: it.videoId ?: it.title }.take(16)
-                    if (items.isNotEmpty()) HomeShelf(title = "Podcasts & Shows", items = items) else null
-                }.getOrNull()
+                runCatching { com.music.kinaavi.data.radio.PodcastClient.loadPodcastShelves() }.getOrDefault(emptyList())
             }
-            val combined = stationsDeferred.await() + listOfNotNull(podcastsDeferred.await())
+            val combined = stationsDeferred.await() + podcastsDeferred.await()
             if (combined.isNotEmpty()) _radioShelves.value = combined
         }
     }
@@ -2105,14 +2077,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // shelf. The dedicated history endpoint wins and replaces it.
             val replacing = regionalFiltered.map { it.title.lowercase(Locale.ROOT) }.toSet()
             homeSeenTitles.addAll(replacing)
-            _home.value = UiState.Success(regionalFiltered + existing.filterNot {
-                it.title.lowercase(Locale.ROOT) in replacing
-            })
+            val merged = RegionalLanguageFilter.consolidateHomeShelves(
+                regionalFiltered + existing.filterNot { it.title.lowercase(Locale.ROOT) in replacing },
+                homeRegionalProfile,
+            )
+            _home.value = UiState.Success(merged)
             return
         }
-        val added = regionalFiltered.withoutRepeatsOf(existing)
-            .filter { homeSeenTitles.add(it.title.lowercase(Locale.ROOT)) }
-        if (added.isNotEmpty()) _home.value = UiState.Success(existing + added)
+        val combined = RegionalLanguageFilter.consolidateHomeShelves(existing + regionalFiltered, homeRegionalProfile)
+        val deduped = combined.withoutRepeatsOf(emptyList())
+        homeSeenTitles.addAll(deduped.map { it.title.lowercase(Locale.ROOT) })
+        if (deduped.isNotEmpty()) _home.value = UiState.Success(deduped)
     }
 
     /** Refreshes the core feed without blanking the current Play page first. */
@@ -3037,6 +3012,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             openSpotifyPage(browseId, title, subtitle, thumbnailUrl)
             return
         }
+        if (com.music.kinaavi.data.radio.PodcastClient.isPodcastBrowseId(browseId)) {
+            openPodcastPage(browseId, title, subtitle, thumbnailUrl)
+            return
+        }
         val resolved = browseTypeOf(browseId, type)
         _detailStack.value += DetailPage(
             browseId = browseId,
@@ -3209,6 +3188,35 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * then arrive in order and swap the rows in place, so the page is usable
      * before the last song has been found.
      */
+    private fun openPodcastPage(
+        browseId: String,
+        title: String,
+        subtitle: String,
+        thumbnailUrl: String?,
+    ) {
+        _detailStack.value += DetailPage(
+            browseId = browseId,
+            title = title,
+            subtitle = subtitle,
+            thumbnailUrl = thumbnailUrl,
+            songs = UiState.Loading,
+            type = BrowseType.PLAYLIST,
+        )
+        viewModelScope.launch {
+            val episodes = runCatching {
+                com.music.kinaavi.data.radio.PodcastClient.episodesForShow(browseId)
+            }.getOrDefault(emptyList())
+            val state = if (episodes.isNotEmpty()) {
+                UiState.Success(episodes)
+            } else {
+                UiState.Error("No playable episodes available for this podcast")
+            }
+            _detailStack.value = _detailStack.value.map { page ->
+                if (page.browseId == browseId) page.copy(songs = state) else page
+            }
+        }
+    }
+
     private fun openSpotifyPage(browseId: String, title: String, subtitle: String, thumbnailUrl: String?) {
         _detailStack.value += DetailPage(
             browseId = browseId,

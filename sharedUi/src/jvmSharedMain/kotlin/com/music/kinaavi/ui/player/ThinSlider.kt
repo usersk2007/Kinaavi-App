@@ -36,10 +36,15 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.unit.Dp
@@ -51,10 +56,9 @@ import kotlin.math.PI
 import kotlin.math.cos
 
 /**
- * Apple Music's scrubber: a hairline capsule with no thumb knob, which
- * thickens under your finger and settles back when you let go. Material's
- * Slider can't be shaped like this — it always draws a thumb and a tall
- * track — so this is drawn directly.
+ * Kinaavi progress scrubber: renders either a sleek adaptive hairline pill
+ * or a live undulating sinusoidal ("squiggly") waveform curve on the played
+ * stretch while playing.
  */
 @Composable
 fun ThinSlider(
@@ -105,6 +109,7 @@ fun ThinSlider(
      * are — see [vibrantChrome]. The colours are then the dodge's ink.
      */
     vibrant: Boolean = false,
+    isPlaying: Boolean = true,
 ) {
     var dragging by remember { mutableStateOf(false) }
     val height by animateDpAsState(
@@ -153,6 +158,23 @@ fun ThinSlider(
         animationSpec = tween(durationMillis = MORPH_MS, easing = FastOutSlowInEasing),
         label = "fillFactor",
     )
+    var wavePhase by remember { mutableFloatStateOf(0f) }
+    val waveAmpFactor by animateFloatAsState(
+        targetValue = if (waveform && isPlaying && !sheenVisible) 1f else if (waveform && dragging) 0.55f else 0.08f,
+        animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
+        label = "squigglyAmp",
+    )
+    LaunchedEffect(waveform, isPlaying, sheenVisible) {
+        if (!waveform || !isPlaying || sheenVisible) return@LaunchedEffect
+        var lastNs = withFrameNanos { it }
+        while (true) {
+            val now = withFrameNanos { it }
+            val dt = ((now - lastNs) / 1_000_000_000f).coerceIn(0f, 0.05f)
+            lastNs = now
+            // Smooth forward wave velocity (~3.4 rad/s) so the curve flows like a live ribbon.
+            wavePhase = (wavePhase + dt * 3.4f) % (2f * PI.toFloat())
+        }
+    }
 
     Box(
         modifier = modifier
@@ -187,7 +209,8 @@ fun ThinSlider(
             },
         contentAlignment = Alignment.Center,
     ) {
-        val visualHeight = if (waveform) (height + 16.dp) else height
+        val visualHeight = if (waveform) (height + 14.dp) else height
+        val squigglyPath = remember { Path() }
         Canvas(
             Modifier
                 .fillMaxWidth()
@@ -198,28 +221,70 @@ fun ThinSlider(
                 val base = value.coerceIn(0f, 1f)
                 val cover = if (dragging) 0f else mixPulse?.cover ?: 0f
                 val fraction = (base + (1f - base) * cover).coerceIn(0f, 1f)
-                val barCount = 44
-                val slotWidth = size.width / barCount
-                val barWidth = (slotWidth * 0.56f).coerceAtLeast(2.dp.toPx())
                 val activeAlpha = if (dragging) activeColor.alpha else mixPulse?.alpha(activeColor.alpha) ?: activeColor.alpha
-                for (i in 0 until barCount) {
-                    val normPos = (i + 0.5f) / barCount
-                    // Sculpted organic harmonic envelope for a crisp waveform look.
-                    val envelope = 0.28f +
-                        0.42f * kotlin.math.abs(kotlin.math.sin(i * 0.52 + 0.4).toFloat()) +
-                        0.26f * kotlin.math.abs(kotlin.math.cos(i * 1.17 + 1.1).toFloat())
-                    val barHeight = (size.height * envelope.coerceIn(0.22f, 0.98f))
-                    val x = i * slotWidth + (slotWidth - barWidth) / 2f
-                    val y = (size.height - barHeight) / 2f
-                    val isPlayed = normPos <= fraction
-                    val barColor = if (isPlayed) activeColor.copy(alpha = activeAlpha) else inactiveColor
-                    drawRoundRect(
-                        color = barColor,
-                        topLeft = androidx.compose.ui.geometry.Offset(x, y),
-                        size = Size(barWidth, barHeight),
-                        cornerRadius = CornerRadius(barWidth / 2f),
+                val activeStrokeColor = activeColor.copy(alpha = activeAlpha)
+                val centerY = size.height / 2f
+                val splitX = (size.width * fraction).coerceIn(0f, size.width)
+                val strokeWidth = if (dragging) 4.2.dp.toPx() else 3.2.dp.toPx()
+                val unplayedStroke = if (dragging) 3.4.dp.toPx() else 2.6.dp.toPx()
+
+                // Straight unplayed track from splitX to end.
+                if (splitX < size.width - 1f) {
+                    drawLine(
+                        color = inactiveColor,
+                        start = Offset(splitX, centerY),
+                        end = Offset(size.width, centerY),
+                        strokeWidth = unplayedStroke,
+                        cap = StrokeCap.Round,
                     )
                 }
+
+                // Live animated sinusoidal ("snake-curvy") played curve from 0 to splitX.
+                if (splitX > 1.5f) {
+                    squigglyPath.reset()
+                    val maxAmplitude = ((size.height - strokeWidth) * 0.38f) * waveAmpFactor
+                    val wavelengthPx = 24.dp.toPx().coerceAtLeast(12f)
+                    val angularFreq = (2f * PI.toFloat()) / wavelengthPx
+                    val stepPx = 2.dp.toPx().coerceAtLeast(1.5f)
+                    var x = 0f
+                    var first = true
+                    while (true) {
+                        val clampedX = x.coerceAtMost(splitX)
+                        // Feather amplitude cleanly to 0 at start and right before the thumb cap.
+                        val endFeather = ((splitX - clampedX) / 10.dp.toPx()).coerceIn(0f, 1f)
+                        val startFeather = (clampedX / 6.dp.toPx()).coerceIn(0f, 1f)
+                        val amp = maxAmplitude * endFeather * startFeather
+                        val y = centerY + amp * kotlin.math.sin(clampedX * angularFreq - wavePhase)
+                        if (first) {
+                            squigglyPath.moveTo(clampedX, y)
+                            first = false
+                        } else {
+                            squigglyPath.lineTo(clampedX, y)
+                        }
+                        if (clampedX >= splitX) break
+                        x += stepPx
+                    }
+                    drawPath(
+                        path = squigglyPath,
+                        color = activeStrokeColor,
+                        style = Stroke(
+                            width = strokeWidth,
+                            cap = StrokeCap.Round,
+                            join = StrokeJoin.Round,
+                        ),
+                    )
+                }
+
+                // Crisp pill thumb marking the handoff between live curve and unplayed rail.
+                val thumbW = if (dragging) 5.dp.toPx() else 4.dp.toPx()
+                val thumbH = if (dragging) 17.dp.toPx() else 14.dp.toPx()
+                val thumbX = (splitX - thumbW / 2f).coerceIn(0f, (size.width - thumbW).coerceAtLeast(0f))
+                drawRoundRect(
+                    color = activeStrokeColor,
+                    topLeft = Offset(thumbX, centerY - thumbH / 2f),
+                    size = Size(thumbW, thumbH),
+                    cornerRadius = CornerRadius(thumbW / 2f),
+                )
                 return@Canvas
             }
             val radius = CornerRadius(size.height / 2f)

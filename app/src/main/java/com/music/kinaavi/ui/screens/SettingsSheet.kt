@@ -1117,7 +1117,116 @@ fun SettingsScreen(
             }
         }
 
+    var showAiThemeDialog by remember { mutableStateOf(false) }
+    var aiThemePrompt by rememberSaveable { mutableStateOf("") }
+    var aiThemeStatus by remember { mutableStateOf<String?>(null) }
+
+    fun applyAiThemePrompt(prompt: String) {
+        val lower = prompt.lowercase()
+        val targetMode = when {
+            listOf("light", "white", "day", "bright", "crystal", "paper").any { it in lower } -> ThemeMode.LIGHT
+            listOf("system", "auto").any { it in lower } -> ThemeMode.SYSTEM
+            else -> ThemeMode.DARK
+        }
+        val targetBg = when {
+            listOf("gold", "amber", "warm", "retro", "vinyl").any { it in lower } -> AppBackgroundStyle.OBSIDIAN_GOLD
+            listOf("ocean", "teal", "deep", "blue", "sea", "rain").any { it in lower } -> AppBackgroundStyle.OCEAN_ABYSS
+            listOf("sunset", "crimson", "red", "love", "romantic", "tamil", "dusk").any { it in lower } -> AppBackgroundStyle.CRIMSON_SUNSET
+            listOf("emerald", "jade", "green", "forest", "calm", "nature", "chill").any { it in lower } -> AppBackgroundStyle.EMERALD_MIST
+            listOf("rose", "violet", "purple", "velvet", "amethyst", "pink").any { it in lower } -> AppBackgroundStyle.ROSE_QUARTZ
+            listOf("mono", "minimal", "pure", "clean", "black", "white", "oled").any { it in lower } -> AppBackgroundStyle.ADAPTIVE
+            else -> AppBackgroundStyle.PRISM_AURORA
+        }
+        val targetFont = when {
+            listOf("serif", "editorial", "classic", "book", "poetic").any { it in lower } -> AppFont.EDITORIAL_SERIF
+            listOf("mono", "studio", "code", "tech").any { it in lower } -> AppFont.STUDIO_MONO
+            listOf("round", "soft", "friendly", "pill").any { it in lower } -> AppFont.ROUNDED_SOFT
+            listOf("bold", "heavy", "impact", "stage").any { it in lower } -> AppFont.CLASSIC_BOLD
+            listOf("condensed", "poster", "tall").any { it in lower } -> AppFont.CONDENSED_DISPLAY
+            listOf("light", "airy", "minimal", "thin").any { it in lower } -> AppFont.LIGHT_AIRY
+            listOf("art", "script", "stylish").any { it in lower } -> AppFont.ARTISTIC_SCRIPT
+            else -> AppFont.GEOMETRIC_SANS
+        }
+        val targetDim = when {
+            listOf("bright", "vivid", "glow", "neon").any { it in lower } -> 35
+            listOf("pure", "oled", "deep", "midnight").any { it in lower } -> 78
+            else -> 54
+        }
+        AppSettings.setThemeMode(targetMode)
+        AppSettings.setAppBackgroundStyle(targetBg)
+        AppSettings.setAppFont(targetFont)
+        AppSettings.setBackgroundDimPercent(targetDim)
+        if (liquidGlassSupported) AppSettings.setLiquidGlass(true)
+        aiThemeStatus = "${targetBg.label} · ${targetFont.name.lowercase().replace('_', ' ')} (${targetMode.label})"
+    }
+
+    if (showAiThemeDialog) {
+        AlertDialog(
+            onDismissRequest = { showAiThemeDialog = false },
+            icon = { Icon(SfIcons.AutoAwesome, contentDescription = null) },
+            title = { Text("Kinaavi AI Theme Stylist") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Describe your vibe (e.g. \"warm sunset tamil serif\" or \"neon prism dark\") or pick a quick preset:",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedTextField(
+                        value = aiThemePrompt,
+                        onValueChange = { aiThemePrompt = it },
+                        singleLine = true,
+                        label = { Text("Theme vibe prompt") },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        listOf("Neon Prism", "Tamil Sunset", "Emerald Chill", "Pure Minimal").forEach { preset ->
+                            TextButton(
+                                onClick = {
+                                    aiThemePrompt = preset
+                                    applyAiThemePrompt(preset)
+                                    showAiThemeDialog = false
+                                },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                            ) {
+                                Text(preset, style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        if (aiThemePrompt.isNotBlank()) applyAiThemePrompt(aiThemePrompt)
+                        showAiThemeDialog = false
+                    },
+                ) {
+                    Text("Apply Theme")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAiThemeDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
+
         if (shows(SettingsCategory.APPEARANCE)) SearchableSettingsGroup(search, header = stringResource(R.string.appearance)) {
+            row("AI Theme Stylist", "ai", "theme", "stylist", "smart", "preset") {
+                SettingsRow(
+                    icon = SfIcons.AutoAwesome,
+                    title = "AI Theme Stylist",
+                    subtitle = aiThemeStatus?.let { "Styled: $it" }
+                        ?: "Auto-style font, Liquid Glass & prism glow from any mood prompt",
+                    value = "Customize",
+                    onClick = { showAiThemeDialog = true },
+                )
+            }
             val themeTitle = stringResource(R.string.theme)
             row(themeTitle, "dark mode", "light mode") {
                 SettingsRow(icon = Icons.Rounded.Brightness4, title = themeTitle)
