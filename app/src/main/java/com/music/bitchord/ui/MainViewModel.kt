@@ -14,6 +14,7 @@ import com.music.bitchord.auth.adjacentProfile
 import com.music.bitchord.data.AppUpdateChecker
 import com.music.bitchord.data.LocalMediaRepository
 import com.music.bitchord.data.LikeState
+import com.music.bitchord.data.RegionalLanguageFilter
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.TopPicks
 import com.music.bitchord.data.AppleArtistPhotos
@@ -160,6 +161,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _homeRecentlyPlayedLoading = MutableStateFlow(false)
     val homeRecentlyPlayedLoading: StateFlow<Boolean> = _homeRecentlyPlayedLoading.asStateFlow()
     private val homeLoadGeneration = AtomicLong(0L)
+    @Volatile
+    private var homeRegionalProfile = RegionalLanguageFilter.ListenerRegionalProfile()
 
     /**
      * Home's "Top Picks for You" row: null until built, empty if there was
@@ -1873,6 +1876,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _homePendingShelves.value = 1 + YtMusicRepository.HOME_SUPPLEMENT_BROWSE_IDS.size
         loadTopPicks(identity, rebuild = false)
         viewModelScope.launch {
+            homeRegionalProfile = resolveRegionalProfile()
+            val profile = homeRegionalProfile
             launch {
                 try {
                     YtMusicRepository.home()
@@ -1901,6 +1906,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         }
                         .onFailure {
                             if (isCurrentHomeLoad(identity, generation)) _homeRecentlyPlayedLoading.value = false
+                        }
+                }
+            }
+            if (profile.primaryLanguage != null && !AppSettings.hideHomeVideos.value) {
+                launch {
+                    val topArtists = runCatching { ListeningStats.summary(ReplayPeriod.ALL_TIME) }
+                        .getOrNull()?.artists?.take(4)?.map { it.title }.orEmpty()
+                    YtMusicRepository.regionalVideoShelf(profile, topArtists)
+                        .onSuccess { shelf ->
+                            if (isCurrentHomeLoad(identity, generation)) {
+                                shelf?.let { publishHomeShelves(listOf(it)) }
+                            }
                         }
                 }
             }
@@ -2018,26 +2035,50 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun isCurrentHomeLoad(identity: String?, generation: Long) =
         identity == listenerKey() && generation == homeLoadGeneration.get()
 
+    private suspend fun resolveRegionalProfile(): RegionalLanguageFilter.ListenerRegionalProfile {
+        val summary = runCatching { ListeningStats.summary(ReplayPeriod.ALL_TIME) }.getOrNull()
+        val ytHistory = runCatching { YtMusicRepository.recentHistory().getOrNull() }.getOrNull().orEmpty()
+        val historySongs = summary?.songs?.map { it.song }.orEmpty() + ytHistory
+        val topArtists = summary?.artists?.take(10)?.map { it.title }.orEmpty()
+        return RegionalLanguageFilter.buildProfile(
+            appLocaleTag = Innertube.currentLocaleTag,
+            historySongs = historySongs,
+            topArtists = topArtists,
+        )
+    }
+
     private fun publishHomeShelves(shelves: List<HomeShelf>, prepend: Boolean = false) {
+        val regionalFiltered = RegionalLanguageFilter.filterShelves(shelves, homeRegionalProfile)
         val existing = (_home.value as? UiState.Success)?.data.orEmpty()
         if (prepend) {
             // YouTube's core home can also contain a stale "Recently played"
             // shelf. The dedicated history endpoint wins and replaces it.
-            val replacing = shelves.map { it.title.lowercase(Locale.ROOT) }.toSet()
+            val replacing = regionalFiltered.map { it.title.lowercase(Locale.ROOT) }.toSet()
             homeSeenTitles.addAll(replacing)
-            _home.value = UiState.Success(shelves + existing.filterNot {
+            _home.value = UiState.Success(regionalFiltered + existing.filterNot {
                 it.title.lowercase(Locale.ROOT) in replacing
             })
             return
         }
-        val added = shelves.withoutRepeatsOf(existing)
+        val added = regionalFiltered.withoutRepeatsOf(existing)
             .filter { homeSeenTitles.add(it.title.lowercase(Locale.ROOT)) }
         if (added.isNotEmpty()) _home.value = UiState.Success(existing + added)
     }
 
     /** Refreshes the core feed without blanking the current Play page first. */
     private suspend fun refreshHome(identity: String?) = coroutineScope {
+        homeRegionalProfile = resolveRegionalProfile()
+        val profile = homeRegionalProfile
         val recent = if (_signedIn.value) async { YtMusicRepository.homeRecentlyPlayed() } else null
+        val regionalVideos = if (profile.primaryLanguage != null && !AppSettings.hideHomeVideos.value) {
+            async {
+                val topArtists = runCatching { ListeningStats.summary(ReplayPeriod.ALL_TIME) }
+                    .getOrNull()?.artists?.take(4)?.map { it.title }.orEmpty()
+                YtMusicRepository.regionalVideoShelf(profile, topArtists)
+            }
+        } else {
+            null
+        }
         // Top Picks keeps to its hour; a pull refreshes the feed, not the
         // picks, unless the hour has already turned over.
         if (topPicksJob?.isActive != true) loadTopPicks(identity, rebuild = false)
@@ -2045,9 +2086,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (identity != listenerKey()) return@onSuccess
             homeContinuation = feed.continuation
             homeSeenTitles.clear()
-            val shelves = feed.shelves.withoutRepeatsOf(emptyList())
+            val shelves = RegionalLanguageFilter.filterShelves(feed.shelves, profile)
+                .withoutRepeatsOf(emptyList())
                 .filter { homeSeenTitles.add(it.title.lowercase(Locale.ROOT)) }
             if (shelves.isNotEmpty()) _home.value = UiState.Success(shelves)
+        }
+        regionalVideos?.await()?.onSuccess { shelf ->
+            if (identity == listenerKey()) shelf?.let { publishHomeShelves(listOf(it)) }
         }
         recent?.await()?.onSuccess { shelf ->
             if (identity == listenerKey()) shelf?.let { publishHomeShelves(listOf(it), prepend = true) }
@@ -2068,7 +2113,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             YtMusicRepository.moreHome(token).onSuccess { feed ->
                 if (identity == listenerKey()) {
                     val existing = (_home.value as? UiState.Success)?.data ?: emptyList()
-                    val added = feed.shelves.withoutRepeatsOf(existing)
+                    val regionalShelves = RegionalLanguageFilter.filterShelves(feed.shelves, homeRegionalProfile)
+                    val added = regionalShelves.withoutRepeatsOf(existing)
                         .filter { homeSeenTitles.add(it.title.lowercase(Locale.ROOT)) }
                     // A page with nothing new signals the feed has looped back on
                     // itself rather than run dry with a token still attached —

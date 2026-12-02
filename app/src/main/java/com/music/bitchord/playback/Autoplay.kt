@@ -1,5 +1,6 @@
 package com.music.bitchord.playback
 
+import com.music.bitchord.data.RegionalLanguageFilter
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.listentogether.ListenTogether
 import com.music.bitchord.data.model.SearchFilter
@@ -10,6 +11,13 @@ import com.music.bitchord.data.sources.SourceRegistry
 import com.music.bitchord.data.sources.TrackMatcher
 import com.music.bitchord.playback.QueueCoordinator.asQueueEntry
 import kotlinx.coroutines.CancellationException
+
+/**
+ * Optional provider giving AutoPlay the listener's regional language profile
+ * (inferred from App Language + listening history).
+ */
+@Volatile
+var regionalProfileProvider: (suspend () -> RegionalLanguageFilter.ListenerRegionalProfile?)? = null
 
 /** Most AutoPlay-suggested tracks kept queued ahead of the current one at once. */
 const val MAX_QUEUED_AUTOPLAY = 10
@@ -106,7 +114,66 @@ suspend fun loadAutoplayTracks(
     // they would only be converted again, when the station's songs are the answer.
     val videos = seedSong.isVideo && seed == seedSong.videoId && !MusicOnlyPlayback.isActive()
     val related = YtMusicRepository.radio(seed, preferVideo = videos).getOrElse { return Result.failure(it) }
-    val extra = QueueBuilder.extend(existing, related, limit, preferVideos = videos)
+
+    val profile = runCatching { regionalProfileProvider?.invoke() }.getOrNull()
+        ?: RegionalLanguageFilter.ListenerRegionalProfile(
+            primaryLanguage = RegionalLanguageFilter.detectLanguage(
+                "${seedSong.title} ${seedSong.albumName.orEmpty()}",
+                seedSong.artist,
+            ),
+        )
+    val targetLang = RegionalLanguageFilter.targetLanguageForSeed(seedSong, profile)
+    val strictRegional = targetLang != null && (seedSong.isVideo || videos || profile.primaryLanguage == targetLang)
+
+    val initial = QueueBuilder.extend(
+        existing = existing,
+        candidates = related,
+        limit = limit,
+        preferVideos = videos,
+        targetLanguage = targetLang,
+        trustedArtists = profile.trustedArtists,
+        strictRegional = strictRegional,
+    )
+
+    val extra = if (targetLang != null && initial.size < limit) {
+        val langWord = RegionalLanguageFilter.languageSearchName(targetLang)
+        val supplement = mutableListOf<Song>()
+        if (langWord.isNotEmpty()) {
+            val leadArtist = QueueBuilder.artistSet(seedSong.artist).firstOrNull() ?: seedSong.artist
+            val queries = listOfNotNull(
+                leadArtist.takeIf { it.isNotBlank() }?.let {
+                    "$it $langWord ${if (videos) "video song" else "songs"}"
+                },
+                "$langWord hit ${if (videos) "video songs" else "songs"}",
+            )
+            val filter = if (videos) SearchFilter.VIDEOS else SearchFilter.SONGS
+            for (q in queries) {
+                if (initial.size + supplement.size >= limit) break
+                val hits = YtMusicRepository.search(q, filter)
+                    .getOrNull()
+                    .orEmpty()
+                    .filterIsInstance<SearchResult.Track>()
+                    .map { if (videos) it.song.copy(isVideo = true) else it.song }
+                supplement += hits
+            }
+        }
+        val toppedUp = if (supplement.isNotEmpty()) {
+            QueueBuilder.extend(
+                existing = existing + initial,
+                candidates = supplement,
+                limit = limit - initial.size,
+                preferVideos = videos,
+                targetLanguage = targetLang,
+                trustedArtists = profile.trustedArtists + QueueBuilder.artistSet(seedSong.artist),
+                strictRegional = false,
+            )
+        } else {
+            emptyList()
+        }
+        initial + toppedUp
+    } else {
+        initial
+    }
     if (extra.isEmpty()) return Result.success(emptyList())
 
     return Result.success(extra.map {

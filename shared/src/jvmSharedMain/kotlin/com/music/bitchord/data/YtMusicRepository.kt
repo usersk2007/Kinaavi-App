@@ -21,6 +21,7 @@ import com.music.bitchord.data.model.PlaylistPrivacy
 import com.music.bitchord.data.model.SearchFilter
 import com.music.bitchord.data.model.SearchResult
 import com.music.bitchord.data.model.ShelfItem
+import com.music.bitchord.data.model.ShelfLayout
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.SongMenu
 import com.music.bitchord.data.model.UserPlaylist
@@ -92,6 +93,69 @@ object YtMusicRepository {
     /** Extra Play shelves are independently fetchable so each can appear as soon as it arrives. */
     suspend fun homeSupplement(browseId: String): Result<List<HomeShelf>> = call("home:$browseId") {
         shelvesOf(browseId)
+    }
+
+    /**
+     * Builds a dedicated regional YouTube Music Videos shelf driven by the listener's
+     * regional language and most-listened artists, guaranteeing regional video suggestions
+     * instead of mixed-language trending charts.
+     */
+    suspend fun regionalVideoShelf(
+        profile: RegionalLanguageFilter.ListenerRegionalProfile,
+        topArtists: List<String> = emptyList(),
+    ): Result<HomeShelf?> = call("home:regional-videos:${profile.primaryLanguage}") {
+        val lang = profile.primaryLanguage ?: return@call null
+        val langName = RegionalLanguageFilter.languageSearchName(lang)
+        if (langName.isEmpty()) return@call null
+
+        val queries = mutableListOf<String>()
+        topArtists.asSequence()
+            .filter { it.isNotBlank() && !RegionalLanguageFilter.hasConflictingLanguage(it, it, lang) }
+            .take(2)
+            .forEach { artist ->
+                queries += "$artist $langName official video song"
+            }
+        queries += "$langName hit video songs"
+
+        val collected = LinkedHashMap<String, ShelfItem>()
+        for (q in queries) {
+            if (collected.size >= 15) break
+            val results = runCatching {
+                InnertubeParser.parseSearchPage(Innertube.search(q, SearchFilter.VIDEOS.params)).rows
+            }.getOrNull().orEmpty()
+            for (row in results) {
+                val track = (row as? SearchResult.Track)?.song ?: continue
+                if (RegionalLanguageFilter.hasConflictingLanguage(
+                        title = "${track.title} ${track.albumName.orEmpty()}",
+                        subtitleOrArtist = track.artist,
+                        targetLanguage = lang,
+                    )
+                ) {
+                    continue
+                }
+                collected.putIfAbsent(
+                    track.videoId,
+                    ShelfItem(
+                        title = track.title,
+                        subtitle = track.artist,
+                        thumbnailUrl = track.thumbnailUrl,
+                        videoId = track.videoId,
+                        browseId = null,
+                        isVideo = true,
+                    ),
+                )
+            }
+        }
+        val items = collected.values.toList()
+        if (items.isEmpty()) {
+            null
+        } else {
+            HomeShelf(
+                title = "$langName Music Videos",
+                items = items,
+                layout = ShelfLayout.VIDEO,
+            )
+        }
     }
 
     val HOME_SUPPLEMENT_BROWSE_IDS = listOf(
@@ -206,9 +270,17 @@ object YtMusicRepository {
     /**
      * Recommended discovery tracks for Quick Picks, strictly excluding listening history and recents.
      */
-    suspend fun quickPicks(excludeSongIds: Set<String> = emptySet()): Result<List<Song>> = call("quickPicks") {
+    suspend fun quickPicks(
+        excludeSongIds: Set<String> = emptySet(),
+        profile: RegionalLanguageFilter.ListenerRegionalProfile? = null,
+    ): Result<List<Song>> = call("quickPicks") {
         val homeRaw = runCatching { Innertube.browse("FEmusic_home") }.getOrNull()
-        val shelves = if (homeRaw != null) InnertubeParser.parseHome(homeRaw) else emptyList()
+        val rawShelves = if (homeRaw != null) InnertubeParser.parseHome(homeRaw) else emptyList()
+        val shelves = if (profile?.primaryLanguage != null) {
+            RegionalLanguageFilter.filterShelves(rawShelves, profile).ifEmpty { rawShelves }
+        } else {
+            rawShelves
+        }
 
         // 1. Direct "Quick picks" or "Mix" or "Recommendations" shelf
         val qpShelf = shelves.firstOrNull {

@@ -1,5 +1,6 @@
 package com.music.bitchord.playback
 
+import com.music.bitchord.data.RegionalLanguageFilter
 import com.music.bitchord.data.model.Song
 import java.util.Locale
 
@@ -37,7 +38,15 @@ object QueueBuilder {
      * The subset of [candidates] worth appending after [existing]: nothing
      * already queued, nothing repeated, at most [limit] tracks.
      */
-    fun extend(existing: List<Song>, candidates: List<Song>, limit: Int, preferVideos: Boolean = false): List<Song> {
+    fun extend(
+        existing: List<Song>,
+        candidates: List<Song>,
+        limit: Int,
+        preferVideos: Boolean = false,
+        targetLanguage: String? = null,
+        trustedArtists: Set<String> = emptySet(),
+        strictRegional: Boolean = false,
+    ): List<Song> {
         val taken = existing.toMutableList()
         val perArtist = mutableMapOf<String, Int>()
         val seedArtists = existing.lastOrNull()?.artist?.let(::artistSet).orEmpty()
@@ -52,11 +61,18 @@ object QueueBuilder {
         // video: its videos, where the mix has enough of them to be one.
         val songsOnly = candidates.filterNot { it.isVideo }
         val videosOnly = candidates.filter { it.isVideo }
-        val ordered = when {
+        val baseOrdered = when {
             preferVideos && videosOnly.size >= MIN_VIDEO_STATION -> videosOnly
             preferVideos -> candidates
             else -> songsOnly.ifEmpty { candidates }
         }
+        val ordered = RegionalLanguageFilter.filterAndRankCandidates(
+            candidates = baseOrdered,
+            targetLanguage = targetLanguage,
+            trustedArtists = trustedArtists,
+            seedArtists = seedArtists,
+            strict = strictRegional,
+        )
 
         for (candidate in ordered) {
             if (out.size >= limit) break

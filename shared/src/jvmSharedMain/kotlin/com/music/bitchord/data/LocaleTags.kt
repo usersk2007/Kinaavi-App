@@ -61,22 +61,36 @@ object LocaleTags {
         return when (normalizeAppTag(appTag)) {
             ZH_HANT -> "TW"
             ZH_HANS -> "SG"
-            else -> "US"
+            "ta", "hi", "te", "ml", "kn", "bn", "mr", "gu", "pa" -> "IN"
+            "ja" -> "JP"
+            "ko" -> "KR"
+            "de" -> "DE"
+            "fr" -> "FR"
+            "es" -> "ES"
+            "pt" -> "BR"
+            "ru" -> "RU"
+            "th" -> "TH"
+            "vi" -> "VN"
+            "id" -> "ID"
+            "tr" -> "TR"
+            "he" -> "IL"
+            "pl" -> "PL"
+            "it" -> "IT"
+            else -> Locale.getDefault().country
+                .takeIf { it.length == 2 && it.all { c -> c in 'A'..'Z' } }
+                ?: "US"
         }
     }
 
     /**
      * The `gl` a search is ranked for, or null to send none.
      *
-     * Not [ytGl]: that is a guess from the language alone, so every listener
-     * not reading Chinese was ranked as if in the US — "sahiba" and "ishq" put
-     * a different song first than music.youtube.com did for the same person.
-     * With no `gl` YouTube takes the region from the connection, which is
-     * where the browser's own `GL` comes from. The Chinese tags keep theirs:
-     * there the script is what picks the catalogue.
+     * Regional scripts and Indian regional languages carry an explicit geo so
+     * regional music, videos, and search suggestions rank for the listener's
+     * language instead of defaulting to global English rankings.
      */
     fun ytSearchGl(appTag: String): String? = when (normalizeAppTag(appTag)) {
-        ZH_HANT, ZH_HANS -> ytGl(appTag)
+        ZH_HANT, ZH_HANS, "ta", "hi", "te", "ml", "kn", "bn", "mr", "gu", "pa" -> ytGl(appTag)
         else -> null
     }
 

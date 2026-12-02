@@ -388,7 +388,8 @@ class PlaybackService : MediaLibraryService() {
         val recentsIds = cachedRecents?.second?.mapTo(HashSet()) { it.videoId } ?: emptySet()
         val songs = try {
             withTimeoutOrNull(4000L) {
-                YtMusicRepository.quickPicks(excludeSongIds = recentsIds).getOrNull()
+                val profile = runCatching { regionalProfileProvider?.invoke() }.getOrNull()
+                YtMusicRepository.quickPicks(excludeSongIds = recentsIds, profile = profile).getOrNull()
             } ?: emptyList()
         } catch (_: Exception) {
             emptyList()

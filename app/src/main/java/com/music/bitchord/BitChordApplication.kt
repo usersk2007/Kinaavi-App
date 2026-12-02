@@ -181,6 +181,21 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         // PlaybackService because the Replay page reads it from the UI side and
         // both live in this process — one owner, one directory.
         ListeningStats.init(this)
+        com.music.bitchord.playback.regionalProfileProvider = {
+            val summary = runCatching {
+                ListeningStats.summary(com.music.bitchord.data.stats.ReplayPeriod.ALL_TIME)
+            }.getOrNull()
+            val ytHistory = runCatching {
+                com.music.bitchord.data.YtMusicRepository.recentHistory().getOrNull()
+            }.getOrNull().orEmpty()
+            val historySongs = summary?.songs?.map { it.song }.orEmpty() + ytHistory
+            val topArtists = summary?.artists?.take(10)?.map { it.title }.orEmpty()
+            com.music.bitchord.data.RegionalLanguageFilter.buildProfile(
+                appLocaleTag = Innertube.currentLocaleTag,
+                historySongs = historySongs,
+                topArtists = topArtists,
+            )
+        }
         // After AppSettings, whose switch decides whether half of it runs.
         ArtistFacts.init(this)
         // One cache directory can only be opened once per process, and
