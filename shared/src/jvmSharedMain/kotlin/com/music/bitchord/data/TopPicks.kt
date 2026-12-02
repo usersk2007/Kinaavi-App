@@ -4,6 +4,8 @@ import com.music.bitchord.data.DebugLog as Log
 import com.music.bitchord.data.model.ArtistPage
 import com.music.bitchord.data.model.ArtistRef
 import com.music.bitchord.data.model.HomeShelf
+import com.music.bitchord.data.model.SearchFilter
+import com.music.bitchord.data.model.SearchResult
 import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.TopPick
@@ -454,18 +456,18 @@ object TopPicks {
      */
     private suspend fun moodQueue(pick: TopPick): Result<List<Song>> = coroutineScope {
         val mood = pick.mood ?: return@coroutineScope Result.failure(IllegalStateException("mood card without a mood"))
+        val selectedLang = pick.languageCode?.takeIf { it.isNotBlank() && it != "all" }
+        if (selectedLang != null) {
+            return@coroutineScope regionalMoodQueue(mood, pick.hints, selectedLang)
+        }
         val shelves = YtMusicRepository.moodGenreShelves(TopPickMood.CATEGORY_BROWSE_ID, mood.params)
             .getOrElse { return@coroutineScope Result.failure(it) }
         val playlists = { shelf: HomeShelf -> shelf.items.filter { it.browseId?.startsWith("VL") == true } }
         val candidates = shelves.filter { playlists(it).isNotEmpty() }
-        val score = { shelf: HomeShelf ->
-            val title = shelf.title.lowercase(Locale.ROOT)
-            2 * mood.shelfWords.count { it in title } + pick.hints.count { it.isNotBlank() && it in title }
-        }
-        val best = candidates.maxOfOrNull(score)
+        val best = candidates.maxOfOrNull { scoreMoodShelf(it.title, mood, pick.hints, null) }
             ?: return@coroutineScope Result.failure(IllegalStateException("no playlists for $mood"))
         // With no scene in common, any shelf of the mood will do.
-        val shelf = candidates.filter { score(it) == best }.random()
+        val shelf = candidates.filter { scoreMoodShelf(it.title, mood, pick.hints, null) == best }.random()
         val chosen = playlists(shelf).take(6).shuffled().take(MOOD_PLAYLISTS)
         val songs = chosen.map { item ->
             async {
@@ -485,15 +487,187 @@ object TopPicks {
         else Result.success(songs)
     }
 
+    private suspend fun regionalMoodQueue(
+        mood: TopPickMood,
+        hints: List<String>,
+        languageCode: String,
+    ): Result<List<Song>> = coroutineScope {
+        val queries = moodSearchQueries(mood, languageCode)
+        val langHints = languageHintsFor(languageCode)
+
+        val directSongSearches = queries.map { query ->
+            async {
+                YtMusicRepository.search("$query hits", SearchFilter.SONGS)
+                    .getOrNull()
+                    .orEmpty()
+                    .mapNotNull { row ->
+                        when (row) {
+                            is SearchResult.TopTrack -> row.song
+                            is SearchResult.Track -> row.song
+                            is SearchResult.Browse -> null
+                        }
+                    }
+            }
+        }
+        val playlistSearches = queries.map { query ->
+            async {
+                YtMusicRepository.search("$query top playlist", SearchFilter.PLAYLISTS)
+                    .getOrNull()
+                    .orEmpty()
+                    .mapNotNull { (it as? SearchResult.Browse)?.item?.browseId }
+                    .filter { browseId ->
+                        val lower = browseId.lowercase(Locale.ROOT)
+                        browseId.startsWith("VL") || lower.startsWith("pl") || lower.startsWith("rd")
+                    }
+                    .take(2)
+            }
+        }
+        val matchingShelfPlaylists = async {
+            val shelves = YtMusicRepository.moodGenreShelves(TopPickMood.CATEGORY_BROWSE_ID, mood.params)
+                .getOrNull().orEmpty()
+            val scored = shelves.mapNotNull { shelf ->
+                val playlists = shelf.items.filter { it.browseId?.startsWith("VL") == true }
+                if (playlists.isEmpty()) return@mapNotNull null
+                val titleLower = shelf.title.lowercase(Locale.ROOT)
+                val hasLangMatch = langHints.any { it.isNotBlank() && it in titleLower }
+                if (!hasLangMatch) return@mapNotNull null
+                scoreMoodShelf(shelf.title, mood, hints + langHints, languageCode) to playlists
+            }.sortedByDescending { it.first }
+            scored.flatMap { it.second }.mapNotNull { it.browseId }.take(2)
+        }
+
+        val directSongs = directSongSearches.awaitAll().flatten()
+        val playlistIds = (playlistSearches.awaitAll().flatten() + matchingShelfPlaylists.await())
+            .distinct()
+            .take(MOOD_PLAYLISTS)
+
+        val playlistSongs = playlistIds.map { rawId ->
+            async {
+                val watchId = rawId.removePrefix("VL")
+                YtMusicRepository.playlistAsAudio(watchId).getOrNull()?.takeIf { it.isNotEmpty() }
+                    ?: YtMusicRepository.browseSongs(rawId).getOrNull()?.songs.orEmpty()
+            }
+        }.awaitAll().flatten()
+
+        val merged = (directSongs + playlistSongs).distinctBy { it.videoId }
+        if (merged.isEmpty()) {
+            return@coroutineScope Result.failure(IllegalStateException("no songs found for $mood ($languageCode)"))
+        }
+        val filtered = filterMoodSongsForLanguage(merged, languageCode)
+        // Preserve top-rated search hits near the front while giving gentle variety inside buckets.
+        val head = filtered.take(15)
+        val tail = filtered.drop(15).shuffled()
+        Result.success((head + tail).take(MOOD_QUEUE))
+    }
+
+    internal fun targetLanguagesFor(languageCode: String?): List<String> = when (languageCode?.lowercase(Locale.ROOT)) {
+        null, "", "all" -> emptyList()
+        "ta-en" -> listOf("ta", "en")
+        else -> listOf(languageCode.lowercase(Locale.ROOT))
+    }
+
+    internal fun moodKeywordForSearch(mood: TopPickMood): String = when (mood) {
+        TopPickMood.ENERGY -> "energetic party workout"
+        TopPickMood.RELAX -> "relaxing chill"
+        TopPickMood.FEELING_BLUE -> "sad melody"
+        TopPickMood.FEEL_GOOD -> "feel good happy"
+        TopPickMood.FOCUS -> "focus instrumental study"
+        TopPickMood.HEARTBREAK -> "heartbreak breakup sad"
+        TopPickMood.LOVE -> "romantic love"
+        TopPickMood.GAMING -> "gaming hype phonk"
+        TopPickMood.HOME -> "chill acoustic home"
+        TopPickMood.AFTER_HOURS -> "late night chill"
+        TopPickMood.ALONE_TIME -> "acoustic mellow"
+        TopPickMood.EATING_COOKING -> "coffee lounge chill"
+        else -> mood.name.lowercase(Locale.ROOT).replace('_', ' ')
+    }
+
+    internal fun moodSearchQueries(mood: TopPickMood, languageCode: String): List<String> {
+        val keyword = moodKeywordForSearch(mood)
+        val targets = targetLanguagesFor(languageCode)
+        if (targets.isEmpty()) return listOf(keyword)
+        return targets.map { lang ->
+            val langName = RegionalLanguageFilter.languageSearchName(lang)
+                .ifBlank { if (lang == "en") "English" else lang }
+            "$langName $keyword"
+        }
+    }
+
+    internal fun scoreMoodShelf(
+        shelfTitle: String,
+        mood: TopPickMood,
+        hints: List<String>,
+        languageCode: String? = null,
+    ): Int {
+        val title = shelfTitle.lowercase(Locale.ROOT)
+        val langHints = languageHintsFor(languageCode)
+        return 2 * mood.shelfWords.count { it in title } +
+            hints.count { it.isNotBlank() && it in title } +
+            4 * langHints.count { it.isNotBlank() && it in title }
+    }
+
+    internal fun filterMoodSongsForLanguage(songs: List<Song>, languageCode: String?): List<Song> {
+        val targets = targetLanguagesFor(languageCode)
+        if (targets.isEmpty() || songs.isEmpty()) return songs
+        val targetSet = targets.toSet()
+        val compatible = songs.filterNot { song ->
+            val combinedMeta = "${song.artist} ${song.albumName.orEmpty()}".trim()
+            val combined = "${song.title} $combinedMeta"
+            val extracted = RegionalLanguageFilter.extractLanguages(combined)
+            val explicitConflict = extracted.any { it !in targetSet }
+            val singleConflict = targets.all { target ->
+                RegionalLanguageFilter.hasConflictingLanguage(song.title, combinedMeta, target)
+            }
+            explicitConflict || singleConflict
+        }
+        val pool = compatible.ifEmpty { songs }
+        val confirmed = pool.filter { song ->
+            val combinedMeta = "${song.artist} ${song.albumName.orEmpty()}".trim()
+            val detected = RegionalLanguageFilter.detectLanguage(song.title, combinedMeta)
+            detected != null && detected in targetSet
+        }
+        val neutral = pool.filterNot { song ->
+            val combinedMeta = "${song.artist} ${song.albumName.orEmpty()}".trim()
+            val detected = RegionalLanguageFilter.detectLanguage(song.title, combinedMeta)
+            detected != null && detected in targetSet
+        }
+        return confirmed + neutral
+    }
+
+    fun languageHintsFor(languageCode: String?): List<String> = when (languageCode?.lowercase(Locale.ROOT)) {
+        "ta" -> listOf("tamil", "kollywood", "tamizh", "chennai")
+        "ta-en" -> listOf("tamil", "kollywood", "english", "indie", "pop")
+        "hi" -> listOf("hindi", "bollywood", "desi", "indian")
+        "te" -> listOf("telugu", "tollywood", "hyderabad")
+        "ml" -> listOf("malayalam", "mollywood", "kerala")
+        "kn" -> listOf("kannada", "sandalwood", "bengaluru")
+        "pa" -> listOf("punjabi", "bhangra", "pollywood")
+        "en" -> listOf("english", "pop", "global", "billboard")
+        else -> emptyList()
+    }
+
     private const val MOOD_PLAYLISTS = 3
     private const val MOOD_QUEUE = 60
 
     /**
      * A mood station for a Find Your Mood tile — the same queue the Mood for
-     * You card plays, steered toward the listener's scene by [hints].
+     * You card plays, steered toward the listener's scene by [hints] and an
+     * optional chosen [languageCode].
      */
-    fun moodStation(mood: TopPickMood, hints: List<String> = regionHints()): TopPick =
-        TopPick(kind = TopPickKind.MOOD, mood = mood, hints = hints)
+    fun moodStation(
+        mood: TopPickMood,
+        hints: List<String> = regionHints(),
+        languageCode: String? = null,
+    ): TopPick {
+        val cleanLang = languageCode?.takeIf { it.isNotBlank() && it != "all" }
+        val combinedHints = (languageHintsFor(cleanLang) + hints).distinct()
+        return TopPick(
+            kind = TopPickKind.MOOD,
+            mood = mood,
+            hints = combinedHints,
+            languageCode = cleanLang,
+        )
+    }
 
     fun regionHints(): List<String> = when (Locale.getDefault().country) {
         "IN" -> listOf("bollywood", "indian", "hindi", "punjabi", "desi")

@@ -2,6 +2,7 @@ package com.music.bitchord.ui.screens
 
 import com.music.bitchord.ui.icons.SfIcons
 import com.music.bitchord.wear.WatchInstaller
+import android.Manifest
 import android.content.Context
 import androidx.annotation.StringRes
 import android.content.Intent
@@ -42,6 +43,7 @@ import androidx.compose.material.icons.rounded.Animation
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.BlurOff
 import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.Brightness4
@@ -64,12 +66,14 @@ import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.LocalOffer
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MusicOff
 import androidx.compose.material.icons.rounded.MotionPhotosOff
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Draw
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlaylistPlay
+import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.SignalCellularAlt
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.SurroundSound
@@ -177,7 +181,11 @@ import com.music.bitchord.data.stats.Backup
 import com.music.bitchord.playback.AudioCache
 import com.music.bitchord.ui.player.fullBleedArtworkAvailable
 import com.music.bitchord.data.AppUpdateChecker
+import com.music.bitchord.ui.components.AI_LANGUAGE_OPTIONS
 import com.music.bitchord.ui.components.UpdateAvailableDialog
+import com.music.bitchord.voice.VoiceAiEngine
+import com.music.bitchord.voice.VoiceErrorAction
+import com.music.bitchord.voice.VoiceWakeService
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -231,6 +239,10 @@ fun SettingsScreen(
     onOpenSection: (SettingsCategory) -> Unit = {},
     /** Opens a choice with more options than its row can show, as a page. */
     onOpenChoice: (SettingsChoiceKind) -> Unit = {},
+    /** Opens Voice AI personalization dialog (name, custom wake name, language, voice). */
+    onOpenVoiceAiSetup: () -> Unit = {},
+    /** Launches interactive Voice AI listening directly. */
+    onAskVoiceAi: () -> Unit = {},
 ) {
     val context = LocalContext.current
 
@@ -1949,6 +1961,112 @@ fun SettingsScreen(
             }
         }
 
+        if (shows(SettingsCategory.VOICE_AI)) SearchableSettingsGroup(
+            search,
+            header = stringResource(R.string.voice_ai_title),
+            footer = stringResource(R.string.voice_ai_power_note),
+        ) {
+            val aiEnabled by AppSettings.aiEnabled.collectAsStateWithLifecycle()
+            val aiUserName by AppSettings.aiUserName.collectAsStateWithLifecycle()
+            val aiAssistantName by AppSettings.aiAssistantName.collectAsStateWithLifecycle()
+            val aiLanguage by AppSettings.aiLanguage.collectAsStateWithLifecycle()
+            val aiVoicePreset by AppSettings.aiVoicePreset.collectAsStateWithLifecycle()
+            val aiBackgroundWake by AppSettings.aiBackgroundWake.collectAsStateWithLifecycle()
+
+            val micLauncher = rememberLauncherForActivityResult(
+                ActivityResultContracts.RequestPermission(),
+            ) { granted ->
+                if (granted) {
+                    AppSettings.setAiBackgroundWake(true)
+                    VoiceWakeService.sync(context)
+                } else {
+                    AppSettings.setAiBackgroundWake(false)
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.voice_ai_mic_required),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            }
+
+            val enableTitle = stringResource(R.string.voice_ai_enable)
+            row(enableTitle, "ai", "voice", "assistant", "kinaavi") {
+                SettingsSubRow(
+                    title = enableTitle,
+                    subtitle = stringResource(R.string.voice_ai_enable_sub),
+                    checked = aiEnabled,
+                    onCheckedChange = { enabled ->
+                        AppSettings.setAiEnabled(enabled)
+                        if (!enabled) VoiceWakeService.stop(context)
+                        else VoiceWakeService.sync(context)
+                    },
+                )
+            }
+
+            val setupTitle = stringResource(R.string.voice_ai_personalize)
+            val langLabel = AI_LANGUAGE_OPTIONS.firstOrNull { it.code == aiLanguage }?.label ?: aiLanguage
+            val presetLabel = VoiceAiEngine.VOICE_PRESETS.firstOrNull { it.id == aiVoicePreset }?.label ?: "Natural"
+            val nameDesc = aiUserName.takeIf { it.isNotBlank() }?.let { "$it · " } ?: ""
+            row(setupTitle, "name", "wake word", "tamil", "hindi", "voice", "alexa", "siri") {
+                SettingsRow(
+                    icon = Icons.Rounded.RecordVoiceOver,
+                    title = setupTitle,
+                    subtitle = "${nameDesc}Hey ${aiAssistantName.ifBlank { "Kinaavi" }} · $langLabel · $presetLabel",
+                    onClick = onOpenVoiceAiSetup,
+                )
+            }
+
+            val wakeTitle = stringResource(R.string.voice_ai_background_wake)
+            row(wakeTitle, "lock screen", "background", "hey kinaavi", "wake") {
+                SettingsSubRow(
+                    title = wakeTitle,
+                    subtitle = stringResource(
+                        R.string.voice_ai_background_wake_sub,
+                        aiAssistantName.ifBlank { "Kinaavi" },
+                    ),
+                    checked = aiBackgroundWake,
+                    enabled = aiEnabled,
+                    onCheckedChange = { wantWake ->
+                        if (wantWake) {
+                            if (VoiceAiEngine.hasMicPermission(context)) {
+                                AppSettings.setAiBackgroundWake(true)
+                                VoiceWakeService.sync(context)
+                            } else {
+                                micLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                            }
+                        } else {
+                            AppSettings.setAiBackgroundWake(false)
+                            VoiceWakeService.stop(context)
+                        }
+                    },
+                )
+            }
+
+            val batteryTitle = stringResource(R.string.voice_ai_battery_settings)
+            row(batteryTitle, "battery", "background", "lock") {
+                SettingsRow(
+                    icon = Icons.Rounded.BatteryChargingFull,
+                    title = batteryTitle,
+                    subtitle = if (VoiceAiEngine.isBatteryOptimizationIgnored(context)) {
+                        stringResource(R.string.voice_ai_battery_ok)
+                    } else {
+                        stringResource(R.string.voice_ai_battery_needed)
+                    },
+                    onClick = { VoiceAiEngine.handleErrorAction(context, VoiceErrorAction.OPEN_BATTERY_SETTINGS) },
+                )
+            }
+
+            val askNowTitle = stringResource(R.string.voice_ai_ask_now, aiAssistantName.ifBlank { "Kinaavi" })
+            row(askNowTitle, "mic", "speak", "command") {
+                SettingsRow(
+                    icon = Icons.Rounded.Mic,
+                    title = askNowTitle,
+                    enabled = aiEnabled,
+                    onClick = onAskVoiceAi,
+                )
+            }
+        }
+
         // Read after every group above has had its turn at the query, which is
         // what makes this an accurate "nothing here" rather than a guess.
         if (searching && !search.anyMatch) {
@@ -3093,6 +3211,7 @@ enum class SettingsCategory(@param:StringRes val title: Int) {
     YOUR_DATA(R.string.your_data),
     MISCELLANEOUS(R.string.miscellaneous),
     LANGUAGE(R.string.language),
+    VOICE_AI(R.string.voice_ai_title),
     ;
 
     val icon: ImageVector
@@ -3107,6 +3226,7 @@ enum class SettingsCategory(@param:StringRes val title: Int) {
             YOUR_DATA -> SfIcons.YourData
             MISCELLANEOUS -> SfIcons.Miscellaneous
             LANGUAGE -> SfIcons.Language
+            VOICE_AI -> Icons.Rounded.Mic
         }
 }
 

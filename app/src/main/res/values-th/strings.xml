@@ -1798,4 +1798,18 @@
     <string name="dolby_atmos_sw_decoding_subtitle">Decode and spatialize E-AC-3 JOC Dolby Atmos streams</string>
     <string name="lastwave_addons">Addon / Plugin Sources</string>
     <string name="lastwave_addons_subtitle">Manage external URL addons, plugins and .lwp modules</string>
+    <string name="mood_choose_language_title">Choose Song Language</string>
+    <string name="mood_choose_language_subtitle">Play top-rated tracks in your chosen regional or global language</string>
+    <string name="voice_ai_title">Voice AI Assistant</string>
+    <string name="voice_ai_enable">Enable Built-in Voice AI</string>
+    <string name="voice_ai_enable_sub">Control songs, moods, playback, and settings hands-free</string>
+    <string name="voice_ai_personalize">Name, Wake Word, Language &amp; Voices</string>
+    <string name="voice_ai_background_wake">Background &amp; Lock-Screen Wake</string>
+    <string name="voice_ai_background_wake_sub">Listen for "Hey %1$s" while screen is locked or running in background</string>
+    <string name="voice_ai_battery_settings">Battery Optimization</string>
+    <string name="voice_ai_battery_ok">Unrestricted (best for background wake)</string>
+    <string name="voice_ai_battery_needed">Tap to set "No restrictions" for reliable lock-screen wake</string>
+    <string name="voice_ai_ask_now">Ask %1$s</string>
+    <string name="voice_ai_mic_required">Microphone permission is needed for Voice AI</string>
+    <string name="voice_ai_power_note">Wake listening works when your phone is powered on (locked or unlocked). No Android app can turn on or listen while a device is completely powered off.</string>
 </resources>

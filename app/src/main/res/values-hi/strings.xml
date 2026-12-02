@@ -1816,4 +1816,18 @@
     <string name="dolby_atmos_sw_decoding_subtitle">Decode and spatialize E-AC-3 JOC Dolby Atmos streams</string>
     <string name="lastwave_addons">Addon / Plugin Sources</string>
     <string name="lastwave_addons_subtitle">Manage external URL addons, plugins and .lwp modules</string>
+    <string name="mood_choose_language_title">गाने की भाषा चुनें</string>
+    <string name="mood_choose_language_subtitle">अपनी चुनी हुई क्षेत्रीय या वैश्विक भाषा में टॉप रेटेड गाने चलाएँ</string>
+    <string name="voice_ai_title">वॉइस AI असिस्टेंट</string>
+    <string name="voice_ai_enable">बिल्ट-इन वॉइस AI चालू करें</string>
+    <string name="voice_ai_enable_sub">बोलकर गाने, मूड और प्लेबैक नियंत्रित करें</string>
+    <string name="voice_ai_personalize">नाम, वेक शब्द, भाषा और आवाज़ें</string>
+    <string name="voice_ai_background_wake">बैकग्राउंड और लॉक-स्क्रीन वेक</string>
+    <string name="voice_ai_background_wake_sub">स्क्रीन लॉक होने पर भी "Hey %1$s" सुनेगा</string>
+    <string name="voice_ai_battery_settings">बैटरी ऑप्टिमाइज़ेशन</string>
+    <string name="voice_ai_battery_ok">अप्रतिबंधित (बैकग्राउंड वेक के लिए श्रेष्ठ)</string>
+    <string name="voice_ai_battery_needed">बेहतर लॉक-स्क्रीन वेक के लिए "कोई प्रतिबंध नहीं" चुनें</string>
+    <string name="voice_ai_ask_now">%1$s से पूछें</string>
+    <string name="voice_ai_mic_required">वॉइस AI के लिए माइक्रोफ़ोन अनुमति आवश्यक है</string>
+    <string name="voice_ai_power_note">फ़ोन चालू होने पर ही (लॉक या अनलॉक) वॉइस वेक काम करता है। पूरी तरह बंद फ़ोन को कोई भी Android ऐप ऑन नहीं कर सकता।</string>
 </resources>

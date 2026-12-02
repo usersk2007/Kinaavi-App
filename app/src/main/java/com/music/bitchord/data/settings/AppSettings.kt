@@ -675,6 +675,17 @@ object AppSettings {
     /** Shows the track's total duration at the end of the player scrubber. */
     val showTotalDuration = MutableStateFlow(false)
 
+    // ---- Built-in Voice AI Assistant & Mood Language ----
+    val aiEnabled = MutableStateFlow(true)
+    val aiIntroduced = MutableStateFlow(false)
+    val aiUserName = MutableStateFlow("")
+    val aiAssistantName = MutableStateFlow("Kinaavi")
+    val aiLanguage = MutableStateFlow("ta-en")
+    val aiVoiceName = MutableStateFlow("")
+    val aiVoicePreset = MutableStateFlow("natural_female")
+    val aiBackgroundWake = MutableStateFlow(false)
+    val preferredMoodLanguage = MutableStateFlow("")
+
     /**
      * What the main player stands on below the artwork.
      *
@@ -1275,6 +1286,15 @@ object AppSettings {
         discordButton2Text.value = prefs.getString(KEY_DISCORD_BUTTON_2_TEXT, "").orEmpty()
         discordButton2Visible.value = prefs.getBoolean(KEY_DISCORD_BUTTON_2_VISIBLE, true)
         discordInfoDismissed.value = prefs.getBoolean(KEY_DISCORD_INFO_DISMISSED, false)
+        aiEnabled.value = prefs.getBoolean(KEY_AI_ENABLED, true)
+        aiIntroduced.value = prefs.getBoolean(KEY_AI_INTRODUCED, false)
+        aiUserName.value = prefs.getString(KEY_AI_USER_NAME, "").orEmpty()
+        aiAssistantName.value = prefs.getString(KEY_AI_ASSISTANT_NAME, "Kinaavi")?.ifBlank { "Kinaavi" } ?: "Kinaavi"
+        aiLanguage.value = prefs.getString(KEY_AI_LANGUAGE, "ta-en")?.ifBlank { "ta-en" } ?: "ta-en"
+        aiVoiceName.value = prefs.getString(KEY_AI_VOICE_NAME, "").orEmpty()
+        aiVoicePreset.value = prefs.getString(KEY_AI_VOICE_PRESET, "natural_female")?.ifBlank { "natural_female" } ?: "natural_female"
+        aiBackgroundWake.value = prefs.getBoolean(KEY_AI_BACKGROUND_WAKE, false)
+        preferredMoodLanguage.value = prefs.getString(KEY_PREFERRED_MOOD_LANGUAGE, "").orEmpty()
     }
 
     /**
@@ -1762,6 +1782,56 @@ object AppSettings {
     fun setProgressiveBlur(value: Boolean) {
         progressiveBlur.value = value
         prefs.edit().putBoolean(KEY_PROGRESSIVE_BLUR, value).apply()
+    }
+
+    fun setAiEnabled(value: Boolean) {
+        aiEnabled.value = value
+        prefs.edit().putBoolean(KEY_AI_ENABLED, value).apply()
+    }
+
+    fun setAiIntroduced(value: Boolean) {
+        aiIntroduced.value = value
+        prefs.edit().putBoolean(KEY_AI_INTRODUCED, value).apply()
+    }
+
+    fun setAiUserName(value: String) {
+        val clean = value.trim().take(36)
+        aiUserName.value = clean
+        prefs.edit().putString(KEY_AI_USER_NAME, clean).apply()
+    }
+
+    fun setAiAssistantName(value: String) {
+        val clean = value.trim().take(24).ifBlank { "Kinaavi" }
+        aiAssistantName.value = clean
+        prefs.edit().putString(KEY_AI_ASSISTANT_NAME, clean).apply()
+    }
+
+    fun setAiLanguage(value: String) {
+        val clean = value.trim().ifBlank { "ta-en" }
+        aiLanguage.value = clean
+        prefs.edit().putString(KEY_AI_LANGUAGE, clean).apply()
+    }
+
+    fun setAiVoiceName(value: String) {
+        val clean = value.trim()
+        aiVoiceName.value = clean
+        prefs.edit().putString(KEY_AI_VOICE_NAME, clean).apply()
+    }
+
+    fun setAiVoicePreset(value: String) {
+        val clean = value.trim().ifBlank { "natural_female" }
+        aiVoicePreset.value = clean
+        prefs.edit().putString(KEY_AI_VOICE_PRESET, clean).apply()
+    }
+
+    fun setAiBackgroundWake(value: Boolean) {
+        aiBackgroundWake.value = value
+        prefs.edit().putBoolean(KEY_AI_BACKGROUND_WAKE, value).apply()
+    }
+
+    fun setPreferredMoodLanguage(value: String) {
+        preferredMoodLanguage.value = value
+        prefs.edit().putString(KEY_PREFERRED_MOOD_LANGUAGE, value).apply()
     }
 
     fun setHighPerformanceMode(value: Boolean) {
@@ -2650,6 +2720,16 @@ object AppSettings {
     private const val KEY_DISCORD_BUTTON_2_VISIBLE = "discord_button_2_visible"
     private const val KEY_DISCORD_INFO_DISMISSED = "discord_info_dismissed"
     private const val KEY_LAST_VERSION_CODE = "last_version_code"
+
+    private const val KEY_AI_ENABLED = "ai_enabled"
+    private const val KEY_AI_INTRODUCED = "ai_introduced"
+    private const val KEY_AI_USER_NAME = "ai_user_name"
+    private const val KEY_AI_ASSISTANT_NAME = "ai_assistant_name"
+    private const val KEY_AI_LANGUAGE = "ai_language"
+    private const val KEY_AI_VOICE_NAME = "ai_voice_name"
+    private const val KEY_AI_VOICE_PRESET = "ai_voice_preset"
+    private const val KEY_AI_BACKGROUND_WAKE = "ai_background_wake"
+    private const val KEY_PREFERRED_MOOD_LANGUAGE = "preferred_mood_language"
 }
 
 

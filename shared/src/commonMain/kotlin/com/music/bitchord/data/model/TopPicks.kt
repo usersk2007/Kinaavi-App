@@ -152,4 +152,6 @@ data class TopPick(
     val exclude: List<String> = emptyList(),
     /** Words that steer a mood station toward the listener's own scene, e.g. "bollywood". */
     val hints: List<String> = emptyList(),
+    /** Optional language override chosen from the Mood language picker (e.g. "ta", "hi", "ta-en", "all"). */
+    val languageCode: String? = null,
 )

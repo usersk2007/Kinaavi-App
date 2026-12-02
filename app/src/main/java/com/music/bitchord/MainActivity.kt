@@ -73,6 +73,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.IosShare
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Sort
@@ -140,6 +141,11 @@ import com.music.bitchord.data.listentogether.ListenTogether
 import com.music.bitchord.data.listentogether.partyQueueIndexOf
 import com.music.bitchord.data.NerdStats
 import com.music.bitchord.data.TrackLog
+import com.music.bitchord.ui.components.VoiceAiFeatureDialogsHost
+import com.music.bitchord.voice.AppScreenTarget
+import com.music.bitchord.voice.AppVoiceCommandExecutor
+import com.music.bitchord.voice.VoiceAiEngine
+import com.music.bitchord.voice.VoiceWakeService
 import com.music.bitchord.data.innertube.InnertubeParser
 import com.music.bitchord.data.model.BrowseType
 import com.music.bitchord.data.model.HomeShelf
@@ -436,6 +442,9 @@ class MainActivity : AppCompatActivity() {
         JamInviteLink.consume(intent)
         // Likewise for a link tapped or shared from another app — see [MusicLink].
         MusicLink.consume(intent)
+        VoiceAiEngine.initialize(this)
+        VoiceWakeService.sync(this)
+        handleVoiceLaunchIntent(intent)
         setContent {
             val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
             val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
@@ -543,6 +552,26 @@ class MainActivity : AppCompatActivity() {
         PlayerDeepLink.consume(intent)
         JamInviteLink.consume(intent)
         MusicLink.consume(intent)
+        handleVoiceLaunchIntent(intent)
+    }
+
+    private fun handleVoiceLaunchIntent(intent: Intent?) {
+        intent ?: return
+        val startVoice = intent.getBooleanExtra(VoiceWakeService.EXTRA_START_VOICE_AI, false)
+        val cmdText = intent.getStringExtra(VoiceWakeService.EXTRA_VOICE_COMMAND_TEXT)
+        if (!startVoice && cmdText.isNullOrBlank()) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(true)
+            setTurnScreenOn(true)
+        }
+        if (startVoice) {
+            val wakeHit = intent.getBooleanExtra(VoiceWakeService.EXTRA_WAKE_WORD_HIT, false)
+            intent.removeExtra(VoiceWakeService.EXTRA_START_VOICE_AI)
+            VoiceAiEngine.startInteractiveSession(this, greetFirst = true, fromWakeWord = wakeHit)
+        } else if (!cmdText.isNullOrBlank()) {
+            intent.removeExtra(VoiceWakeService.EXTRA_VOICE_COMMAND_TEXT)
+            VoiceAiEngine.submitTextOrWakeCommand(this, cmdText, alreadyStrippedWake = true)
+        }
     }
 }
 
@@ -835,6 +864,14 @@ private fun BitChordApp(
     // item just to add UI metadata. This temporary label covers that seed; all
     // following radio items carry radioName in their MediaItem extras.
     var activeRadioSeed by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var pendingMoodPrompt by remember { mutableStateOf<Pair<TopPickMood, String>?>(null) }
+    val lastMoodLanguageCode by AppSettings.preferredMoodLanguage.collectAsStateWithLifecycle()
+    val aiEnabled by AppSettings.aiEnabled.collectAsStateWithLifecycle()
+    val aiIntroduced by AppSettings.aiIntroduced.collectAsStateWithLifecycle()
+    val aiAssistantName by AppSettings.aiAssistantName.collectAsStateWithLifecycle()
+    val aiLanguage by AppSettings.aiLanguage.collectAsStateWithLifecycle()
+    val voiceUiState by VoiceAiEngine.uiState.collectAsStateWithLifecycle()
+    var showVoiceAiSetupDialog by remember { mutableStateOf(false) }
 
     // The modal player owns light status glyphs and its own contrast scrim.
     // Every other surface follows the theme; Replay's page and stories remain
@@ -1827,17 +1864,32 @@ private fun BitChordApp(
             }
         }
     }
+    val playMoodWithLanguage: (TopPickMood, String, String?) -> Unit = { mood, title, languageCode ->
+        AppSettings.setPreferredMoodLanguage(languageCode.orEmpty())
+        val hints = topPicks?.firstOrNull { it.kind == TopPickKind.MOOD }?.hints
+        val label = if (!languageCode.isNullOrBlank() && languageCode != "all") {
+            val langTitle = com.music.bitchord.ui.components.DEFAULT_MOOD_LANGUAGE_OPTIONS
+                .firstOrNull { it.code == languageCode }?.label
+            if (langTitle != null) "$title · $langTitle" else title
+        } else {
+            title
+        }
+        openTopPick(
+            if (hints != null) {
+                TopPicks.moodStation(mood, hints, languageCode)
+            } else {
+                TopPicks.moodStation(mood = mood, languageCode = languageCode)
+            },
+            label,
+        )
+    }
+
     /**
-     * A Find Your Mood tile, on Home or on its Show all grid: that mood's
-     * station, steered by the same scene words the Mood for You card was
-     * built with.
+     * A Find Your Mood tile, on Home or on its Show all grid: prompts the listener
+     * to choose which regional or global language to play top-rated tracks from.
      */
     val playMood: (TopPickMood, String) -> Unit = { mood, title ->
-        val hints = topPicks?.firstOrNull { it.kind == TopPickKind.MOOD }?.hints
-        openTopPick(
-            if (hints != null) TopPicks.moodStation(mood, hints) else TopPicks.moodStation(mood),
-            title,
-        )
+        pendingMoodPrompt = mood to title
     }
     val addToQueue: (Song) -> Unit = { song ->
         scope.launch {
@@ -2275,6 +2327,38 @@ private fun BitChordApp(
             Toast.makeText(context, context.getString(R.string.storage_required_read), Toast.LENGTH_SHORT).show()
         }
     }
+    val requestVoiceMicPermission = rememberVoiceAiBridge(
+        context = context,
+        aiEnabled = aiEnabled,
+        voiceSheetVisible = voiceUiState.sheetVisible,
+        controller = controller,
+        currentSong = player.song,
+        toggleLike = toggleLikeOf,
+        startRadio = startRadio,
+        playMoodWithLanguage = playMoodWithLanguage,
+        openScreen = { target ->
+            when (target) {
+                AppScreenTarget.HOME -> {
+                    navigator.clear()
+                    selectedTab = TAB_HOME
+                }
+                AppScreenTarget.SEARCH -> {
+                    navigator.clear()
+                    selectedTab = TAB_SEARCH
+                }
+                AppScreenTarget.LIBRARY -> {
+                    navigator.clear()
+                    selectedTab = TAB_LIBRARY
+                }
+                AppScreenTarget.DOWNLOADS -> navigator.push(AppRoute.Downloads)
+                AppScreenTarget.REPLAY -> navigator.push(AppRoute.Replay)
+                AppScreenTarget.SETTINGS -> navigator.push(AppRoute.Settings)
+                AppScreenTarget.PLAYER,
+                AppScreenTarget.QUEUE,
+                AppScreenTarget.LYRICS -> if (player.song != null) showNowPlaying = true
+            }
+        },
+    )
     val mediaPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         Manifest.permission.READ_MEDIA_AUDIO
     } else {
@@ -3315,6 +3399,8 @@ private fun BitChordApp(
                                 onEditSignatureApi = { editingSignatureApi = true },
                                 onConfirmBitPerfect = { confirmBitPerfect = it },
                                 onConfirmFixedVolume = { confirmFixedVolume = true },
+                                onOpenVoiceAiSetup = { showVoiceAiSetupDialog = true },
+                                onAskVoiceAi = { VoiceAiEngine.startInteractiveSession(context, greetFirst = true) },
                                 contentPadding = listPadding,
                             )
                         } else if (page != null) {
@@ -4324,6 +4410,29 @@ private fun BitChordApp(
                             // opens, where it would only lead back to itself.
                             if (route != AppRoute.Downloads) {
                                 TopBarDownloadButton(onClick = { navigator.push(AppRoute.Downloads) })
+                            }
+                            if (aiEnabled) {
+                                val voiceHaptics = rememberHaptics()
+                                IconButton(
+                                    onClick = {
+                                        voiceHaptics.play(Haptic.Tick)
+                                        VoiceAiEngine.startInteractiveSession(
+                                            context,
+                                            greetFirst = true,
+                                            fromWakeWord = false,
+                                        )
+                                    },
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Mic,
+                                        contentDescription = stringResource(R.string.voice_ai_ask_now, aiAssistantName),
+                                        tint = if (voiceUiState.wakeServiceRunning || voiceUiState.sheetVisible) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface
+                                        },
+                                    )
+                                }
                             }
                             // Not on a release page, whose pill already carries
                             // three of its own controls — Apple Music leaves the
@@ -5812,6 +5921,23 @@ private fun BitChordApp(
             )
         }
 
+        VoiceAiFeatureDialogsHost(
+            pendingMoodPrompt = pendingMoodPrompt,
+            selectedMoodLanguage = lastMoodLanguageCode,
+            onSelectMoodLanguage = { mood, moodTitle, code ->
+                pendingMoodPrompt = null
+                playMoodWithLanguage(mood, moodTitle, code)
+            },
+            onDismissMoodPrompt = { pendingMoodPrompt = null },
+            showSetupDialog = showVoiceAiSetupDialog,
+            onCloseSetupDialog = { showVoiceAiSetupDialog = false },
+            voiceUiState = voiceUiState,
+            aiAssistantName = aiAssistantName,
+            onRequestMicPermission = {
+                requestVoiceMicPermission()
+            },
+        )
+
         if (songSortMenuOpen) {
             BackHandler { songSortMenuOpen = false }
             FrostedSortMenu(
@@ -5965,102 +6091,13 @@ private fun BitChordApp(
             )
         }
 
-        if (showWebDavEditor) {
-            BackHandler { showWebDavEditor = false }
-            ServerEditorHost(
-                hazeState = hazeState,
-                title = stringResource(R.string.webdav),
-                description = stringResource(R.string.webdav_description),
-                fields = listOf(
-                    FieldConfig(
-                        initial = AppSettings.webdavUrl.value,
-                        placeholder = stringResource(R.string.webdav_server_url_hint),
-                        keyboardType = KeyboardType.Uri,
-                    ),
-                    FieldConfig(
-                        initial = AppSettings.webdavUsername.value,
-                        placeholder = stringResource(R.string.username),
-                    ),
-                    FieldConfig(
-                        initial = AppSettings.webdavPassword.value,
-                        placeholder = stringResource(R.string.password),
-                        keyboardType = KeyboardType.Password,
-                        isPassword = true,
-                    ),
-                ),
-                canSubmit = { it[0].isNotBlank() },
-                testFailedRes = R.string.webdav_test_failed,
-                onTest = { (url, username, password) ->
-                    com.music.bitchord.data.webdav.WebDavRepository.testConnection(
-                        url.trim(),
-                        username.trim(),
-                        password,
-                    )
-                },
-                onSave = { (url, username, password) ->
-                    AppSettings.setWebDavUrl(url.trim())
-                    AppSettings.setWebDavUsername(username.trim())
-                    AppSettings.setWebDavPassword(password)
-                    showWebDavEditor = false
-                },
-                onDismiss = { showWebDavEditor = false },
-            )
-        }
-
-        if (showSmbEditor) {
-            BackHandler { showSmbEditor = false }
-            ServerEditorHost(
-                hazeState = hazeState,
-                title = stringResource(R.string.smb),
-                description = stringResource(R.string.smb_description),
-                fields = listOf(
-                    FieldConfig(
-                        initial = AppSettings.smbHost.value,
-                        placeholder = stringResource(R.string.smb_server_hint),
-                        keyboardType = KeyboardType.Uri,
-                    ),
-                    FieldConfig(
-                        initial = AppSettings.smbShare.value,
-                        placeholder = stringResource(R.string.smb_share_hint),
-                    ),
-                    FieldConfig(
-                        initial = AppSettings.smbBasePath.value,
-                        placeholder = stringResource(R.string.smb_folder_hint),
-                    ),
-                    FieldConfig(
-                        initial = AppSettings.smbUsername.value,
-                        placeholder = stringResource(R.string.username),
-                    ),
-                    FieldConfig(
-                        initial = AppSettings.smbPassword.value,
-                        placeholder = stringResource(R.string.password),
-                        keyboardType = KeyboardType.Password,
-                        isPassword = true,
-                    ),
-                ),
-                canSubmit = { it[0].isNotBlank() && it[1].isNotBlank() },
-                testFailedRes = R.string.smb_test_failed,
-                onTest = { (host, share, folder, username, password) ->
-                    com.music.bitchord.data.smb.SmbRepository.testConnection(
-                        host.trim(),
-                        share.trim(),
-                        folder.trim(),
-                        username.trim(),
-                        password,
-                    )
-                },
-                onSave = { (host, share, folder, username, password) ->
-                    AppSettings.setSmbHost(host.trim())
-                    AppSettings.setSmbShare(share.trim())
-                    AppSettings.setSmbBasePath(folder.trim())
-                    AppSettings.setSmbUsername(username.trim())
-                    AppSettings.setSmbPassword(password)
-                    showSmbEditor = false
-                },
-                onDismiss = { showSmbEditor = false },
-            )
-        }
-
+        CloudServerEditorsHost(
+            hazeState = hazeState,
+            showWebDavEditor = showWebDavEditor,
+            onDismissWebDav = { showWebDavEditor = false },
+            showSmbEditor = showSmbEditor,
+            onDismissSmb = { showSmbEditor = false },
+        )
         // A clash mid-upload, answered here so the scrim covers the tab bar
         // and mini player like every other alert. Backing out is a skip —
         // leaving the batch suspended on a dismissed dialog would hang the
@@ -6310,6 +6347,158 @@ private fun BitChordApp(
     }
 }
 
+
+@Composable
+private fun rememberVoiceAiBridge(
+    context: Context,
+    aiEnabled: Boolean,
+    voiceSheetVisible: Boolean,
+    controller: androidx.media3.session.MediaController?,
+    currentSong: Song?,
+    toggleLike: (Song) -> Unit,
+    startRadio: (Song) -> Unit,
+    playMoodWithLanguage: (TopPickMood, String, String?) -> Unit,
+    openScreen: (AppScreenTarget) -> Unit,
+): () -> Unit {
+    val micLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) {
+            VoiceWakeService.sync(context)
+            if (voiceSheetVisible) {
+                VoiceAiEngine.startInteractiveSession(context, greetFirst = false)
+            }
+        } else {
+            Toast.makeText(context, context.getString(R.string.voice_ai_mic_required), Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    LaunchedEffect(aiEnabled) {
+        VoiceAiEngine.initialize(context)
+        VoiceWakeService.sync(context)
+    }
+
+    DisposableEffect(controller, currentSong) {
+        val executor = AppVoiceCommandExecutor(
+            context = context,
+            controllerProvider = { controller },
+            currentSongProvider = { currentSong },
+            toggleLike = toggleLike,
+            startRadio = startRadio,
+            playMoodWithLanguage = playMoodWithLanguage,
+            openScreen = openScreen,
+        )
+        VoiceAiEngine.attachExecutor(executor)
+        onDispose { VoiceAiEngine.attachExecutor(null) }
+    }
+
+    return { micLauncher.launch(Manifest.permission.RECORD_AUDIO) }
+}
+
+@Composable
+private fun CloudServerEditorsHost(
+    hazeState: dev.chrisbanes.haze.HazeState,
+    showWebDavEditor: Boolean,
+    onDismissWebDav: () -> Unit,
+    showSmbEditor: Boolean,
+    onDismissSmb: () -> Unit,
+) {
+    if (showWebDavEditor) {
+        BackHandler { onDismissWebDav() }
+        ServerEditorHost(
+            hazeState = hazeState,
+            title = stringResource(R.string.webdav),
+            description = stringResource(R.string.webdav_description),
+            fields = listOf(
+                FieldConfig(
+                    initial = AppSettings.webdavUrl.value,
+                    placeholder = stringResource(R.string.webdav_server_url_hint),
+                    keyboardType = KeyboardType.Uri,
+                ),
+                FieldConfig(
+                    initial = AppSettings.webdavUsername.value,
+                    placeholder = stringResource(R.string.username),
+                ),
+                FieldConfig(
+                    initial = AppSettings.webdavPassword.value,
+                    placeholder = stringResource(R.string.password),
+                    keyboardType = KeyboardType.Password,
+                    isPassword = true,
+                ),
+            ),
+            canSubmit = { it[0].isNotBlank() },
+            testFailedRes = R.string.webdav_test_failed,
+            onTest = { (url, username, password) ->
+                com.music.bitchord.data.webdav.WebDavRepository.testConnection(
+                    url.trim(),
+                    username.trim(),
+                    password,
+                )
+            },
+            onSave = { (url, username, password) ->
+                AppSettings.setWebDavUrl(url.trim())
+                AppSettings.setWebDavUsername(username.trim())
+                AppSettings.setWebDavPassword(password)
+                onDismissWebDav()
+            },
+            onDismiss = onDismissWebDav,
+        )
+    }
+
+    if (showSmbEditor) {
+        BackHandler { onDismissSmb() }
+        ServerEditorHost(
+            hazeState = hazeState,
+            title = stringResource(R.string.smb),
+            description = stringResource(R.string.smb_description),
+            fields = listOf(
+                FieldConfig(
+                    initial = AppSettings.smbHost.value,
+                    placeholder = stringResource(R.string.smb_server_hint),
+                    keyboardType = KeyboardType.Uri,
+                ),
+                FieldConfig(
+                    initial = AppSettings.smbShare.value,
+                    placeholder = stringResource(R.string.smb_share_hint),
+                ),
+                FieldConfig(
+                    initial = AppSettings.smbBasePath.value,
+                    placeholder = stringResource(R.string.smb_folder_hint),
+                ),
+                FieldConfig(
+                    initial = AppSettings.smbUsername.value,
+                    placeholder = stringResource(R.string.username),
+                ),
+                FieldConfig(
+                    initial = AppSettings.smbPassword.value,
+                    placeholder = stringResource(R.string.password),
+                    keyboardType = KeyboardType.Password,
+                    isPassword = true,
+                ),
+            ),
+            canSubmit = { it[0].isNotBlank() && it[1].isNotBlank() },
+            testFailedRes = R.string.smb_test_failed,
+            onTest = { (host, share, folder, username, password) ->
+                com.music.bitchord.data.smb.SmbRepository.testConnection(
+                    host.trim(),
+                    share.trim(),
+                    folder.trim(),
+                    username.trim(),
+                    password,
+                )
+            },
+            onSave = { (host, share, folder, username, password) ->
+                AppSettings.setSmbHost(host.trim())
+                AppSettings.setSmbShare(share.trim())
+                AppSettings.setSmbBasePath(folder.trim())
+                AppSettings.setSmbUsername(username.trim())
+                AppSettings.setSmbPassword(password)
+                onDismissSmb()
+            },
+            onDismiss = onDismissSmb,
+        )
+    }
+}
 /**
  * The addon exclusions already explained this session, as `configId:reason` —
  * see [SourceRegistry.addonsLeftOutOfDownloads]. Process-wide rather than
