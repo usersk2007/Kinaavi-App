@@ -3,20 +3,26 @@
     android:height="24dp"
     android:viewportWidth="1024"
     android:viewportHeight="1024">
-  <!-- Kinaavi Notification Small Icon Silhouette -->
+  <!-- Monochrome Crystal Prism + Spiral Resonance Small Icon -->
   <group
       android:pivotX="512"
       android:pivotY="512"
-      android:scaleX="0.85"
-      android:scaleY="0.85">
+      android:scaleX="0.82"
+      android:scaleY="0.82">
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="54"
+        android:strokeLineJoin="round"
+        android:pathData="M512,110 L914,512 L512,914 L110,512 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="44"
+        android:strokeLineCap="round"
+        android:pathData="M512,512 C512,482 544,474 558,498 C578,534 546,584 498,582 C432,580 396,510 426,446 C462,368 564,346 632,402 C712,468 716,600 636,678" />
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M340,240 C356,240 370,254 370,270 L370,754 C370,770 356,784 340,784 C324,784 310,770 310,754 L310,270 C310,254 324,240 340,240 Z" />
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M370,512 C440,490 540,360 670,260 C684,250 704,260 704,278 C704,286 698,294 690,300 C580,388 496,500 450,530 C490,560 590,680 700,750 C712,758 710,778 696,784 C688,788 678,784 670,778 C550,700 450,560 370,512 Z" />
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M430,512 C430,490 448,472 470,472 C492,472 510,490 510,512 C510,534 492,552 470,552 C448,552 430,534 430,512 Z" />
+        android:pathData="M472,512 A40,40 0 1,0 552,512 A40,40 0 1,0 472,512 Z" />
   </group>
 </vector>

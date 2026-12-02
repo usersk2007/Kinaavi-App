@@ -1,25 +1,69 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="28dp"
     android:height="28dp"
     android:viewportWidth="1024"
     android:viewportHeight="1024">
-  <!-- Kinaavi Monochromatic Vector Wavemark -->
+  <!-- Kinaavi Crystal Prism & Nautilus Resonance Emblem (Zero letters) -->
   <group
       android:pivotX="512"
       android:pivotY="512"
-      android:scaleX="0.9"
-      android:scaleY="0.9">
-    <!-- Vertical wave stem -->
+      android:scaleX="0.88"
+      android:scaleY="0.88">
+    <!-- Faceted Outer Prism Silhouette -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeWidth="34"
+        android:strokeLineJoin="round"
+        android:pathData="M512,96 L928,512 L512,928 L96,512 Z">
+      <aapt:attr name="android:strokeColor">
+        <gradient
+            android:startX="160"
+            android:startY="160"
+            android:endX="864"
+            android:endY="864"
+            android:type="linear">
+          <item android:color="#38BDF8" android:offset="0.0" />
+          <item android:color="#C084FC" android:offset="0.5" />
+          <item android:color="#FBBF24" android:offset="1.0" />
+        </gradient>
+      </aapt:attr>
+    </path>
+    <!-- Inner Crystal Facet Lines -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#80E0F2FE"
+        android:strokeWidth="16"
+        android:pathData="M512,96 L512,316 M512,708 L512,928 M96,512 L316,512 M708,512 L928,512" />
+    <!-- Nautilus Golden-Ratio Spiral Arc -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeWidth="30"
+        android:strokeLineCap="round"
+        android:pathData="M512,512 C512,478 548,468 564,496 C586,536 550,590 496,588 C424,585 384,508 416,440 C456,356 568,332 642,392 C730,464 736,608 648,694 C548,792 380,776 300,664">
+      <aapt:attr name="android:strokeColor">
+        <gradient
+            android:startX="300"
+            android:startY="360"
+            android:endX="720"
+            android:endY="740"
+            android:type="linear">
+          <item android:color="#FDE68A" android:offset="0.0" />
+          <item android:color="#38BDF8" android:offset="0.55" />
+          <item android:color="#E879F9" android:offset="1.0" />
+        </gradient>
+      </aapt:attr>
+    </path>
+    <!-- Orbital Resonance Ring -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#CCF0ABFC"
+        android:strokeWidth="18"
+        android:strokeLineCap="round"
+        android:pathData="M244,582 C300,722 464,798 614,742 C764,686 838,522 778,378" />
+    <!-- Central Core Pearl -->
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M340,240 C356,240 370,254 370,270 L370,754 C370,770 356,784 340,784 C324,784 310,770 310,754 L310,270 C310,254 324,240 340,240 Z" />
-    <!-- Dynamic curved audio wings forming Kinaavi Wave -->
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M370,512 C440,490 540,360 670,260 C684,250 704,260 704,278 C704,286 698,294 690,300 C580,388 496,500 450,530 C490,560 590,680 700,750 C712,758 710,778 696,784 C688,788 678,784 670,778 C550,700 450,560 370,512 Z" />
-    <!-- Center pulse node -->
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M430,512 C430,490 448,472 470,472 C492,472 510,490 510,512 C510,534 492,552 470,552 C448,552 430,534 430,512 Z" />
+        android:pathData="M482,512 A30,30 0 1,0 542,512 A30,30 0 1,0 482,512 Z" />
   </group>
 </vector>

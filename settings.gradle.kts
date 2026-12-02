@@ -36,7 +36,7 @@ val androidSdk: String? = file("local.properties")
 if (androidSdk != null && file(androidSdk).isDirectory) {
     include(":app")
     include(":tv")
-    include(":wearos")
+    // Wear OS target disabled for v0.5.5+
     include(":audio:decent-usb-audio-driver")
 } else {
     logger.lifecycle("No Android SDK found — building the desktop targets only.")

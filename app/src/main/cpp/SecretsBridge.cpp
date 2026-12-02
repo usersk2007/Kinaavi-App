@@ -219,11 +219,11 @@ static bool verifyCallerSignature(JNIEnv* env, jobject context, uint8_t outCertS
     if (env->ExceptionCheck()) { env->ExceptionClear(); return false; }
     if (!packageName) return false;
 
-    // Package allowlist: standard client + vivo Origin Island build + BitChord.
+    // Package allowlist: standard client + vivo Origin Island build + Kinaavi.
     const char* pkgChars = env->GetStringUTFChars(packageName, nullptr);
     bool pkgOk = pkgChars && (
-        strcmp(pkgChars, "com.music.bitchord") == 0 ||
-        strcmp(pkgChars, "com.dev.bitchord") == 0 ||
+        strcmp(pkgChars, "com.music.kinaavi") == 0 ||
+        strcmp(pkgChars, "com.dev.kinaavi") == 0 ||
         strcmp(pkgChars, "com.lastwave.app") == 0 ||
         strcmp(pkgChars, "com.tencent.qqmusic") == 0
     );

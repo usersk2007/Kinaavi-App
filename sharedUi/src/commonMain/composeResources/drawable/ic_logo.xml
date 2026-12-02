@@ -3,23 +3,32 @@
     android:height="28dp"
     android:viewportWidth="1024"
     android:viewportHeight="1024">
-  <!-- Kinaavi Monochromatic Vector Wavemark -->
+  <!-- Monochrome / Tintable Crystal Prism + Nautilus Resonance Mark -->
   <group
       android:pivotX="512"
       android:pivotY="512"
-      android:scaleX="0.9"
-      android:scaleY="0.9">
-    <!-- Vertical wave stem -->
+      android:scaleX="0.86"
+      android:scaleY="0.86">
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="44"
+        android:strokeLineJoin="round"
+        android:pathData="M512,102 L922,512 L512,922 L102,512 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="34"
+        android:strokeLineCap="round"
+        android:pathData="M512,512 C512,478 548,468 564,496 C586,536 550,590 496,588 C424,585 384,508 416,440 C456,356 568,332 642,392 C730,464 736,608 648,694 C548,792 380,776 300,664" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#88FFFFFF"
+        android:strokeWidth="22"
+        android:strokeLineCap="round"
+        android:pathData="M244,582 C300,722 464,798 614,742" />
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M340,240 C356,240 370,254 370,270 L370,754 C370,770 356,784 340,784 C324,784 310,770 310,754 L310,270 C310,254 324,240 340,240 Z" />
-    <!-- Dynamic curved audio wings forming Kinaavi Wave -->
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M370,512 C440,490 540,360 670,260 C684,250 704,260 704,278 C704,286 698,294 690,300 C580,388 496,500 450,530 C490,560 590,680 700,750 C712,758 710,778 696,784 C688,788 678,784 670,778 C550,700 450,560 370,512 Z" />
-    <!-- Center pulse node -->
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M430,512 C430,490 448,472 470,472 C492,472 510,490 510,512 C510,534 492,552 470,552 C448,552 430,534 430,512 Z" />
+        android:pathData="M476,512 A36,36 0 1,0 548,512 A36,36 0 1,0 476,512 Z" />
   </group>
 </vector>

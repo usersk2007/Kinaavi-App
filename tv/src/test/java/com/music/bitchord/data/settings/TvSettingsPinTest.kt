@@ -1,4 +1,4 @@
-package com.music.bitchord.data.settings
+package com.music.kinaavi.data.settings
 
 import android.content.SharedPreferences
 import org.junit.Assert.assertEquals
