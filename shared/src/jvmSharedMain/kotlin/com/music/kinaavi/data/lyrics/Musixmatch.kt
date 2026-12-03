@@ -25,6 +25,8 @@ import kotlin.math.abs
 object Musixmatch {
 
     private const val BASE = "https://apic.musixmatch.com/ws/1.1"
+    private const val DEVELOPER_API = "https://api.musixmatch.com/ws/1.1"
+    const val DEVELOPER_PORTAL_URL = "https://developer.musixmatch.com"
     private const val APP_ID = "mobile-app-v1.0"
     private const val SEARCH_PAGE = "https://www.musixmatch.com/search"
     private const val BROWSER_AGENT =
@@ -33,6 +35,9 @@ object Musixmatch {
 
     // Used only if the public page serving the rotating key is briefly unavailable.
     private const val FALLBACK_SIGNING_SECRET = "f09016176ba43a1cfd1031fbd6b3d26c"
+
+    @Volatile
+    private var personalApiKey: String = ""
 
     private val tokenMutex = Mutex()
     private val cachedSecret = AtomicReference<String?>(null)
@@ -46,12 +51,23 @@ object Musixmatch {
             .build()
     }
 
+    fun setApiKey(value: String) {
+        personalApiKey = normalizeMusixmatchApiKey(value)
+    }
+
+    fun hasPersonalApiKey(): Boolean = personalApiKey.isNotBlank()
+
     suspend fun lyrics(
         title: String,
         artist: String,
         durationMs: Long,
     ): List<LyricLine>? = withContext(Dispatchers.IO) {
         val seconds = (durationMs / 1000).toInt()
+        val key = personalApiKey
+        if (key.isNotBlank()) {
+            officialApiLyrics(title, artist, seconds, key)?.let { return@withContext it }
+        }
+
         val track = bestTrack(title, artist, seconds) ?: return@withContext null
 
         // The subtitle endpoint is line-timed by design. Prefer the separate rich-sync
@@ -68,6 +84,54 @@ object Musixmatch {
             ?: return@withContext null
         LrcLib.parseLrc(lrc).takeIf { it.isNotEmpty() }
     }
+
+    internal fun officialApiLyrics(
+        title: String,
+        artist: String,
+        seconds: Int,
+        apiKey: String,
+    ): List<LyricLine>? {
+        val subUrl = "$DEVELOPER_API/matcher.subtitle.get".toHttpUrl().newBuilder()
+            .addQueryParameter("apikey", apiKey)
+            .addQueryParameter("q_track", title)
+            .addQueryParameter("q_artist", artist)
+            .addQueryParameter("subtitle_format", "lrc")
+            .apply {
+                if (seconds > 0) {
+                    addQueryParameter("f_subtitle_length", seconds.toString())
+                    addQueryParameter("f_subtitle_length_max_deviation", "6")
+                }
+            }
+            .build()
+        val subBody = apiGet(subUrl.toString())
+        val rawSub = subBody?.let {
+            runCatching { lyricsJson.decodeFromString<Envelope<SubtitleBody>>(it) }.getOrNull()
+        }?.message?.body?.subtitle?.subtitleBody
+        if (!rawSub.isNullOrBlank()) {
+            val parsed = LrcLib.parseLrc(rawSub)
+            if (parsed.isNotEmpty()) return parsed
+        }
+
+        val lyricsUrl = "$DEVELOPER_API/matcher.lyrics.get".toHttpUrl().newBuilder()
+            .addQueryParameter("apikey", apiKey)
+            .addQueryParameter("q_track", title)
+            .addQueryParameter("q_artist", artist)
+            .build()
+        val plainBody = apiGet(lyricsUrl.toString()) ?: return null
+        val plainText = runCatching {
+            lyricsJson.decodeFromString<Envelope<PlainLyricsBody>>(plainBody)
+        }.getOrNull()?.message?.body?.lyrics?.lyricsBody ?: return null
+        return parsePlainMusixmatchLyrics(plainText).takeIf { it.isNotEmpty() }
+    }
+
+    internal fun parsePlainMusixmatchLyrics(raw: String): List<LyricLine> =
+        raw.lineSequence()
+            .map { it.trim() }
+            .filter { line ->
+                line.isNotEmpty() && !line.contains("NOT for Commercial use", ignoreCase = true)
+            }
+            .mapIndexed { index, line -> LyricLine(timeMs = index * 3_500L, text = line) }
+            .toList()
 
     private suspend fun bestTrack(title: String, artist: String, seconds: Int): Track? {
         val tracks = searchTrack(title, artist) ?: return null
@@ -354,9 +418,18 @@ object Musixmatch {
         @SerialName("o") val offsetSeconds: Double,
     )
 
+    @Serializable
+    private data class PlainLyricsBody(val lyrics: PlainLyrics? = null)
+
+    @Serializable
+    private data class PlainLyrics(@SerialName("lyrics_body") val lyricsBody: String? = null)
+
     private val APP_SCRIPT = Regex(
         """src=["']([^"']*/_next/static/chunks/pages/_app-[^"']+\.js)["']""",
         RegexOption.IGNORE_CASE,
     )
     private val ENCODED_SECRET = Regex("""from\(\s*["']([^"']+)["']\s*\.split""")
 }
+
+fun normalizeMusixmatchApiKey(value: String): String =
+    value.trim().removePrefix("apikey=").trim()

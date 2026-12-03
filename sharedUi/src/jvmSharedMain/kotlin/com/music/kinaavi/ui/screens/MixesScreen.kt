@@ -108,13 +108,18 @@ fun MixesScreen(
         } else {
             radioShelves.mapNotNull { shelf ->
                 if (shelf.title.contains("Tamil", ignoreCase = true) ||
+                    shelf.title.contains("Popular", ignoreCase = true) ||
                     shelf.title.contains("District", ignoreCase = true)
                 ) {
                     val items = shelf.items.filter {
                         com.music.kinaavi.data.radio.RadioBrowserClient.matchesDistrict(it, selectedDistrict)
                     }
-                    if (items.isEmpty()) shelf else shelf.copy(
-                        title = "$selectedDistrict FM Stations",
+                    if (items.isEmpty()) null else shelf.copy(
+                        title = if (shelf.title.contains("Popular", ignoreCase = true)) {
+                            "$selectedDistrict · Featured FM"
+                        } else {
+                            "$selectedDistrict FM & AIR"
+                        },
                         items = items,
                     )
                 } else {

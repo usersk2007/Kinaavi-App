@@ -674,6 +674,10 @@
     <string name="paxsenix_api_key">PaxSenix API key</string>
     <string name="paxsenix_api_key_configured">PaxSenix API key &#8212; configured</string>
     <string name="paxsenix_api_key_missing">PaxSenix API key &#8212; optional, not configured</string>
+    <string name="musixmatch_api_key" translatable="false">Musixmatch personal API key</string>
+    <string name="musixmatch_api_key_configured" translatable="false">Personal key active (your own 100+ songs/day quota)</string>
+    <string name="musixmatch_api_key_missing" translatable="false">Tap to create &amp; paste your free developer key</string>
+    <string name="musixmatch_get_key" translatable="false">Open developer.musixmatch.com</string>
     <string name="max_delay">Maximum delay</string>
     <string name="max_delay_subtitle">Maximum scrobble delay in seconds</string>
     <string name="min_song_duration">Minimum song duration</string>

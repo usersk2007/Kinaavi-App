@@ -1590,6 +1590,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         startSuggestPipeline()
         startTypeaheadMediaPipeline()
         loadHome()
+        // Pre-warm live Radio + Podcast shelves in background so the Radio tab opens instantaneously.
+        viewModelScope.launch {
+            kotlinx.coroutines.delay(350L)
+            loadRadioShelves()
+        }
         // Explore waits for its tab (see [onExploreShown]): its category list
         // and the dozen-odd artwork browses after it went out at launch with
         // Home's own requests, to the same host, for a page not yet opened.
@@ -2640,7 +2645,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // whether it succeeded or failed.
                 if (request.requestId != newestRequestId.get()) return@collectLatest
                 _results.value = result.fold(
-                    onSuccess = { page -> published(page, key, request.requestId) },
+                    onSuccess = { page -> published(page, key, request.requestId, request.query, request.filter) },
                     onFailure = { failure -> UiState.Error(failure.friendly()) },
                 )
             }
@@ -2734,14 +2739,32 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     _typeaheadResults.value = emptyList()
                     return@collectLatest
                 }
+                val instantFm = com.music.kinaavi.data.radio.RadioBrowserClient.searchStations(input, limit = 3)
+                    .mapNotNull { item ->
+                        val id = item.videoId ?: return@mapNotNull null
+                        SearchResult.Track(
+                            Song(
+                                videoId = id,
+                                title = item.title,
+                                artist = item.subtitle.orEmpty(),
+                                thumbnailUrl = item.thumbnailUrl,
+                                sourceQuality = "LIVE FM",
+                            ),
+                        )
+                    }
+                if (instantFm.isNotEmpty()) {
+                    _typeaheadResults.value = instantFm
+                }
                 val result = YtMusicRepository.searchTypeahead(input).getOrNull()
                 // If the field moved on, drop the result silently.
-                if (_query.value != input) {
+                if (_query.value != input || searchSubmitted) {
                     _typeaheadResults.value = emptyList()
                     return@collectLatest
                 }
                 // Cap results so the dropdown doesn't grow unbounded.
-                _typeaheadResults.value = result?.rows.orEmpty().take(TYPEAHEAD_MAX_RESULTS)
+                _typeaheadResults.value = (instantFm + result?.rows.orEmpty())
+                    .distinctBy(::searchResultKey)
+                    .take(TYPEAHEAD_MAX_RESULTS)
             }
     }
 
@@ -2750,8 +2773,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         page: YtMusicRepository.SearchPage,
         key: String,
         requestId: Long,
+        query: String,
+        filter: SearchFilter,
     ): UiState<List<SearchResult>> {
-        val rows = page.rows
+        val fmMatches = if (filter == SearchFilter.ALL || filter == SearchFilter.SONGS) {
+            com.music.kinaavi.data.radio.RadioBrowserClient.searchStations(query, limit = 4)
+                .mapNotNull { item ->
+                    val id = item.videoId ?: return@mapNotNull null
+                    SearchResult.Track(
+                        Song(
+                            videoId = id,
+                            title = item.title,
+                            artist = item.subtitle.orEmpty(),
+                            thumbnailUrl = item.thumbnailUrl,
+                            sourceQuality = "LIVE FM",
+                        ),
+                    )
+                }
+        } else {
+            emptyList()
+        }
+        val rows = (fmMatches + page.rows).distinctBy(::searchResultKey)
         if (rows.isEmpty()) return UiState.Error(text(R.string.no_results))
         searchCache.put(key, SearchCacheEntry(rows, page.continuation))
         searchSession = SearchSession(key, requestId, _filter.value, page.continuation)
@@ -2895,7 +2937,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
          * full search is heavier than a suggestion request, and the UI only
          * needs a few results to fill the dropdown.
          */
-        const val TYPEAHEAD_MEDIA_DEBOUNCE_MS = 350L
+        const val TYPEAHEAD_MEDIA_DEBOUNCE_MS = 180L
 
         /**
          * Maximum number of live media results shown in the typeahead dropdown.

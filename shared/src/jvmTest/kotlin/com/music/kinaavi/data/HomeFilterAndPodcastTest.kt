@@ -107,12 +107,21 @@ class HomeFilterAndPodcastTest {
         assertNotNull(RadioBrowserClient.streamUrlFor("${RadioBrowserClient.RADIO_PREFIX}madurai_air_fm"))
         assertNotNull(RadioBrowserClient.streamUrlFor("${RadioBrowserClient.RADIO_PREFIX}trichy_amuthu_fm"))
         assertNotNull(RadioBrowserClient.streamUrlFor("${RadioBrowserClient.RADIO_PREFIX}tirunelveli_air_fm"))
+        assertNotNull(RadioBrowserClient.streamUrlFor("${RadioBrowserClient.RADIO_PREFIX}mirchi_tamil_chennai"))
+        assertNotNull(RadioBrowserClient.streamUrlFor("${RadioBrowserClient.RADIO_PREFIX}mirchi_madurai_fm"))
+        assertNotNull(RadioBrowserClient.streamUrlFor("${RadioBrowserClient.RADIO_PREFIX}suryan_fm_tamil"))
+        assertNotNull(RadioBrowserClient.streamUrlFor("${RadioBrowserClient.RADIO_PREFIX}hello_fm_tamil"))
+        assertNotNull(RadioBrowserClient.streamUrlFor("${RadioBrowserClient.RADIO_PREFIX}madurai_ss_fm"))
         assertNull(RadioBrowserClient.streamUrlFor("${RadioBrowserClient.RADIO_PREFIX}nonexistent_station"))
 
         val instant = RadioBrowserClient.instantRadioShelves()
-        val tnItems = instant.first().items
-        assertTrue(tnItems.any { RadioBrowserClient.matchesDistrict(it, "Coimbatore") })
-        assertTrue(tnItems.any { RadioBrowserClient.matchesDistrict(it, "Madurai") })
-        assertTrue(tnItems.any { RadioBrowserClient.matchesDistrict(it, "Trichy") })
+        val allItems = instant.flatMap { it.items }
+        assertTrue(allItems.any { RadioBrowserClient.matchesDistrict(it, "Coimbatore") })
+        assertTrue(allItems.any { RadioBrowserClient.matchesDistrict(it, "Madurai") && it.title.contains("Mirchi", ignoreCase = true) })
+        assertTrue(allItems.any { RadioBrowserClient.matchesDistrict(it, "Trichy") })
+
+        val mirchiSearch = RadioBrowserClient.searchStations("mirchi madurai")
+        assertTrue(mirchiSearch.any { it.title.contains("Mirchi", ignoreCase = true) && it.title.contains("Madurai", ignoreCase = true) })
+        assertTrue(mirchiSearch.all { !it.thumbnailUrl.isNullOrBlank() })
     }
 }

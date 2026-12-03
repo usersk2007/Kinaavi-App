@@ -161,6 +161,16 @@ enum class SourceKind(
         needsServer = false,
         canServeLossless = false,
         worthPrefetching = true,
+        rank = 4,
+    ),
+
+    ARCHIVE_ORG(
+        label = "Internet Archive (FLAC)",
+        detail = "Free public 16/24-bit FLAC albums & live concerts from archive.org. Zero account or quota limits.",
+        labels = listOf("FLAC", "Concerts", "Free"),
+        needsServer = false,
+        canServeLossless = true,
+        worthPrefetching = false,
         rank = 3,
     ),
 
@@ -177,7 +187,7 @@ enum class SourceKind(
         labels = listOf("Lossy", "Full catalogue", "Radio"),
         needsServer = false,
         canServeLossless = false,
-        rank = 4,
+        rank = 5,
     ),
     ;
 

@@ -2064,4 +2064,15 @@ class SourcesTest {
         assertNull(TrackMatcher.secondsOf("live"))
         assertNull(TrackMatcher.secondsOf("0:00"))
     }
+
+    @Test
+    fun `built-in sources include lossless Monochrome and ArchiveOrg before YouTube`() {
+        val seeded = SourceRegistry.sourcesForInit(emptyList(), forceJioSaavnOff = true)
+        val kinds = seeded.map { it.kind }
+        assertTrue(SourceKind.MONOCHROME in kinds)
+        assertTrue(SourceKind.ARCHIVE_ORG in kinds)
+        assertTrue(SourceKind.ARCHIVE_ORG.canServeLossless)
+        assertTrue(SourceKind.ARCHIVE_ORG.rank < SourceKind.YOUTUBE.rank)
+        assertFalse(seeded.first { it.kind == SourceKind.JIOSAAVN }.enabled)
+    }
 }

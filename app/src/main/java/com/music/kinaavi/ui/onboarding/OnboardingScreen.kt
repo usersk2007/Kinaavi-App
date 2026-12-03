@@ -61,6 +61,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -96,8 +97,11 @@ import com.music.kinaavi.ui.player.cyclingMeshPalette
 fun OnboardingScreen(
     signedIn: Boolean,
     initialName: String,
+    initialMusixmatchKey: String = "",
     /** Saves the party name. Called on Next, before the second page. */
     onNameChosen: (String) -> Unit,
+    /** Saves the listener's own personal Musixmatch developer API key. */
+    onMusixmatchKeySaved: (String) -> Unit = {},
     /** Opens the Google sign-in. The caller finishes onboarding once it lands. */
     onSignIn: () -> Unit,
     onFinish: () -> Unit,
@@ -105,9 +109,16 @@ fun OnboardingScreen(
 ) {
     var page by rememberSaveable { mutableIntStateOf(PAGE_NAME) }
     var name by rememberSaveable { mutableStateOf(initialName) }
+    var musixmatchKey by rememberSaveable { mutableStateOf(initialMusixmatchKey) }
     val focusManager = LocalFocusManager.current
+    val uriHandler = LocalUriHandler.current
 
-    BackHandler(enabled = page == PAGE_CONNECT) { page = PAGE_NAME }
+    BackHandler(enabled = page > PAGE_NAME) {
+        page = when (page) {
+            PAGE_CONNECT -> PAGE_MUSIXMATCH
+            else -> PAGE_NAME
+        }
+    }
     // "Sign in with Google" goes through the app's own sign-in WebView, raised
     // over this page; the account landing is what ends the welcome.
     LaunchedEffect(signedIn, page) {
@@ -116,7 +127,13 @@ fun OnboardingScreen(
 
     // The mesh never settles on one palette: each crossfade is as long as the
     // hold, so one runs straight into the next.
-    val palette = cyclingMeshPalette(if (page == PAGE_NAME) WelcomeMeshPalettes else ConnectPalettes)
+    val palette = cyclingMeshPalette(
+        when (page) {
+            PAGE_NAME -> WelcomeMeshPalettes
+            PAGE_MUSIXMATCH -> MusixmatchPalettes
+            else -> ConnectPalettes
+        },
+    )
 
     Box(
         modifier
@@ -130,7 +147,7 @@ fun OnboardingScreen(
         MeshGradientBackground(
             palette = palette,
             trackKey = page,
-            continuous = true,
+            continuous = false,
             driftMillis = 6_000,
             colorFadeMillis = MESH_CYCLE_MILLIS,
         )
@@ -174,11 +191,28 @@ fun OnboardingScreen(
                             if (chosen.isEmpty()) return@next
                             focusManager.clearFocus()
                             onNameChosen(chosen)
+                            page = PAGE_MUSIXMATCH
+                        },
+                    )
+                    PAGE_MUSIXMATCH -> MusixmatchSetupPage(
+                        apiKey = musixmatchKey,
+                        onApiKeyChange = { musixmatchKey = it.take(128) },
+                        onOpenPortal = {
+                            runCatching {
+                                uriHandler.openUri(com.music.kinaavi.data.lyrics.Musixmatch.DEVELOPER_PORTAL_URL)
+                            }
+                        },
+                        onBack = { page = PAGE_NAME },
+                        onContinue = { saveKey ->
+                            focusManager.clearFocus()
+                            if (saveKey && musixmatchKey.isNotBlank()) {
+                                onMusixmatchKeySaved(musixmatchKey)
+                            }
                             if (signedIn) onFinish() else page = PAGE_CONNECT
                         },
                     )
                     else -> ConnectPage(
-                        onBack = { page = PAGE_NAME },
+                        onBack = { page = PAGE_MUSIXMATCH },
                         onSignIn = onSignIn,
                         onSkip = onFinish,
                     )
@@ -298,6 +332,86 @@ private fun ColumnScope.ConnectPage(
         primary = false,
     )
     Spacer(Modifier.height(16.dp))
+}
+
+@Composable
+private fun ColumnScope.MusixmatchSetupPage(
+    apiKey: String,
+    onApiKeyChange: (String) -> Unit,
+    onOpenPortal: () -> Unit,
+    onBack: () -> Unit,
+    onContinue: (saveKey: Boolean) -> Unit,
+) {
+    Spacer(Modifier.height(16.dp))
+    BackButton(onBack)
+    Spacer(Modifier.height(20.dp))
+    Title("Your own Lyrics API")
+    Spacer(Modifier.height(12.dp))
+    Text(
+        text = "Create a free personal Musixmatch developer key (100+ songs/day) and paste it here so your lyrics quota is yours alone and never shared.",
+        style = MaterialTheme.typography.bodyLarge,
+        fontSize = 15.sp,
+        lineHeight = 22.sp,
+        color = Color.White.copy(alpha = 0.78f),
+    )
+    Spacer(Modifier.weight(1f))
+    ApiKeyField(
+        value = apiKey,
+        onValueChange = onApiKeyChange,
+        onDone = { onContinue(true) },
+    )
+    Spacer(Modifier.height(12.dp))
+    PillButton(
+        label = "Open developer.musixmatch.com",
+        onClick = onOpenPortal,
+        primary = false,
+    )
+    Spacer(Modifier.height(12.dp))
+    PillButton(
+        label = if (apiKey.isNotBlank()) "Save Key & Continue" else "Continue with Free Lyrics",
+        onClick = { onContinue(apiKey.isNotBlank()) },
+        primary = true,
+    )
+    Spacer(Modifier.height(16.dp))
+}
+
+@Composable
+private fun ApiKeyField(value: String, onValueChange: (String) -> Unit, onDone: () -> Unit) {
+    val style = MaterialTheme.typography.titleMedium.copy(
+        fontSize = 18.sp,
+        color = Color.White,
+    )
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(58.dp)
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = 0.14f))
+            .padding(horizontal = 22.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        if (value.isEmpty()) {
+            Text(
+                text = "Paste Musixmatch API key...",
+                style = style,
+                color = Color.White.copy(alpha = 0.42f),
+                maxLines = 1,
+            )
+        }
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            singleLine = true,
+            textStyle = style,
+            cursorBrush = SolidColor(Color.White),
+            keyboardOptions = KeyboardOptions(
+                autoCorrectEnabled = false,
+                imeAction = ImeAction.Done,
+            ),
+            keyboardActions = KeyboardActions(onDone = { onDone() }),
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
 }
 
 /** Replay's heading, scaled up: the one line each page exists to say. */
@@ -435,10 +549,16 @@ private fun BackButton(onClick: () -> Unit) {
 }
 
 private const val PAGE_NAME = 0
-private const val PAGE_CONNECT = 1
+private const val PAGE_MUSIXMATCH = 1
+private const val PAGE_CONNECT = 2
 
 /** Long enough for a full name; the party server keeps the first 80. */
 private const val NAME_LIMIT = 40
+
+private val MusixmatchPalettes = listOf(
+    MeshPalette(listOf(Color(0xFFFF6D00), Color(0xFFFF1744), Color(0xFF8E24AA), Color(0xFF1A237E))),
+    MeshPalette(listOf(Color(0xFF00BFA5), Color(0xFF1E88E5), Color(0xFF5E35B1), Color(0xFF283593))),
+)
 
 /** The account page keeps leaning into YouTube's red while it moves. */
 private val ConnectPalettes = listOf(

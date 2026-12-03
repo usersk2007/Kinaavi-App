@@ -50,6 +50,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.ImeAction
@@ -95,7 +96,10 @@ fun LyricsSourcesDialog(
     val savedOrder by AppSettings.lyricsSourceOrder.collectAsStateWithLifecycle()
     val prioritizeSyllableSync by AppSettings.prioritizeSyllableSync.collectAsStateWithLifecycle()
     val paxSenixApiKey by AppSettings.paxSenixApiKey.collectAsStateWithLifecycle()
+    val musixmatchApiKey by AppSettings.musixmatchApiKey.collectAsStateWithLifecycle()
     var showPaxSenixKeyDialog by remember { mutableStateOf(false) }
+    var showMusixmatchKeyDialog by remember { mutableStateOf(false) }
+    val uriHandler = LocalUriHandler.current
     val shape = RoundedCornerShape(ALERT_CORNER)
 
     Box(
@@ -191,6 +195,11 @@ fun LyricsSourcesDialog(
                 onClick = { showPaxSenixKeyDialog = true },
             )
             AlertRule()
+            MusixmatchApiKeyRow(
+                configured = musixmatchApiKey.isNotBlank(),
+                onClick = { showMusixmatchKeyDialog = true },
+            )
+            AlertRule()
             SyllableSyncToggle(
                 checked = prioritizeSyllableSync,
                 onToggle = { AppSettings.setPrioritizeSyllableSync(!prioritizeSyllableSync) },
@@ -237,6 +246,93 @@ fun LyricsSourcesDialog(
                 }
             },
         )
+    }
+
+    if (showMusixmatchKeyDialog) {
+        var input by remember(musixmatchApiKey) { mutableStateOf(musixmatchApiKey) }
+        AlertDialog(
+            onDismissRequest = { showMusixmatchKeyDialog = false },
+            title = { Text(stringResource(R.string.musixmatch_api_key)) },
+            text = {
+                Column {
+                    Text(
+                        text = "Create your own free Musixmatch API key so your 100+ songs/day quota stays personal.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 10.dp),
+                    )
+                    OutlinedTextField(
+                        value = input,
+                        onValueChange = { input = it },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Password,
+                            imeAction = ImeAction.Done,
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    TextButton(
+                        onClick = {
+                            runCatching {
+                                uriHandler.openUri(com.music.kinaavi.data.lyrics.Musixmatch.DEVELOPER_PORTAL_URL)
+                            }
+                        },
+                        modifier = Modifier.padding(top = 6.dp),
+                    ) { Text(stringResource(R.string.musixmatch_get_key)) }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    AppSettings.setMusixmatchApiKey(input)
+                    showMusixmatchKeyDialog = false
+                }) { Text(stringResource(R.string.save)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showMusixmatchKeyDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun MusixmatchApiKeyRow(configured: Boolean, onClick: () -> Unit) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = ACTION_HEIGHT)
+            .background(
+                if (pressed) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f) else Color.Transparent,
+            )
+            .clickable(
+                indication = null,
+                interactionSource = interactionSource,
+                onClick = onClick,
+            )
+            .padding(horizontal = 16.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = stringResource(R.string.musixmatch_api_key),
+                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp),
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = stringResource(
+                    if (configured) R.string.musixmatch_api_key_configured
+                    else R.string.musixmatch_api_key_missing,
+                ),
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, lineHeight = 15.sp),
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 

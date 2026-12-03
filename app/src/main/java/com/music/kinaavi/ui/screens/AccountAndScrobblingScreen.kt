@@ -276,7 +276,9 @@ fun AccountAndScrobblingScreen(
                 }
             }
 
-            if (lastfmEnabled && lastfmSessionKey.isNotBlank()) {
+            if ((lastfmEnabled && lastfmSessionKey.isNotBlank()) ||
+                (listenBrainzEnabled && listenBrainzToken.isNotBlank())
+            ) {
                 SettingsGroup(header = stringResource(R.string.scrobble_timing)) {
                     SliderRow(
                         icon = SfIcons.Tune,

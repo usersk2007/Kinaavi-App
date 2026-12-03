@@ -59,9 +59,14 @@ import coil3.compose.AsyncImage
 import com.music.kinaavi.R
 import com.music.kinaavi.data.model.ROW_ART_PX
 import com.music.kinaavi.data.model.artworkAt
+import com.music.kinaavi.data.settings.AppSettings
+import com.music.kinaavi.data.settings.DownloadQuality
 import com.music.kinaavi.download.DownloadProgress
 import com.music.kinaavi.download.DownloadSession
 import com.music.kinaavi.download.Downloads
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.text.font.FontWeight
 import com.music.kinaavi.ui.haptics.Haptic
 import com.music.kinaavi.ui.haptics.rememberHaptics
 
@@ -204,6 +209,8 @@ fun DownloadManagerPage(
 ) {
     val context = LocalContext.current
     val session by DownloadSession.state.collectAsStateWithLifecycle()
+    val downloadQuality by AppSettings.downloadQuality.collectAsStateWithLifecycle()
+    val exportDownloads by AppSettings.exportDownloads.collectAsStateWithLifecycle()
     // Newest ask last, the order the queue will actually reach them in.
     val items = remember(session.items) { session.items.sortedBy { it.sequence } }
 
@@ -217,6 +224,51 @@ fun DownloadManagerPage(
     ) {
         item(key = "header") {
             Column(Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val nextQuality = when (downloadQuality) {
+                        DownloadQuality.LOSSLESS -> DownloadQuality.HIGH
+                        DownloadQuality.HIGH -> DownloadQuality.STANDARD
+                        DownloadQuality.STANDARD -> DownloadQuality.LOSSLESS
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
+                            .border(0.8.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f), CircleShape)
+                            .clickable { AppSettings.setDownloadQuality(nextQuality) }
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                    ) {
+                        Text(
+                            text = "Format: ${downloadQuality.label}",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(
+                                if (exportDownloads) MaterialTheme.colorScheme.secondary.copy(alpha = 0.16f)
+                                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                            )
+                            .clickable { AppSettings.setExportDownloads(!exportDownloads) }
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                    ) {
+                        Text(
+                            text = if (exportDownloads) "Save: Music/Kinaavi" else "Save: App Only",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                        )
+                    }
+                }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()

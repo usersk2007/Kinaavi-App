@@ -5820,7 +5820,9 @@ private fun KinaaviApp(
                 initialName = remember {
                     ListenTogether.nickname().ifBlank { account?.name.orEmpty() }
                 },
+                initialMusixmatchKey = AppSettings.musixmatchApiKey.collectAsStateWithLifecycle().value,
                 onNameChosen = ListenTogether::setNickname,
+                onMusixmatchKeySaved = AppSettings::setMusixmatchApiKey,
                 onSignIn = { webSession = WebSessionMode.SIGN_IN },
                 onFinish = AppSettings::setOnboardingComplete,
             )

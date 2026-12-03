@@ -8,7 +8,9 @@ import com.music.kinaavi.data.lyrics.LyricSyllable
 import com.music.kinaavi.data.lyrics.LyricWord
 import com.music.kinaavi.data.lyrics.LyricsSource
 import com.music.kinaavi.data.lyrics.ProviderLyrics
+import com.music.kinaavi.data.lyrics.Musixmatch
 import com.music.kinaavi.data.lyrics.PaxSenix
+import com.music.kinaavi.data.lyrics.normalizeMusixmatchApiKey
 import com.music.kinaavi.data.lyrics.normalizePaxSenixApiKey
 import com.music.kinaavi.data.lyrics.toEnhancedLrc
 import com.music.kinaavi.data.lyrics.youtubeStrings
@@ -244,5 +246,15 @@ class ProviderLyricsTest {
         // One split word alone on its line still comes back as one word.
         assertEquals(listOf("enough"), back[1].words.map { it.text })
         assertEquals(2, back[1].words[0].syllables.size)
+    }
+
+    @Test
+    fun `Musixmatch personal API key normalizes cleanly and tracks state`() {
+        assertEquals("abc123", normalizeMusixmatchApiKey("  apikey=abc123  "))
+        Musixmatch.setApiKey("")
+        assertEquals(false, Musixmatch.hasPersonalApiKey())
+        Musixmatch.setApiKey("  user-mxm-key  ")
+        assertTrue(Musixmatch.hasPersonalApiKey())
+        Musixmatch.setApiKey("")
     }
 }

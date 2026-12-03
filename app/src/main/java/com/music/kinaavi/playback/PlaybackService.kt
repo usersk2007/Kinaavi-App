@@ -1607,11 +1607,16 @@ class PlaybackService : MediaLibraryService() {
             val videoId = dataSpec.uri.getQueryParameter("v")
                 ?: return@Resolver dataSpec
             if (com.music.kinaavi.data.radio.RadioBrowserClient.isRadioId(videoId)) {
-                val radioUrl = com.music.kinaavi.data.radio.RadioBrowserClient.streamUrlFor(videoId)
+                val radioUrl = com.music.kinaavi.data.radio.RadioBrowserClient.resolveStreamUrl(videoId)
                     ?: throw java.io.IOException("Live radio stream unavailable for $videoId")
                 NerdStats.recordSource(videoId, "Live Radio")
                 return@Resolver dataSpec.buildUpon()
                     .setUri(Uri.parse(radioUrl))
+                    .setHttpRequestHeaders(
+                        mapOf(
+                            "User-Agent" to "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/125.0.0.0 Mobile Safari/537.36",
+                        ),
+                    )
                     .build()
             }
             if (com.music.kinaavi.data.radio.PodcastClient.isPodcastId(videoId)) {
