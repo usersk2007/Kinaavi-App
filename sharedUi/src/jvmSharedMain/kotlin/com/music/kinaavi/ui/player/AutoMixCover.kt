@@ -314,6 +314,7 @@ internal fun AutoMixCover(
     frames: AutoMixCoverFrames?,
     modifier: Modifier,
     blur: Boolean,
+    contentScale: ContentScale = ContentScale.Crop,
     fallback: @Composable (Modifier) -> Unit,
 ) {
     if (frames == null) {
@@ -324,11 +325,11 @@ internal fun AutoMixCover(
     val incoming = frames.incoming
     Box(modifier) {
         if (incoming == null) {
-            DecodedCover(base, Modifier.fillMaxSize())
+            DecodedCover(base, Modifier.fillMaxSize(), contentScale = contentScale)
         } else {
             val eased = { AutoMixArtworkTuning.revealProgress(frames.progress()) }
-            DecodedCover(base, Modifier.fillMaxSize())
-            AutoMixIncomingStill(incoming, eased, frames.generation, blur = blur)
+            DecodedCover(base, Modifier.fillMaxSize(), contentScale = contentScale)
+            AutoMixIncomingStill(incoming, eased, frames.generation, blur = blur, contentScale = contentScale)
         }
     }
 }
@@ -341,8 +342,13 @@ internal fun AutoMixIncomingStill(
     generation: Long,
     polish: Boolean = true,
     blur: Boolean = true,
+    contentScale: ContentScale = ContentScale.Crop,
 ) {
-    DecodedCover(result, Modifier.fillMaxSize().then(autoMixIncomingMask(eased, generation, polish, blur)))
+    DecodedCover(
+        result,
+        Modifier.fillMaxSize().then(autoMixIncomingMask(eased, generation, polish, blur)),
+        contentScale = contentScale,
+    )
 }
 
 @Composable
@@ -360,38 +366,48 @@ internal fun AutoMixGestureCover(
     art: PlayerArtwork,
     frames: AutoMixCoverFrames?,
     pair: AutoMixCanvasTracks,
+    contentScale: ContentScale = ContentScale.Crop,
     outgoing: () -> ImageBitmap?,
 ) {
     val matching = frames?.takeIf { it.generation == pair.generation }
     Box(Modifier.fillMaxSize()) {
-        AutoMixPlayerCover(art, matching?.let { AutoMixCoverFrames(it.base) }, Modifier.fillMaxSize())
+        AutoMixPlayerCover(art, matching?.let { AutoMixCoverFrames(it.base) }, Modifier.fillMaxSize(), contentScale = contentScale)
         outgoing()?.let {
-            Image(it, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            Image(it, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = contentScale)
         }
         val incoming = pair.gestureIncoming?.takeIf { pair.liveIncoming && !pair.sharesClip }?.image
         if (incoming != null) {
             val mask = autoMixIncomingMask(pair::reveal, pair.generation, polish = true, blur = true)
-            Image(incoming, contentDescription = null, modifier = Modifier.fillMaxSize().then(mask), contentScale = ContentScale.Crop)
+            Image(incoming, contentDescription = null, modifier = Modifier.fillMaxSize().then(mask), contentScale = contentScale)
         } else if (!pair.sharesClip) {
-            matching?.incoming?.let { AutoMixIncomingStill(it, pair::reveal, pair.generation) }
+            matching?.incoming?.let { AutoMixIncomingStill(it, pair::reveal, pair.generation, contentScale = contentScale) }
         }
     }
 }
 
 @Composable
-internal fun DecodedCover(result: DecodedAutoMixCover, modifier: Modifier) {
+internal fun DecodedCover(
+    result: DecodedAutoMixCover,
+    modifier: Modifier,
+    contentScale: ContentScale = ContentScale.Crop,
+) {
     val context = LocalPlatformContext.current
     val painter = result.painter ?: remember(result.image, context) { result.image.asPainter(context) }
-    Image(painter, contentDescription = null, modifier = modifier, contentScale = ContentScale.Crop)
+    Image(painter, contentDescription = null, modifier = modifier, contentScale = contentScale)
 }
 
 @Composable
-internal fun AutoMixPlayerCover(art: PlayerArtwork, frames: AutoMixCoverFrames?, modifier: Modifier) {
-    AutoMixCover(frames, modifier, blur = true) { artworkModifier ->
+internal fun AutoMixPlayerCover(
+    art: PlayerArtwork,
+    frames: AutoMixCoverFrames?,
+    modifier: Modifier,
+    contentScale: ContentScale = ContentScale.Crop,
+) {
+    AutoMixCover(frames, modifier, blur = true, contentScale = contentScale) { artworkModifier ->
         AsyncImage(
             model = art.request,
             contentDescription = null,
-            contentScale = ContentScale.Crop,
+            contentScale = contentScale,
             onState = art::onState,
             modifier = artworkModifier,
         )

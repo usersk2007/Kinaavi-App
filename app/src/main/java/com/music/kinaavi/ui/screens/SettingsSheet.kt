@@ -557,16 +557,6 @@ fun SettingsScreen(
             // longer a setting at all — see
             // [SourceResolver.requestForNow][com.music.kinaavi.data.sources.SourceResolver.requestForNow].
             SearchableSettingsGroup(search, header = stringResource(R.string.audio_quality)) {
-                val sourceTitle = stringResource(R.string.source)
-                val sourceSubtitle = stringResource(R.string.sources_subtitle)
-                row(sourceTitle, sourceSubtitle, "addon", "lossless") {
-                    SettingsRow(
-                        icon = SfIcons.Extension,
-                        title = sourceTitle,
-                        subtitle = sourceSubtitle,
-                        onClick = onSources,
-                    )
-                }
                 val onWifiTitle = stringResource(R.string.on_wifi)
                 row(onWifiTitle, "wi-fi", "streaming quality") {
                     SettingsRow(
@@ -585,33 +575,6 @@ fun SettingsScreen(
                         badge = stringResource(R.string.in_use).takeIf { metered == true },
                         value = cellularQuality.localizedLabel(),
                         onClick = { onOpenChoice(SettingsChoiceKind.AUDIO_QUALITY_CELLULAR) },
-                    )
-                }
-                // Sits with the quality ceilings rather than with Playback: it
-                // decides which version of a track gets fetched, the same question
-                // the two rows above answer, and not how one is played back.
-                //
-                // Greyed rather than hidden where the device can't decode E-AC-3.
-                // A missing row reads as a feature the app doesn't have; a disabled
-                // one with a reason under it is the difference between "Kinaavi
-                // has no Atmos" and "this phone has no Dolby decoder", and only the
-                // second is true. The stored preference is left untouched either
-                // way — see [AppSettings.dolbyAtmos].
-                val dolbyAtmosTitle = stringResource(R.string.dolby_atmos)
-                row(dolbyAtmosTitle, "surround", "e-ac-3") {
-                    SettingsRow(
-                        iconPainter = painterResource(R.drawable.ic_dolby_atmos),
-                        title = dolbyAtmosTitle,
-                        subtitle = stringResource(R.string.dolby_atmos_subtitle),
-                        enabled = true,
-                        trailing = {
-                            IosSwitch(
-                                checked = dolbyAtmos,
-                                onCheckedChange = AppSettings::setDolbyAtmos,
-                                enabled = true,
-                            )
-                        },
-                        onClick = { AppSettings.setDolbyAtmos(!dolbyAtmos) },
                     )
                 }
             }
@@ -1338,21 +1301,6 @@ fun SettingsScreen(
                     )
                 }
             }
-            val waveformTitle = "Waveform Seekbar"
-            row(waveformTitle, "waveform", "seek", "bar", "player") {
-                SettingsRow(
-                    icon = SfIcons.GraphicEq,
-                    title = waveformTitle,
-                    subtitle = "Render an animated acoustic waveform scrubber in the player",
-                    trailing = {
-                        IosSwitch(
-                            checked = waveformSeekbar,
-                            onCheckedChange = AppSettings::setWaveformSeekbar,
-                        )
-                    },
-                    onClick = { AppSettings.setWaveformSeekbar(!waveformSeekbar) },
-                )
-            }
             val showTotalDurationTitle = stringResource(R.string.show_total_duration)
             row(showTotalDurationTitle, "seek bar", "remaining time", "duration", "song length") {
                 SettingsRow(
@@ -1682,6 +1630,14 @@ fun SettingsScreen(
                         )
                     },
                     onClick = { AppSettings.setShowListenTogetherButton(!listenTogetherButton) },
+                )
+            }
+            row("Custom Streaming Plugins", "addon", "source", "hires", "flac", divided = false) {
+                SettingsRow(
+                    icon = SfIcons.Extension,
+                    title = "Custom Streaming Plugins",
+                    subtitle = "Manage optional user-provided Hi-Res or private addons",
+                    onClick = onSources,
                 )
             }
         }

@@ -212,25 +212,37 @@ object AppUpdateChecker {
     }
 
     /**
-     * Opens the downloaded update file or release page safely via the system handler
-     * without requiring the restricted `REQUEST_INSTALL_PACKAGES` permission, keeping
-     * playback uninterrupted in the background.
+     * Installs the downloaded APK cleanly inside Android's system package installer,
+     * requesting Unknown App Sources permission when needed instead of kicking the user
+     * back out to GitHub on every update.
      */
     fun installApk(context: Context, file: File) {
-        val info = _available.value
-        val fallbackUrl = info?.apkUrl ?: info?.releaseUrl
+        if (!file.exists()) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            !context.packageManager.canRequestPackageInstalls()
+        ) {
+            val permissionIntent = Intent(
+                android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                Uri.parse("package:${context.packageName}"),
+            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val launchedSettings = runCatching { context.startActivity(permissionIntent) }.isSuccess
+            if (launchedSettings) return
+        }
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
         val viewApk = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, "application/vnd.android.package-archive")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         val opened = runCatching { context.startActivity(viewApk) }.isSuccess
-        if (!opened && !fallbackUrl.isNullOrBlank()) {
-            runCatching {
-                context.startActivity(
-                    Intent(Intent.ACTION_VIEW, Uri.parse(fallbackUrl))
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                )
+        if (!opened) {
+            val fallbackUrl = _available.value?.apkUrl ?: _available.value?.releaseUrl
+            if (!fallbackUrl.isNullOrBlank()) {
+                runCatching {
+                    context.startActivity(
+                        Intent(Intent.ACTION_VIEW, Uri.parse(fallbackUrl))
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    )
+                }
             }
         }
     }

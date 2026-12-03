@@ -1137,6 +1137,7 @@ fun NowPlayingScreen(
     // Spotify's phone presentation starts with the full control deck over its
     // video. It leaves on a Canvas tap, or after the optional idle timeout.
     var spotifyCanvasControlsOpen by remember(canvas?.url) { mutableStateOf(true) }
+    var staticArtControlsOpen by remember(song.videoId) { mutableStateOf(true) }
     // Captured while the deck is fully laid out. SlidingPlayerDeck collapses
     // that deck's measured height, which makes the weighted region grow;
     // retaining both measurements keeps the credits' destination stationary.
@@ -1723,8 +1724,10 @@ fun NowPlayingScreen(
         animationSpec = if (settlingToSquare) snap() else tween(durationMillis = 420, easing = FastOutSlowInEasing),
         label = "heroCanvas",
     )
+    val heroControlsVisible = (!spotifyCanvasPresentation || spotifyCanvasControlsOpen || mixing) &&
+        (!fullScreenStaticArt || staticArtControlsOpen || lyricsOpen || queueOpen || mixing)
     val spotifyChromeAlpha by animateFloatAsState(
-        targetValue = if (!spotifyCanvasPresentation || spotifyCanvasControlsOpen) 1f else 0f,
+        targetValue = if (heroControlsVisible || lyricsOpen || queueOpen) 1f else 0f,
         animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
         label = "spotifyCanvasChrome",
     )
@@ -1745,7 +1748,7 @@ fun NowPlayingScreen(
         } else 0.dp
     // For the mounted clip — see [heroClipMounted].
     val clipBottom = if (clipPortrait) canvasBottom(canvasAspect) else 0.dp
-    val heroFadeFraction = if (fullScreenStaticArt && !clipPortrait) 0f else HERO_FADE_FRACTION
+    val heroFadeFraction = if (fullScreenStaticArt && !clipPortrait) 0.14f else HERO_FADE_FRACTION
     // Match the old hero's fade height in physical pixels, not its much larger
     // percentage of a portrait video. The mask ends at the real video bottom.
     fun clipFadeFraction(bottom: Dp): Float = if (bottom > 0.dp && heroFadeFraction > 0f) {
@@ -1915,9 +1918,9 @@ fun NowPlayingScreen(
         // and the sleeve needs that room more than the caption does. A
         // tablet's landscape has room for both.
         if (!(sideways && !fullscreenInPlace)) {
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(8.dp))
             Box(
-                modifier = Modifier.fillMaxWidth().height(20.dp),
+                modifier = Modifier.fillMaxWidth().height(18.dp),
                 contentAlignment = Alignment.TopCenter,
             ) {
                 OutputCaption(
@@ -2754,7 +2757,7 @@ fun NowPlayingScreen(
                         !legacyMeshBackdrop &&
                         (tabletArtworkBackdrop || blurAvailable) &&
                         (!spotifyCanvasPresentation || lyricsOpen || queueOpen) &&
-                        (!artworkMeshBackdrop || lyricsOpen || queueOpen)
+                        (!artworkMeshBackdrop || fullScreenStaticArt || lyricsOpen || queueOpen)
                     ) 1f else 0f,
                     animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
                     label = "fullArtworkBackdropCrossfade",
@@ -2866,6 +2869,7 @@ fun NowPlayingScreen(
                                     },
                                 )
                                 .hazeSource(playerHaze),
+                            contentScale = if (fullScreenStaticArt) ContentScale.Fit else ContentScale.Crop,
                         )
                     }
                     CanvasPresentationHost(heroClipMounted, standbyClip) { clip, standby ->
@@ -2894,9 +2898,9 @@ fun NowPlayingScreen(
                                 collapseStarted || dockMoving || (overlayOpen.value && !fullscreen) ||
                                 (standby && pair?.started != true) || (!standby && freezeOutgoingCanvas),
                             // Spotify's 9:16 Canvas is the phone background, so it
-                            // covers every edge. Other providers retain the contained
-                            // portrait treatment introduced for motion cover art.
-                            contentMode = if (fullscreen || (fullScreenStaticArt && !portrait)) {
+                            // covers every edge. Other providers and fit-contained
+                            // portrait treatment never slice faces or edges horizontally.
+                            contentMode = if (fullscreen) {
                                 CanvasContentMode.CROP
                             } else {
                                 CanvasContentMode.FIT_PORTRAIT
@@ -3153,16 +3157,16 @@ fun NowPlayingScreen(
                         Modifier
                             .align(Alignment.BottomCenter)
                             .fillMaxWidth()
-                            .fillMaxHeight(0.50f)
+                            .fillMaxHeight(0.54f)
                             .graphicsLayer {
-                                alpha = (1f - 2f * p()).coerceIn(0f, 1f) * dockFade()
+                                alpha = (1f - 2f * p()).coerceIn(0f, 1f) * dockFade() * spotifyChromeAlpha
                             }
                             .background(
                                 Brush.verticalGradient(
                                     0.00f to Color.Transparent,
-                                    0.28f to Color.Black.copy(alpha = 0.56f),
-                                    0.66f to Color.Black.copy(alpha = 0.80f),
-                                    1.00f to Color.Black.copy(alpha = 0.92f),
+                                    0.24f to Color.Black.copy(alpha = 0.62f),
+                                    0.64f to Color.Black.copy(alpha = 0.86f),
+                                    1.00f to Color.Black.copy(alpha = 0.94f),
                                 ),
                             ),
                     )
@@ -3173,12 +3177,18 @@ fun NowPlayingScreen(
                         .fillMaxSize()
                         .windowInsetsPadding(stableStatusBarInsets())
                         .navigationBarsPadding()
-                        // Observe unclaimed taps across the whole Canvas. Buttons and
-                        // the compact metadata row consume their own taps first; empty
-                        // video above or below them toggles the lower deck either way.
+                        // Observe unclaimed taps across the whole Canvas or artwork.
+                        // Tapping empty artwork/Canvas toggles Pure Art / Pure Canvas mode.
                         .toggleSpotifyCanvasControlsOnTap(
-                            enabled = spotifyCanvasPresentation && !mixing,
-                            onToggle = { spotifyCanvasControlsOpen = !spotifyCanvasControlsOpen },
+                            enabled = (spotifyCanvasPresentation || fullScreenStaticArt) &&
+                                !lyricsOpen && !queueOpen && !mixing,
+                            onToggle = {
+                                if (spotifyCanvasPresentation) {
+                                    spotifyCanvasControlsOpen = !spotifyCanvasControlsOpen
+                                } else {
+                                    staticArtControlsOpen = !staticArtControlsOpen
+                                }
+                            },
                         )
                         .then(skipSwipeGesture),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -3533,8 +3543,8 @@ fun NowPlayingScreen(
                         // below it not to move when it appears. Everything between the
                         // screen's top and this box's own top is fixed padding, so it
                         // can simply be added back up rather than measured.
-                        val bannerBottom = if (fullScreenStaticArt && playerBounds.height > 0) {
-                            with(density) { playerBounds.height.toDp() }
+                        val bannerBottom = if (fullScreenStaticArt && maxHeight > 0.dp) {
+                            statusBarTop + topStrip + ART_BOX_TOP_PAD + maxHeight
                         } else {
                             statusBarTop + topStrip + ART_BOX_TOP_PAD +
                                 groupTop + fullArt + ART_TITLE_GAP / 2
@@ -3909,13 +3919,22 @@ fun NowPlayingScreen(
                                     )
                                 }
                             }
+                            val sleeveScale = if (fullScreenStaticArt && !collapsePastHalf) {
+                                ContentScale.Fit
+                            } else {
+                                ContentScale.Crop
+                            }
                             if (gesturePair != null) {
-                                AutoMixGestureCover(art, autoMixFrames, gesturePair) {
+                                AutoMixGestureCover(art, autoMixFrames, gesturePair, contentScale = sleeveScale) {
                                     gesturePair.gestureOutgoing?.image ?: still()?.takeIf { CanvasStills.fresh }?.image
                                 }
                             } else if (heroIncomingStill != null && pair != null) {
                                 AutoMixIncomingStill(
-                                    heroIncomingStill, pair::reveal, pair.generation, polish = !stillMoving,
+                                    heroIncomingStill,
+                                    pair::reveal,
+                                    pair.generation,
+                                    polish = !stillMoving,
+                                    contentScale = sleeveScale,
                                 )
                             } else AutoMixPlayerCover(
                                 // Decode at the sleeve's *expanded* size, always.
@@ -3934,6 +3953,7 @@ fun NowPlayingScreen(
                                 // with nothing to upscale between them.
                                 art = art,
                                 frames = autoMixFrames.baseUnderCanvas(pair),
+                                contentScale = sleeveScale,
                                 // TextureView-backed canvas frames can arrive
                                 // before Coil has decoded the sleeve. Alpha alone
                                 // doesn't hide this layer for that window: a
@@ -4191,6 +4211,9 @@ fun NowPlayingScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .graphicsLayer {
+                                    alpha = if (lyricsOpen || queueOpen) 1f else spotifyChromeAlpha
+                                }
                                 // Collapsed, this row shares the header with the sleeve
                                 // rather than sitting under it, and the two are not the
                                 // same height — centring the credits in the taller of
@@ -4264,7 +4287,7 @@ fun NowPlayingScreen(
                                     // Stagger each block's artist only if its own title crawls.
                                     var titleOverflowing by remember { mutableStateOf(false) }
                                     val scrolling = scrolls()
-                                    val artistColor = chromeWhite(0.55f)
+                                    val artistColor = chromeWhite(0.78f)
                                     Column {
                                         MarqueeText(
                                             text = song.title,
@@ -4582,7 +4605,7 @@ fun NowPlayingScreen(
                         visible = !lyricPicker.picking &&
                             (!lyricsOpen || lyricsControlsOpen) &&
                             (!queueOpen || (queueControlsOpen && !queueSelection.active)) &&
-                            (!spotifyCanvasPresentation || spotifyCanvasControlsOpen || mixing),
+                            heroControlsVisible,
                         reveal = playerDeckReveal,
                         // Back to the main player from lyrics or the queue with the
                         // deck stood down: the sleeve is about to come back out, so
@@ -4612,8 +4635,8 @@ fun NowPlayingScreen(
                                 if (cardDocked) {
                                     Modifier
                                         .clip(dockCardShape)
-                                        .background(darkDockTint.copy(alpha = 0.82f))
-                                        .border(0.9.dp, adaptiveAccent.copy(alpha = 0.45f), dockCardShape)
+                                        .background(darkDockTint.copy(alpha = 0.88f))
+                                        .border(0.9.dp, adaptiveAccent.copy(alpha = 0.48f), dockCardShape)
                                         .padding(horizontal = 14.dp, vertical = 10.dp)
                                 } else {
                                     Modifier

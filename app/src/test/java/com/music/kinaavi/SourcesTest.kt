@@ -598,32 +598,36 @@ class SourcesTest {
     }
 
     @Test
-    fun `JioSaavn is off by default on a fresh install`() {
+    fun `JioSaavn is dropped on fresh install and Monochrome with YouTube are seeded`() {
         assertFalse(SourceConfig(kind = SourceKind.JIOSAAVN).enabled)
         val sources = SourceRegistry.sourcesForInit(emptyList(), forceJioSaavnOff = true)
 
-        assertFalse(sources.single { it.kind == SourceKind.JIOSAAVN }.enabled)
+        assertFalse(sources.any { it.kind == SourceKind.JIOSAAVN })
+        assertTrue(sources.single { it.kind == SourceKind.MONOCHROME }.enabled)
         assertTrue(sources.single { it.kind == SourceKind.YOUTUBE }.enabled)
     }
 
     @Test
-    fun `the opt-in migration disables JioSaavn once for existing installs`() {
-        val previouslyEnabled = SourceConfig(kind = SourceKind.JIOSAAVN, enabled = true)
+    fun `legacy Muzo token and JioSaavn configs are cleaned while custom user addons stay`() {
+        val staleJio = SourceConfig(kind = SourceKind.JIOSAAVN, enabled = true)
+        val staleMuzo = SourceConfig(
+            kind = SourceKind.ADDON,
+            baseUrl = "https://example.invalid/muzo_live_bdb7a0ad/manifest.json",
+            enabled = true,
+        )
+        val userAddon = SourceConfig(
+            kind = SourceKind.ADDON,
+            baseUrl = "https://custom.user-addon.example",
+            enabled = true,
+        )
 
         val migrated = SourceRegistry.sourcesForInit(
-            listOf(previouslyEnabled),
+            listOf(staleJio, staleMuzo, userAddon),
             forceJioSaavnOff = true,
         )
-        assertFalse(migrated.single { it.kind == SourceKind.JIOSAAVN }.enabled)
-
-        val userEnabledAgain = migrated.map {
-            if (it.kind == SourceKind.JIOSAAVN) it.copy(enabled = true) else it
-        }
-        val nextLaunch = SourceRegistry.sourcesForInit(
-            userEnabledAgain,
-            forceJioSaavnOff = false,
-        )
-        assertTrue(nextLaunch.single { it.kind == SourceKind.JIOSAAVN }.enabled)
+        assertFalse(migrated.any { it.kind == SourceKind.JIOSAAVN })
+        assertFalse(migrated.any { it.baseUrl.contains("muzo_live_bdb7a0ad") })
+        assertTrue(migrated.any { it.baseUrl == "https://custom.user-addon.example" && it.enabled })
     }
 
     @Test
@@ -2066,13 +2070,14 @@ class SourcesTest {
     }
 
     @Test
-    fun `built-in sources include lossless Monochrome and ArchiveOrg before YouTube`() {
+    fun `built-in sources include lossless Monochrome before YouTube and drop Muzo and JioSaavn`() {
         val seeded = SourceRegistry.sourcesForInit(emptyList(), forceJioSaavnOff = true)
         val kinds = seeded.map { it.kind }
         assertTrue(SourceKind.MONOCHROME in kinds)
-        assertTrue(SourceKind.ARCHIVE_ORG in kinds)
-        assertTrue(SourceKind.ARCHIVE_ORG.canServeLossless)
-        assertTrue(SourceKind.ARCHIVE_ORG.rank < SourceKind.YOUTUBE.rank)
-        assertFalse(seeded.first { it.kind == SourceKind.JIOSAAVN }.enabled)
+        assertTrue(SourceKind.YOUTUBE in kinds)
+        assertFalse(SourceKind.JIOSAAVN in kinds)
+        assertFalse(SourceKind.ARCHIVE_ORG in kinds)
+        assertTrue(SourceKind.MONOCHROME.rank < SourceKind.YOUTUBE.rank)
+        assertFalse(seeded.any { it.baseUrl.contains("muzo_live_bdb7a0ad") })
     }
 }

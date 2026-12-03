@@ -8175,14 +8175,17 @@ class PlaybackService : MediaLibraryService() {
             }
         }
         scope.launch {
-            // Not applied to a player mid-transition: [CrossfadeController]
-            // stacks a beatmatch stretch on top of this setting, and writing the
-            // raw value over it would drop the incoming track back to its own
-            // tempo halfway through a blend. The controller re-reads the setting
-            // when it restores the rate, so the change still lands.
-            AppSettings.playbackSpeed.collect { speed ->
+            combine(
+                AppSettings.playbackSpeed,
+                AppSettings.voiceChangerMode,
+                AppSettings.voiceDepthSemitones,
+            ) { speed, _, _ ->
+                speed to AppSettings.effectiveVoicePitchRatio()
+            }.collect { (speed, pitch) ->
                 if (crossfade?.isTransitioning() == true) return@collect
-                crossfade?.applyPlaybackSpeed(speed) ?: eachPlayer { it.setPlaybackSpeed(speed) }
+                eachPlayer {
+                    it.playbackParameters = androidx.media3.common.PlaybackParameters(speed, pitch)
+                }
             }
         }
         scope.launch {

@@ -12,6 +12,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
@@ -23,8 +24,14 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 /**
- * Built-in Monochrome (hifi-api) lossless & Dolby Atmos source with ISRC
- * matching and automatic public-mirror failover.
+ * Built-in Monochrome & Hi-Fi FLAC / Dolby Atmos resolver with ISRC matching.
+ *
+ * Supports BOTH:
+ * 1. Monochrome v2 FLAC API (`https://tracks.monochrome.st`, `/search/tracks?q=` + `/track/{id}`)
+ *    returning unencrypted lossless FLAC directly (`fLaC` verified).
+ * 2. Compatible Hi-Fi API mirrors (`hifi-api`, `/search/?s=` + `/track/?id=&quality=`)
+ *    supporting 24-bit Hi-Res, 16-bit FLAC, and E-AC-3 JOC Dolby Atmos manifests.
+ * 3. Live dynamic mirror discovery (`spotube-plugin-lossless-sources/main/sources.json` & uptime feeds).
  */
 class MonochromeSource(
     override val config: SourceConfig,
@@ -37,7 +44,7 @@ class MonochromeSource(
     private val client by lazy {
         Http.client.newBuilder()
             .callTimeout(TIMEOUT_SEC, TimeUnit.SECONDS)
-            .connectTimeout(2200, TimeUnit.MILLISECONDS)
+            .connectTimeout(2500, TimeUnit.MILLISECONDS)
             .readTimeout(TIMEOUT_SEC, TimeUnit.SECONDS)
             .build()
     }
@@ -46,30 +53,40 @@ class MonochromeSource(
         val audioQuality: String?,
         val isAtmos: Boolean,
         val isrc: String?,
+        val directMonochromeBase: String? = null,
     )
 
     private val trackMetaCache = ConcurrentHashMap<String, TrackMeta>()
     private val failedMirrors = ConcurrentHashMap<String, Long>()
     @Volatile
-    private var dynamicMirrors: List<String> = emptyList()
+    private var dynamicMonochromeMirrors: List<String> = emptyList()
+    @Volatile
+    private var dynamicHifiMirrors: List<String> = emptyList()
     @Volatile
     private var lastDynamicFetchMs = 0L
 
     override suspend fun health(): SourceHealth = withContext(Dispatchers.IO) {
         refreshDynamicMirrorsIfNeeded()
-        for (mirror in activeMirrors()) {
-            val req = Request.Builder().url("$mirror/search/?s=test").get().build()
-            val body = runCatching {
+        for (base in activeMonochromeBases()) {
+            val req = Request.Builder().url("$base/health").header("User-Agent", USER_AGENT).get().build()
+            val ok = runCatching {
                 client.newCall(req).execute().use { res ->
-                    if (res.isSuccessful) res.body?.string() else null
+                    res.isSuccessful && (res.body?.string()?.contains("ok", ignoreCase = true) == true)
                 }
+            }.getOrDefault(false)
+            if (ok) return@withContext SourceHealth.Ok()
+        }
+        for (mirror in activeHifiMirrors()) {
+            val req = Request.Builder().url("$mirror/search/?s=test").header("User-Agent", USER_AGENT).get().build()
+            val body = runCatching {
+                client.newCall(req).execute().use { res -> if (res.isSuccessful) res.body?.string() else null }
             }.getOrNull() ?: continue
             if (body.contains("\"items\"") && !body.contains("PREVIEW", ignoreCase = true)) {
                 return@withContext SourceHealth.Ok()
             }
         }
         SourceHealth.Unreachable(
-            "Public Monochrome mirrors are offline or 30s-preview-only right now. Paste a custom HiFi API URL if you host one.",
+            "Public Hi-Res/FLAC mirrors are temporarily busy; paste a custom Hi-Fi API URL if needed.",
         )
     }
 
@@ -84,22 +101,32 @@ class MonochromeSource(
         if (cleaned.isEmpty()) return@withContext emptyList()
         refreshDynamicMirrorsIfNeeded()
 
-        val rawItems = fetchSearchItems(cleaned) ?: return@withContext emptyList()
-        val parsed = rawItems.mapNotNull { parseTrackItem(it) }
         val wantedIsrc = target?.isrc?.trim()?.takeIf { it.isNotEmpty() }?.uppercase(Locale.ROOT)
+        val monoResults = searchMonochromeV2(cleaned, limit)
+        val hifiResults = if (monoResults.isEmpty() || AppSettings.dolbyAtmos.value) {
+            fetchHifiSearchItems(cleaned).orEmpty().mapNotNull { parseHifiTrackItem(it) }
+        } else {
+            emptyList()
+        }
+
+        val combined = (monoResults + hifiResults)
         val ordered = if (wantedIsrc != null) {
-            val exact = parsed.filter { it.second.equals(wantedIsrc, ignoreCase = true) }
-            val rest = parsed.filterNot { it.second.equals(wantedIsrc, ignoreCase = true) }
+            val exact = combined.filter { it.second.equals(wantedIsrc, ignoreCase = true) }
+            val rest = combined.filterNot { it.second.equals(wantedIsrc, ignoreCase = true) }
             exact + rest
         } else {
-            parsed
+            combined
         }
-        ordered.take(limit).map { it.first }
+        ordered.distinctBy { it.first.videoId }.take(limit).map { it.first }
     }
 
     override suspend fun stream(trackId: String, request: StreamRequest): SourceStream? =
         withContext(Dispatchers.IO) {
             val meta = trackMetaCache[trackId]
+            if (trackId.startsWith(MONO_V2_ID_PREFIX) || meta?.directMonochromeBase != null) {
+                val rawId = trackId.removePrefix(MONO_V2_ID_PREFIX)
+                resolveMonochromeV2Stream(rawId, meta?.directMonochromeBase)?.let { return@withContext it }
+            }
             val qualities = qualityChain(request, meta)
             for (q in qualities) {
                 val resolved = fetchStreamForQuality(trackId, q)
@@ -107,6 +134,112 @@ class MonochromeSource(
             }
             null
         }
+
+    private fun searchMonochromeV2(query: String, limit: Int): List<Pair<Song, String?>> {
+        val encoded = Uri.encode(query)
+        val rowLimit = limit.coerceIn(1, 15)
+        for (base in activeMonochromeBases()) {
+            val url = "$base/search/tracks?q=$encoded&limit=$rowLimit"
+            val body = getJsonBody(base, url) ?: continue
+            val root = runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull() ?: continue
+            val tracks = root["tracks"] as? JsonArray ?: continue
+            val parsed = tracks.mapNotNull { elem ->
+                val obj = elem as? JsonObject ?: return@mapNotNull null
+                if (obj["playable"]?.jsonPrimitive?.booleanOrNull == false) return@mapNotNull null
+                val rawId = obj["id"]?.jsonPrimitive?.contentOrNull
+                    ?: obj["trackId"]?.jsonPrimitive?.contentOrNull
+                    ?: return@mapNotNull null
+                val title = obj["title"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+                    ?: return@mapNotNull null
+                val artists = (obj["artistNames"] as? JsonArray)
+                    ?.mapNotNull { it.jsonPrimitive.contentOrNull }
+                    ?.takeIf { it.isNotEmpty() }
+                    ?.joinToString(", ")
+                    ?: "Unknown Artist"
+                val albumTitle = obj["releaseTitle"]?.jsonPrimitive?.contentOrNull
+                val isrc = obj["isrc"]?.jsonPrimitive?.contentOrNull
+                val durationSec = obj["duration"]?.jsonPrimitive?.intOrNull
+                    ?: obj["durationSeconds"]?.jsonPrimitive?.intOrNull
+                val durationText = durationSec?.takeIf { it > 0 }?.let { sec ->
+                    String.format(Locale.ROOT, "%d:%02d", sec / 60, sec % 60)
+                }
+                val coverId = obj["coverId"]?.jsonPrimitive?.contentOrNull
+                    ?: obj["artworkUrl"]?.jsonPrimitive?.contentOrNull
+                val thumbUrl = when {
+                    coverId?.startsWith("http") == true -> coverId
+                    !coverId.isNullOrBlank() -> "https://coverartarchive.org/release/$coverId/front-500"
+                    else -> null
+                }
+                val keyedTrackId = "$MONO_V2_ID_PREFIX$rawId"
+                trackMetaCache[keyedTrackId] = TrackMeta(
+                    audioQuality = "LOSSLESS",
+                    isAtmos = false,
+                    isrc = isrc,
+                    directMonochromeBase = base,
+                )
+                val song = Song(
+                    videoId = SourceRegistry.trackKey(config.id, keyedTrackId),
+                    title = title,
+                    artist = artists,
+                    albumName = albumTitle,
+                    thumbnailUrl = thumbUrl,
+                    durationText = durationText,
+                    sourceQuality = "FLAC",
+                )
+                song to isrc
+            }
+            if (parsed.isNotEmpty()) return parsed
+        }
+        return emptyList()
+    }
+
+    private fun resolveMonochromeV2Stream(rawId: String, preferredBase: String?): SourceStream? {
+        val encoded = Uri.encode(rawId)
+        val bases = buildList {
+            if (preferredBase != null) add(preferredBase)
+            addAll(activeMonochromeBases())
+        }.distinct()
+        for (base in bases) {
+            val streamUrl = "$base/track/$encoded"
+            val req = Request.Builder()
+                .url(streamUrl)
+                .header("User-Agent", USER_AGENT)
+                .header("Range", "bytes=0-15")
+                .get()
+                .build()
+            val isFlac = runCatching {
+                client.newCall(req).execute().use { res ->
+                    if (!res.isSuccessful && res.code != 206) {
+                        if (res.code == 429 || res.code >= 500 || res.code == 404) {
+                            failedMirrors[base] = MonotonicClock.nowMs() + MIRROR_BACKOFF_MS
+                        }
+                        false
+                    } else {
+                        val magic = res.body.bytes()
+                        magic.size >= 4 &&
+                            magic[0] == 'f'.code.toByte() &&
+                            magic[1] == 'L'.code.toByte() &&
+                            magic[2] == 'a'.code.toByte() &&
+                            magic[3] == 'C'.code.toByte()
+                    }
+                }
+            }.getOrDefault(false)
+            if (isFlac) {
+                return SourceStream(
+                    url = streamUrl,
+                    headers = mapOf("User-Agent" to USER_AGENT),
+                    format = StreamFormat(
+                        codec = "flac",
+                        kbps = 1411,
+                        sampleRateHz = 44_100,
+                        bitDepth = 16,
+                    ),
+                    belowRequest = false,
+                )
+            }
+        }
+        return null
+    }
 
     private fun qualityChain(request: StreamRequest, meta: TrackMeta?): List<String> = when (request) {
         is StreamRequest.Capped -> if (request.maxKbps <= 128) listOf("LOW", "HIGH") else listOf("HIGH")
@@ -119,9 +252,9 @@ class MonochromeSource(
         }
     }
 
-    private fun fetchSearchItems(query: String): List<JsonObject>? {
+    private fun fetchHifiSearchItems(query: String): List<JsonObject>? {
         val encoded = Uri.encode(query)
-        for (mirror in activeMirrors()) {
+        for (mirror in activeHifiMirrors()) {
             val url = "$mirror/search/?s=$encoded"
             val body = getJsonBody(mirror, url) ?: continue
             val root = runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull() ?: continue
@@ -136,7 +269,7 @@ class MonochromeSource(
 
     private fun fetchStreamForQuality(trackId: String, quality: String): SourceStream? {
         val encodedId = Uri.encode(trackId)
-        for (mirror in activeMirrors()) {
+        for (mirror in activeHifiMirrors()) {
             val url = "$mirror/track/?id=$encodedId&quality=$quality"
             val body = getJsonBody(mirror, url) ?: continue
             val parsed = parseTrackStreamResponse(body, quality)
@@ -149,7 +282,6 @@ class MonochromeSource(
         val root = runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull() ?: return null
         val data = (root["data"] as? JsonObject) ?: root
 
-        // Never play 30-second subscription previews masquerading as full songs.
         val presentation = data["assetPresentation"]?.jsonPrimitive?.contentOrNull
         if (presentation.equals("PREVIEW", ignoreCase = true)) return null
 
@@ -157,7 +289,6 @@ class MonochromeSource(
         val sampleRate = data["sampleRate"]?.jsonPrimitive?.intOrNull
         val audioQuality = data["audioQuality"]?.jsonPrimitive?.contentOrNull ?: requestedQuality
 
-        // Direct progressive URL returned by some mirrors
         data["originalTrackUrl"]?.jsonPrimitive?.contentOrNull?.takeIf { it.startsWith("http") }?.let { direct ->
             return SourceStream(
                 url = direct,
@@ -232,7 +363,7 @@ class MonochromeSource(
         )
     }
 
-    private fun parseTrackItem(obj: JsonObject): Pair<Song, String?>? {
+    private fun parseHifiTrackItem(obj: JsonObject): Pair<Song, String?>? {
         val rawId = obj["id"]?.jsonPrimitive?.contentOrNull ?: return null
         val title = obj["title"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() } ?: return null
         val artist = ((obj["artists"] as? JsonArray)
@@ -274,47 +405,63 @@ class MonochromeSource(
 
     private fun refreshDynamicMirrorsIfNeeded() {
         val now = MonotonicClock.nowMs()
-        if (now - lastDynamicFetchMs < DYNAMIC_REFRESH_MS && dynamicMirrors.isNotEmpty()) return
+        if (now - lastDynamicFetchMs < DYNAMIC_REFRESH_MS &&
+            (dynamicMonochromeMirrors.isNotEmpty() || dynamicHifiMirrors.isNotEmpty())
+        ) return
         lastDynamicFetchMs = now
+
         val req = Request.Builder()
             .url("https://raw.githubusercontent.com/kipavy/spotube-plugin-lossless-sources/main/sources.json")
-            .header("User-Agent", "Kinaavi/0.5.6")
+            .header("User-Agent", USER_AGENT)
             .get()
             .build()
         val body = runCatching {
-            client.newCall(req).execute().use { res -> if (res.isSuccessful) res.body?.string() else null }
+            client.newCall(req).execute().use { res -> if (res.isSuccessful) res.body.string() else null }
         }.getOrNull() ?: return
         val root = runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull() ?: return
         val activeArr = (root["sources"] as? JsonArray)?.takeIf { it.isNotEmpty() }
             ?: (root["candidates"] as? JsonArray)
             ?: return
-        val fetched = activeArr.mapNotNull { el ->
-            (el as? JsonObject)?.get("base")?.jsonPrimitive?.contentOrNull?.trim()?.trimEnd('/')
-        }.filter { it.startsWith("https://") }
-        if (fetched.isNotEmpty()) {
-            dynamicMirrors = fetched.distinct()
+
+        val monoList = mutableListOf<String>()
+        val hifiList = mutableListOf<String>()
+        for (el in activeArr) {
+            val obj = el as? JsonObject ?: continue
+            val base = obj["base"]?.jsonPrimitive?.contentOrNull?.trim()?.trimEnd('/') ?: continue
+            if (!base.startsWith("https://")) continue
+            val type = obj["type"]?.jsonPrimitive?.contentOrNull.orEmpty()
+            if (type == "monochrome") monoList += base else hifiList += base
         }
+        if (monoList.isNotEmpty()) dynamicMonochromeMirrors = monoList.distinct()
+        if (hifiList.isNotEmpty()) dynamicHifiMirrors = hifiList.distinct()
     }
 
-    private fun activeMirrors(): List<String> {
+    private fun activeMonochromeBases(): List<String> {
         val custom = config.baseUrl.trim().trimEnd('/').takeIf { it.startsWith("http") }
         val pool = buildList {
             if (custom != null) add(custom)
-            addAll(dynamicMirrors)
-            addAll(MIRRORS)
+            addAll(dynamicMonochromeMirrors)
+            addAll(MONOCHROME_V2_MIRRORS)
         }.distinct()
         val now = MonotonicClock.nowMs()
-        val live = pool.filter { mirror ->
-            val until = failedMirrors[mirror] ?: 0L
-            now >= until
-        }
-        return live.ifEmpty { pool.take(4) }
+        return pool.filter { now >= (failedMirrors[it] ?: 0L) }.ifEmpty { pool.take(2) }
+    }
+
+    private fun activeHifiMirrors(): List<String> {
+        val custom = config.baseUrl.trim().trimEnd('/').takeIf { it.startsWith("http") }
+        val pool = buildList {
+            if (custom != null) add(custom)
+            addAll(dynamicHifiMirrors)
+            addAll(HIFI_MIRRORS)
+        }.distinct()
+        val now = MonotonicClock.nowMs()
+        return pool.filter { now >= (failedMirrors[it] ?: 0L) }.ifEmpty { pool.take(3) }
     }
 
     private fun getJsonBody(mirror: String, url: String): String? {
         val req = Request.Builder()
             .url(url)
-            .header("User-Agent", "Kinaavi/0.5.6")
+            .header("User-Agent", USER_AGENT)
             .get()
             .build()
         return try {
@@ -325,7 +472,7 @@ class MonochromeSource(
                     }
                     null
                 } else {
-                    res.body?.string()
+                    res.body.string()
                 }
             }
         } catch (e: Exception) {
@@ -337,14 +484,18 @@ class MonochromeSource(
 
     private companion object {
         private const val TAG = "Kinaavi"
-        private const val TIMEOUT_SEC = 4L
+        private const val USER_AGENT = "Kinaavi/0.6.0 (Android Music Player)"
+        private const val TIMEOUT_SEC = 5L
         private const val MIRROR_BACKOFF_MS = 180_000L
         private const val DYNAMIC_REFRESH_MS = 30 * 60_000L
+        private const val MONO_V2_ID_PREFIX = "mono2:"
         private val json = Json { ignoreUnknownKeys = true; isLenient = true }
-        private val MIRRORS = listOf(
+        private val MONOCHROME_V2_MIRRORS = listOf(
+            "https://tracks.monochrome.st",
+        )
+        private val HIFI_MIRRORS = listOf(
             "https://monochrome-api.samidy.com",
             "https://hifi-api-bffw.onrender.com",
-            "https://tracks.monochrome.st",
         )
     }
 }

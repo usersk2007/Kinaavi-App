@@ -553,11 +553,48 @@ object TopPicks {
         if (merged.isEmpty()) {
             return@coroutineScope Result.failure(IllegalStateException("no songs found for $mood ($languageCode)"))
         }
-        val filtered = filterMoodSongsForLanguage(merged, languageCode)
+        val langFiltered = filterMoodSongsForLanguage(merged, languageCode)
+        val filtered = filterSongsMatchingMood(langFiltered, mood)
         // Preserve top-rated search hits near the front while giving gentle variety inside buckets.
         val head = filtered.take(15)
         val tail = filtered.drop(15).shuffled()
         Result.success((head + tail).take(MOOD_QUEUE))
+    }
+
+    internal fun filterSongsMatchingMood(songs: List<Song>, mood: TopPickMood): List<Song> {
+        if (songs.isEmpty()) return songs
+        val negativeWords = negativeMoodWords(mood)
+        if (negativeWords.isEmpty()) return songs
+        val matched = songs.filterNot { song ->
+            val meta = "${song.title} ${song.albumName.orEmpty()}".lowercase(Locale.ROOT)
+            negativeWords.any { word -> word in meta }
+        }
+        return matched.ifEmpty { songs }
+    }
+
+    private fun negativeMoodWords(mood: TopPickMood): List<String> = when (mood) {
+        TopPickMood.ENERGY,
+        TopPickMood.FEEL_GOOD,
+        TopPickMood.FITNESS,
+        TopPickMood.PARTY,
+        TopPickMood.GAMING,
+        TopPickMood.MOTIVATION -> listOf(
+            "sad", "heartbreak", "breakup", "crying", "tears", "pain",
+            "lonely", "pathos", "sogam", "melancholy", "broken heart",
+        )
+        TopPickMood.RELAX,
+        TopPickMood.SLEEP,
+        TopPickMood.FOCUS,
+        TopPickMood.CHILL,
+        TopPickMood.ALONE_TIME -> listOf(
+            "dj remix", "bass boosted", "kuthu", "item song", "club mix",
+            "mass beat", "hardstyle", "party mix", "mashup",
+        )
+        TopPickMood.FEELING_BLUE,
+        TopPickMood.HEARTBREAK -> listOf(
+            "party mix", "workout", "gym", "kuthu", "dj remix", "club mix",
+        )
+        else -> emptyList()
     }
 
     internal fun targetLanguagesFor(languageCode: String?): List<String> = when (languageCode?.lowercase(Locale.ROOT)) {

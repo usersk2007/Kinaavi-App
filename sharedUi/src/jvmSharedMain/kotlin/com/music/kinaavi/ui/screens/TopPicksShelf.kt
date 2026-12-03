@@ -1668,12 +1668,65 @@ internal fun FindYourMoodShelf(onClick: (TopPickMood, String) -> Unit, onShowAll
         SectionHeader(stringResource(Res.string.find_your_mood), onShowAll = onShowAll)
         ShelfRow(
             contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             state = rowState,
         ) {
             items(TopPickMood.entries.filter { it.isCoreMood }, key = { it.name }) { mood ->
-                MoodTile(mood, onClick, Modifier.width(SHELF_CARD_WIDTH))
+                MoodCapsuleTile(mood, onClick)
             }
+        }
+    }
+}
+
+/** Wide Liquid Glass horizontal pill tile for Home's Find Your Mood strip. */
+@Composable
+private fun MoodCapsuleTile(mood: TopPickMood, onClick: (TopPickMood, String) -> Unit) {
+    val title = stringResource(mood.titleRes())
+    val style = mood.style()
+    val capsuleShape = RoundedCornerShape(22.dp)
+    Row(
+        modifier = Modifier
+            .width(172.dp)
+            .height(74.dp)
+            .clip(capsuleShape)
+            .background(
+                Brush.horizontalGradient(
+                    listOf(
+                        style.background.copy(alpha = 0.26f),
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f),
+                    ),
+                ),
+            )
+            .border(
+                width = 0.9.dp,
+                brush = Brush.linearGradient(
+                    listOf(
+                        style.stroke.copy(alpha = 0.56f),
+                        Color.White.copy(alpha = 0.16f),
+                    ),
+                ),
+                shape = capsuleShape,
+            )
+            .clickable { onClick(mood, title) }
+            .padding(horizontal = 10.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(52.dp)
+                .clip(RoundedCornerShape(15.dp)),
+        ) {
+            MoodArt(mood, style, Modifier.fillMaxSize(), square = true, still = true)
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

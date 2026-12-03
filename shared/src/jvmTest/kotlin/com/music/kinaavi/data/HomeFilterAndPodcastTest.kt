@@ -4,6 +4,7 @@ import com.music.kinaavi.data.model.HomeShelf
 import com.music.kinaavi.data.model.ShelfItem
 import com.music.kinaavi.data.model.ShelfLayout
 import com.music.kinaavi.data.model.Song
+import com.music.kinaavi.data.model.TopPickMood
 import com.music.kinaavi.data.radio.PodcastClient
 import com.music.kinaavi.data.radio.RadioBrowserClient
 import kotlin.test.Test
@@ -107,21 +108,59 @@ class HomeFilterAndPodcastTest {
         assertNotNull(RadioBrowserClient.streamUrlFor("${RadioBrowserClient.RADIO_PREFIX}madurai_air_fm"))
         assertNotNull(RadioBrowserClient.streamUrlFor("${RadioBrowserClient.RADIO_PREFIX}trichy_amuthu_fm"))
         assertNotNull(RadioBrowserClient.streamUrlFor("${RadioBrowserClient.RADIO_PREFIX}tirunelveli_air_fm"))
-        assertNotNull(RadioBrowserClient.streamUrlFor("${RadioBrowserClient.RADIO_PREFIX}mirchi_tamil_chennai"))
-        assertNotNull(RadioBrowserClient.streamUrlFor("${RadioBrowserClient.RADIO_PREFIX}mirchi_madurai_fm"))
-        assertNotNull(RadioBrowserClient.streamUrlFor("${RadioBrowserClient.RADIO_PREFIX}suryan_fm_tamil"))
-        assertNotNull(RadioBrowserClient.streamUrlFor("${RadioBrowserClient.RADIO_PREFIX}hello_fm_tamil"))
+        assertNotNull(RadioBrowserClient.streamUrlFor("${RadioBrowserClient.RADIO_PREFIX}big_fm_tamil"))
+        assertNotNull(RadioBrowserClient.streamUrlFor("${RadioBrowserClient.RADIO_PREFIX}madurai_amuthu_fm"))
+        assertNotNull(RadioBrowserClient.streamUrlFor("${RadioBrowserClient.RADIO_PREFIX}chennai_fm_rainbow"))
         assertNotNull(RadioBrowserClient.streamUrlFor("${RadioBrowserClient.RADIO_PREFIX}madurai_ss_fm"))
         assertNull(RadioBrowserClient.streamUrlFor("${RadioBrowserClient.RADIO_PREFIX}nonexistent_station"))
 
         val instant = RadioBrowserClient.instantRadioShelves()
         val allItems = instant.flatMap { it.items }
         assertTrue(allItems.any { RadioBrowserClient.matchesDistrict(it, "Coimbatore") })
-        assertTrue(allItems.any { RadioBrowserClient.matchesDistrict(it, "Madurai") && it.title.contains("Mirchi", ignoreCase = true) })
+        assertTrue(allItems.any { RadioBrowserClient.matchesDistrict(it, "Madurai") && it.title.contains("Amuthu", ignoreCase = true) })
         assertTrue(allItems.any { RadioBrowserClient.matchesDistrict(it, "Trichy") })
 
-        val mirchiSearch = RadioBrowserClient.searchStations("mirchi madurai")
-        assertTrue(mirchiSearch.any { it.title.contains("Mirchi", ignoreCase = true) && it.title.contains("Madurai", ignoreCase = true) })
-        assertTrue(mirchiSearch.all { !it.thumbnailUrl.isNullOrBlank() })
+        val maduraiSearch = RadioBrowserClient.searchStations("madurai amuthu")
+        assertTrue(maduraiSearch.any { it.title.contains("Madurai", ignoreCase = true) })
+        assertTrue(maduraiSearch.all { !it.thumbnailUrl.isNullOrBlank() })
+    }
+
+    @Test
+    fun moodMatchingExcludesConflictingVibesAndDropsTravelVlogs() {
+        val mixedEnergySongs = listOf(
+            Song("v1", "Arabic Kuthu Halamithi", "Anirudh Ravichander", null, "4:00"),
+            Song("v2", "Breakup Sad Tears Version", "Someone", null, "3:30"),
+        )
+        val energyMatched = TopPicks.filterSongsMatchingMood(mixedEnergySongs, TopPickMood.ENERGY)
+        assertEquals(listOf("v1"), energyMatched.map { it.videoId })
+
+        val mixedRelaxSongs = listOf(
+            Song("r1", "Munbe Vaa Breeze Acoustic", "A.R. Rahman", null, "4:20"),
+            Song("r2", "High Bass Club Mix DJ Remix", "Club", null, "3:10"),
+        )
+        val relaxMatched = TopPicks.filterSongsMatchingMood(mixedRelaxSongs, TopPickMood.RELAX)
+        assertEquals(listOf("r1"), relaxMatched.map { it.videoId })
+
+        val profile = RegionalLanguageFilter.ListenerRegionalProfile(
+            primaryLanguage = "ta",
+            trustedArtists = setOf("anirudh ravichander"),
+        )
+        val shelves = listOf(
+            HomeShelf(
+                title = "Chennai Travel Stories",
+                items = listOf(ShelfItem("Trip Day 1", "Traveler", null, "t1", null)),
+            ),
+            HomeShelf(
+                title = "Quick Picks",
+                items = listOf(
+                    ShelfItem("Chennai Daily Vlog #shorts", "Vlogger", null, "v9", null),
+                    ShelfItem("Naa Ready", "Anirudh Ravichander", null, "s1", null),
+                ),
+            ),
+        )
+        val filtered = RegionalLanguageFilter.filterShelves(shelves, profile)
+        assertFalse(filtered.any { it.title.contains("Travel", ignoreCase = true) })
+        val pickIds = filtered.single().items.mapNotNull { it.videoId }
+        assertEquals(listOf("s1"), pickIds)
     }
 }

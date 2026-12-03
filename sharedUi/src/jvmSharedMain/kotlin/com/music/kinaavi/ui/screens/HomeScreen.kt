@@ -194,6 +194,14 @@ fun HomeScreen(
         ) {
             if (title != null) {
                 item { HomeTitle(title, replayYear) }
+                if (onMoodClick != null) {
+                    item(key = "studio-quick-moods") {
+                        StudioQuickMoodStrip(
+                            onMoodClick = onMoodClick,
+                            onShowAll = onMoodsShowAll,
+                        )
+                    }
+                }
             }
             if (!signedIn && onSignIn != null) {
                 item {
@@ -384,16 +392,41 @@ private fun RecentTrackRow(
     isCurrent: Boolean,
     isPlaying: Boolean,
 ) {
-    CompactTrackRow(
-        title = item.title,
-        subtitle = item.subtitle,
-        thumbnailUrl = item.thumbnailUrl,
-        onClick = onClick,
-        onLongPress = onLongPress,
-        isCurrent = isCurrent,
-        isPlaying = isPlaying,
-        isVideo = item.isVideo,
-    )
+    val capsuleShape = RoundedCornerShape(14.dp)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 3.dp)
+            .clip(capsuleShape)
+            .background(
+                if (isCurrent) {
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                } else {
+                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.30f)
+                },
+            )
+            .border(
+                width = 0.7.dp,
+                color = if (isCurrent) {
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                } else {
+                    Color.White.copy(alpha = 0.10f)
+                },
+                shape = capsuleShape,
+            )
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+    ) {
+        CompactTrackRow(
+            title = item.title,
+            subtitle = item.subtitle,
+            thumbnailUrl = item.thumbnailUrl,
+            onClick = onClick,
+            onLongPress = onLongPress,
+            isCurrent = isCurrent,
+            isPlaying = isPlaying,
+            isVideo = item.isVideo,
+        )
+    }
 }
 
 /**
@@ -519,7 +552,7 @@ private fun HomeTitle(
                 color = MaterialTheme.colorScheme.onBackground,
             )
             Text(
-                text = "Obsidian Prism · Hi-Res Studio",
+                text = "Liquid Glass Studio · Spatial Hi-Res",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -527,6 +560,64 @@ private fun HomeTitle(
         if (replayYear != null) {
             Spacer(Modifier.width(10.dp))
             ReplayYearButton(replayYear, height = logoHeight * 0.62f)
+        }
+    }
+}
+
+@Composable
+private fun StudioQuickMoodStrip(
+    onMoodClick: (TopPickMood, String) -> Unit,
+    onShowAll: () -> Unit,
+) {
+    val quickMoods = remember {
+        listOf(
+            TopPickMood.FEEL_GOOD,
+            TopPickMood.ENERGY,
+            TopPickMood.RELAX,
+            TopPickMood.LOVE,
+            TopPickMood.FOCUS,
+            TopPickMood.CHILL,
+        )
+    }
+    ShelfRow(
+        contentPadding = PaddingValues(horizontal = PAGE_GUTTER, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.padding(bottom = 12.dp),
+    ) {
+        items(quickMoods, key = { it.name }) { mood ->
+            val label = stringResource(mood.titleRes())
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f))
+                    .border(0.75.dp, Color.White.copy(alpha = 0.16f), CircleShape)
+                    .clickable { onMoodClick(mood, label) }
+                    .padding(horizontal = 14.dp, vertical = 7.dp),
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 1,
+                )
+            }
+        }
+        item(key = "moods-all") {
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f))
+                    .border(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f), CircleShape)
+                    .clickable(onClick = onShowAll)
+                    .padding(horizontal = 14.dp, vertical = 7.dp),
+            ) {
+                Text(
+                    text = "All Vibes",
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                )
+            }
         }
     }
 }
@@ -789,6 +880,8 @@ internal fun Shelf(
     Column(Modifier.padding(bottom = 26.dp)) {
         SectionHeader(shelf.title, shelf.subtitle)
         val isCurrentItem = shelf.items.playingItemMatcher(currentSong)
+        val isArtistShelf = shelf.title.contains("artist", ignoreCase = true) ||
+            (shelf.items.isNotEmpty() && shelf.items.all { it.browseId?.startsWith("UC") == true && it.videoId == null })
         ShelfRow(
             contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -803,6 +896,12 @@ internal fun Shelf(
                         isCurrent = isCurrentItem(item),
                         isPlaying = isCurrentItem(item) && isPlaying,
                     )
+                } else if (isArtistShelf) {
+                    ArtistPodCard(
+                        item = item,
+                        onClick = { onItemClick(item) },
+                        onLongPress = onItemLongPress?.let { { it(item) } },
+                    )
                 } else {
                     ShelfCard(
                         item = item,
@@ -813,6 +912,68 @@ internal fun Shelf(
                     )
                 }
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ArtistPodCard(
+    item: ShelfItem,
+    onClick: () -> Unit,
+    onLongPress: (() -> Unit)? = null,
+) {
+    Column(
+        modifier = Modifier
+            .width(126.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
+            .contextClick(onLongPress)
+            .padding(6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(106.dp)
+                .clip(CircleShape)
+                .border(
+                    width = 1.5.dp,
+                    brush = Brush.linearGradient(
+                        listOf(
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.72f),
+                            MaterialTheme.colorScheme.tertiary.copy(alpha = 0.45f),
+                            Color.White.copy(alpha = 0.25f),
+                        ),
+                    ),
+                    shape = CircleShape,
+                )
+                .padding(3.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+        ) {
+            AsyncImage(
+                model = item.thumbnailUrl.artworkAt(CARD_ART_PX),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = item.title,
+            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+            color = MaterialTheme.colorScheme.onBackground,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (item.subtitle.isNotBlank()) {
+            Text(
+                text = localizeCardSubtitle(item.subtitle),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

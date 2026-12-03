@@ -340,6 +340,62 @@ fun EqualizerScreen(
         // Outside the dimmed block on purpose: the device's own panel works
         // whether or not ours is switched on, and greying out a route to
         // somebody else's equaliser would be claiming ground we do not hold.
+        val voiceMode by AppSettings.voiceChangerMode.collectAsStateWithLifecycle()
+        val voiceDepth by AppSettings.voiceDepthSemitones.collectAsStateWithLifecycle()
+        SettingsGroup(
+            header = "Vocal Character & Depth",
+            footer = "Shift real-time vocal pitch & depth between Male deep tones, Female airy clarity, or custom depth.",
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = GROUP_INSET, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                com.music.kinaavi.data.settings.VoiceChangerMode.entries.forEach { presetMode ->
+                    val selected = voiceMode == presetMode
+                    androidx.compose.material3.FilterChip(
+                        selected = selected,
+                        onClick = {
+                            haptics.play(Haptic.Select)
+                            AppSettings.setVoiceChangerMode(presetMode)
+                        },
+                        label = { Text(presetMode.label, maxLines = 1) },
+                    )
+                }
+            }
+            RowDivider()
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = GROUP_INSET, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Voice Depth",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = if (voiceDepth == 0f) "0 st" else String.format(Locale.US, "%+.1f st", voiceDepth),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            androidx.compose.material3.Slider(
+                value = voiceDepth,
+                onValueChange = AppSettings::setVoiceDepthSemitones,
+                valueRange = -4f..4f,
+                steps = 15,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = GROUP_INSET),
+            )
+            Spacer(Modifier.height(6.dp))
+        }
+
         SettingsGroup(footer = stringResource(R.string.system_equalizer_footer)) {
             SettingsRow(
                 icon = SfIcons.GraphicEq,

@@ -173,49 +173,32 @@ object SourceRegistry {
         stored: List<SourceConfig>,
         forceJioSaavnOff: Boolean,
     ): List<SourceConfig> {
-        val builtInAddonUrls = listOf(
-            "https://bitchord-addon.kouzu.in/muzo_live_bdb7a0ad200883c173f0efb7748e9bf782a328d1f4ef6b11" to "Muzo Live Addon",
-            "https://bitchord-hires-addon.de.deplexo.com" to "Juanjob Hi-Res",
-            "https://bitchord.confih.tech" to "Confih Lossless Station",
-            "https://addon.palv.org" to "Palv Addon",
-        )
-
-        // Purge retired/scam addons (Buebit/BlueBit + LastWave prank CDN serving fake MP4s)
-        val cleanedStored = stored.filterNot {
-            it.baseUrl.contains("buebit", ignoreCase = true) ||
-                it.label.contains("Buebit", ignoreCase = true) ||
-                it.label.contains("BlueBit", ignoreCase = true) ||
-                it.baseUrl.contains("lastwaveaddons", ignoreCase = true) ||
-                it.label.contains("LastWave", ignoreCase = true)
+        // Purge retired/quota-leaking/unrelated sources:
+        // - Buebit / BlueBit / LastWave scam CDNs
+        // - Hardcoded personal Muzo token URL (muzo_live_bdb7a0ad) so personal daily quota is never shared
+        // - JioSaavn & Internet Archive per user request
+        val cleanedStored = stored.filterNot { cfg ->
+            val url = cfg.baseUrl.lowercase()
+            val lbl = cfg.label.lowercase()
+            cfg.kind == SourceKind.JIOSAAVN ||
+                cfg.kind == SourceKind.ARCHIVE_ORG ||
+                url.contains("buebit") ||
+                lbl.contains("buebit") ||
+                lbl.contains("bluebit") ||
+                url.contains("lastwaveaddons") ||
+                lbl.contains("lastwave") ||
+                url.contains("muzo_live_bdb7a0ad")
         }
 
-        val seededAddons = builtInAddonUrls
-            .filter { (url, _) -> cleanedStored.none { it.baseUrl.trimEnd('/') == url.trimEnd('/') } }
-            .map { (url, label) ->
-                SourceConfig(
-                    id = java.util.UUID.nameUUIDFromBytes(url.toByteArray()).toString(),
-                    kind = SourceKind.ADDON,
-                    baseUrl = url,
-                    label = label,
-                    enabled = true,
-                    allowDownloads = true,
-                    checkValidLossless = false,
-                    kinaaviAuth = url.contains("confih") || url.contains("palv")
-                )
-            }
-
-        val baseStored = seededAddons + cleanedStored
-
-        val seeded = baseStored + BUILT_IN_KINDS
-            .filter { kind -> baseStored.none { it.kind == kind } }
-            .map { SourceConfig(kind = it) }
+        val seeded = cleanedStored + BUILT_IN_KINDS
+            .filter { kind -> cleanedStored.none { it.kind == kind } }
+            .map { SourceConfig(kind = it, enabled = true) }
 
         return seeded
-            .filterNot { it.kind == SourceKind.MODULE }
+            .filterNot { it.kind == SourceKind.MODULE || it.kind == SourceKind.JIOSAAVN || it.kind == SourceKind.ARCHIVE_ORG }
             .map { config ->
                 when {
                     config.kind == SourceKind.YOUTUBE && !config.enabled -> config.copy(enabled = true)
-                    config.kind == SourceKind.JIOSAAVN && forceJioSaavnOff -> config.copy(enabled = false)
                     else -> config
                 }
             }
@@ -605,9 +588,9 @@ object SourceRegistry {
         // Same protocol, same implementation — the kinds differ only in rank.
         SourceKind.CUSTOM_MODULE -> ModuleSource(config)
         SourceKind.MONOCHROME -> MonochromeSource(config)
-        SourceKind.ARCHIVE_ORG -> ArchiveOrgSource(config)
+        SourceKind.ARCHIVE_ORG -> YouTubeSource(config)
         SourceKind.MODULE -> ModuleSource(config)
-        SourceKind.JIOSAAVN -> JioSaavnSource(config)
+        SourceKind.JIOSAAVN -> YouTubeSource(config)
         SourceKind.YOUTUBE -> YouTubeSource(config)
     }
 
@@ -654,8 +637,6 @@ object SourceRegistry {
 
     private val BUILT_IN_KINDS = listOf(
         SourceKind.MONOCHROME,
-        SourceKind.ARCHIVE_ORG,
-        SourceKind.JIOSAAVN,
         SourceKind.YOUTUBE,
     )
 

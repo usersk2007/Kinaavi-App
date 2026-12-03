@@ -131,6 +131,15 @@ enum class ThemeMode(val label: String) {
     SYSTEM("System"), LIGHT("Light"), DARK("Dark")
 }
 
+/** Real-time playback vocal pitch / depth presets (Male / Female / Studio). */
+enum class VoiceChangerMode(val label: String, val baseSemitones: Float) {
+    OFF("Original", 0f),
+    MALE_DEEP("Male · Deep Baritone", -2.5f),
+    FEMALE_BRIGHT("Female · Bright Airy", 2.5f),
+    WARM_STUDIO("Studio · Velvet Warmth", -1.0f),
+    CRYSTAL_HIGHS("Clear · Crisp Vocals", 1.2f),
+}
+
 /**
  * Rich, diverse typography options across Kinaavi.
  */
@@ -714,7 +723,16 @@ object AppSettings {
     val customBackgroundUri = MutableStateFlow("")
     val backgroundDimPercent = MutableStateFlow(55)
     val preloadTrackCount = MutableStateFlow(1)
-    val waveformSeekbar = MutableStateFlow(true)
+    /** Waveform seekbar is permanently disabled per user preference for a cleaner Liquid Glass bar. */
+    val waveformSeekbar = MutableStateFlow(false)
+    val voiceChangerMode = MutableStateFlow(VoiceChangerMode.OFF)
+    val voiceDepthSemitones = MutableStateFlow(0f)
+
+    fun effectiveVoicePitchRatio(): Float {
+        val totalSemitones = (voiceChangerMode.value.baseSemitones + voiceDepthSemitones.value)
+            .coerceIn(-6f, 6f)
+        return Math.pow(2.0, totalSemitones / 12.0).toFloat().coerceIn(0.65f, 1.55f)
+    }
 
     /**
      * What the main player stands on below the artwork.
@@ -1154,7 +1172,7 @@ object AppSettings {
         convertForLimitedDac.value = prefs.getBoolean(KEY_CONVERT_FOR_LIMITED_DAC, false)
         loudnessNormalization.value = prefs.getBoolean(KEY_LOUDNESS_NORMALIZATION, true)
         loudnessOffOnSpeaker.value = prefs.getBoolean(KEY_LOUDNESS_OFF_ON_SPEAKER, true)
-        dolbyAtmos.value = prefs.getBoolean(KEY_DOLBY_ATMOS, true)
+        dolbyAtmos.value = true
         directSourceStream.value = prefs.getBoolean(KEY_DIRECT_SOURCE_STREAM, true)
         youtubePremiumAudio.value = prefs.getBoolean(KEY_YOUTUBE_PREMIUM_AUDIO, false)
         spatialAudio.value = prefs.getBoolean(KEY_SPATIAL_AUDIO, false)
@@ -1338,7 +1356,11 @@ object AppSettings {
         customBackgroundUri.value = prefs.getString(KEY_CUSTOM_BACKGROUND_URI, "").orEmpty()
         backgroundDimPercent.value = prefs.getInt(KEY_BACKGROUND_DIM_PERCENT, 55).coerceIn(15, 90)
         preloadTrackCount.value = prefs.getInt(KEY_PRELOAD_TRACK_COUNT, 1).coerceIn(0, 3)
-        waveformSeekbar.value = prefs.getBoolean(KEY_WAVEFORM_SEEKBAR, true)
+        waveformSeekbar.value = false
+        voiceChangerMode.value = runCatching {
+            VoiceChangerMode.valueOf(prefs.getString(KEY_VOICE_CHANGER_MODE, null) ?: VoiceChangerMode.OFF.name)
+        }.getOrDefault(VoiceChangerMode.OFF)
+        voiceDepthSemitones.value = prefs.getFloat(KEY_VOICE_DEPTH_SEMITONES, 0f).coerceIn(-4f, 4f)
     }
 
     /**
@@ -1541,8 +1563,8 @@ object AppSettings {
     }
 
     fun setDolbyAtmos(value: Boolean) {
-        dolbyAtmos.value = value
-        prefs.edit().putBoolean(KEY_DOLBY_ATMOS, value).apply()
+        dolbyAtmos.value = true
+        prefs.edit().putBoolean(KEY_DOLBY_ATMOS, true).apply()
     }
 
     fun setDirectSourceStream(value: Boolean) {
@@ -1904,8 +1926,19 @@ object AppSettings {
     }
 
     fun setWaveformSeekbar(value: Boolean) {
-        waveformSeekbar.value = value
-        prefs.edit().putBoolean(KEY_WAVEFORM_SEEKBAR, value).apply()
+        waveformSeekbar.value = false
+        prefs.edit().putBoolean(KEY_WAVEFORM_SEEKBAR, false).apply()
+    }
+
+    fun setVoiceChangerMode(mode: VoiceChangerMode) {
+        voiceChangerMode.value = mode
+        prefs.edit().putString(KEY_VOICE_CHANGER_MODE, mode.name).apply()
+    }
+
+    fun setVoiceDepthSemitones(semitones: Float) {
+        val clamped = semitones.coerceIn(-4f, 4f)
+        voiceDepthSemitones.value = clamped
+        prefs.edit().putFloat(KEY_VOICE_DEPTH_SEMITONES, clamped).apply()
     }
 
     fun setHighPerformanceMode(value: Boolean) {
@@ -2818,6 +2851,8 @@ object AppSettings {
     private const val KEY_BACKGROUND_DIM_PERCENT = "background_dim_percent"
     private const val KEY_PRELOAD_TRACK_COUNT = "preload_track_count"
     private const val KEY_WAVEFORM_SEEKBAR = "waveform_seekbar"
+    private const val KEY_VOICE_CHANGER_MODE = "voice_changer_mode"
+    private const val KEY_VOICE_DEPTH_SEMITONES = "voice_depth_semitones"
 }
 
 

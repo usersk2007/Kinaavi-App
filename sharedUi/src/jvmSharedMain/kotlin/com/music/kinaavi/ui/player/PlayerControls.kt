@@ -253,7 +253,7 @@ internal fun PlayerScrubber(
             mixing = mixing,
             mixPulse = mixPulse,
             transitionWindow = transitionWindow,
-            waveform = waveformSeekbar,
+            waveform = false,
             isPlaying = isPlaying,
             vibrant = accentColor == null && ink != null,
             activeColor = accentColor ?: ink?.active ?: Color.White.copy(alpha = 0.94f),
@@ -663,9 +663,9 @@ internal fun TransportRow(
     animationsActive: Boolean = true,
     accentColor: Color? = null,
 ) {
-    val playSize = if (compact) 46.dp else 66.dp
-    val playTouch = if (compact) 60.dp else 84.dp
-    val skipSize = if (compact) 36.dp else PLAYER_SKIP_ICON_SIZE
+    val playSize = if (compact) 38.dp else 52.dp
+    val playTouch = if (compact) 54.dp else 68.dp
+    val skipSize = if (compact) 28.dp else 36.dp
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     val previousMotion = rememberPlayerSkipMotion(active = animationsActive, reduceMotion = reduceAnimation)
     val nextMotion = rememberPlayerSkipMotion(active = animationsActive, reduceMotion = reduceAnimation)
@@ -710,7 +710,8 @@ internal fun TransportRow(
                 Modifier
                     .size(playTouch)
                     .clip(CircleShape)
-                    .background(accentColor.copy(alpha = 0.26f))
+                    .background(accentColor.copy(alpha = 0.20f))
+                    .border(1.dp, accentColor.copy(alpha = 0.45f), CircleShape)
             } else {
                 Modifier
             }

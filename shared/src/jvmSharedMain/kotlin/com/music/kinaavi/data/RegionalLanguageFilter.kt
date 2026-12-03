@@ -304,7 +304,15 @@ object RegionalLanguageFilter {
             lower.contains("community playlist") ||
             lower.contains("trending community") ||
             lower == "community" ||
-            lower.contains("charts") && lower.contains("global")
+            lower.contains("travel") ||
+            lower.contains("vlog") ||
+            lower.contains("podcast") && lower.contains("non-music") ||
+            (lower.contains("charts") && lower.contains("global"))
+    }
+
+    private fun isNonMusicTravelOrVlog(item: ShelfItem): Boolean {
+        val text = "${item.title} ${item.subtitle}".lowercase(Locale.ROOT)
+        return listOf("travel vlog", "daily vlog", "motovlog", "tour vlog", "#shorts", "prank video").any { it in text }
     }
 
     private fun isPersonalRecentsShelf(shelf: HomeShelf): Boolean {
@@ -344,11 +352,12 @@ object RegionalLanguageFilter {
                     shelf.title.contains("trending", ignoreCase = true)
 
                 val nonConflicting = shelf.items.filterNot { item ->
-                    hasConflictingLanguage(
-                        title = item.title,
-                        subtitleOrArtist = item.subtitle,
-                        targetLanguage = targetLang,
-                    )
+                    isNonMusicTravelOrVlog(item) ||
+                        hasConflictingLanguage(
+                            title = item.title,
+                            subtitleOrArtist = item.subtitle,
+                            targetLanguage = targetLang,
+                        )
                 }
 
                 val filteredItems: List<ShelfItem> = if (isVideoShelf && !shelfMatchesLang) {

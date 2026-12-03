@@ -15,7 +15,12 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import com.music.kinaavi.data.sources.SourceRegistry
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -110,12 +115,17 @@ fun OnboardingScreen(
     var page by rememberSaveable { mutableIntStateOf(PAGE_NAME) }
     var name by rememberSaveable { mutableStateOf(initialName) }
     var musixmatchKey by rememberSaveable { mutableStateOf(initialMusixmatchKey) }
+    var customAddonUrl by rememberSaveable { mutableStateOf("") }
+    var pluginSetupStatus by rememberSaveable { mutableStateOf<String?>(null) }
+    var pluginSaving by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
     val uriHandler = LocalUriHandler.current
 
     BackHandler(enabled = page > PAGE_NAME) {
         page = when (page) {
             PAGE_CONNECT -> PAGE_MUSIXMATCH
+            PAGE_MUSIXMATCH -> PAGE_PLUGINS
             else -> PAGE_NAME
         }
     }
@@ -130,6 +140,7 @@ fun OnboardingScreen(
     val palette = cyclingMeshPalette(
         when (page) {
             PAGE_NAME -> WelcomeMeshPalettes
+            PAGE_PLUGINS -> PluginsPalettes
             PAGE_MUSIXMATCH -> MusixmatchPalettes
             else -> ConnectPalettes
         },
@@ -191,6 +202,40 @@ fun OnboardingScreen(
                             if (chosen.isEmpty()) return@next
                             focusManager.clearFocus()
                             onNameChosen(chosen)
+                            page = PAGE_PLUGINS
+                        },
+                    )
+                    PAGE_PLUGINS -> PluginsSetupPage(
+                        addonUrl = customAddonUrl,
+                        onAddonUrlChange = {
+                            customAddonUrl = it.trim()
+                            pluginSetupStatus = null
+                        },
+                        status = pluginSetupStatus,
+                        saving = pluginSaving,
+                        onBack = { page = PAGE_NAME },
+                        onContinue = {
+                            focusManager.clearFocus()
+                            val url = customAddonUrl.trim()
+                            if (url.isBlank()) {
+                                page = PAGE_MUSIXMATCH
+                            } else if (!pluginSaving) {
+                                pluginSaving = true
+                                scope.launch {
+                                    val result = SourceRegistry.identify(url)
+                                    pluginSaving = false
+                                    result.onSuccess { cfg ->
+                                        SourceRegistry.add(cfg.copy(enabled = true))
+                                        pluginSetupStatus = "Connected: ${cfg.label.ifBlank { "Custom Addon" }}"
+                                        page = PAGE_MUSIXMATCH
+                                    }.onFailure { err ->
+                                        pluginSetupStatus = err.message ?: "Invalid addon URL — continuing with Free FLAC"
+                                    }
+                                }
+                            }
+                        },
+                        onSkipWithFree = {
+                            focusManager.clearFocus()
                             page = PAGE_MUSIXMATCH
                         },
                     )
@@ -202,7 +247,7 @@ fun OnboardingScreen(
                                 uriHandler.openUri(com.music.kinaavi.data.lyrics.Musixmatch.DEVELOPER_PORTAL_URL)
                             }
                         },
-                        onBack = { page = PAGE_NAME },
+                        onBack = { page = PAGE_PLUGINS },
                         onContinue = { saveKey ->
                             focusManager.clearFocus()
                             if (saveKey && musixmatchKey.isNotBlank()) {
@@ -331,6 +376,130 @@ private fun ColumnScope.ConnectPage(
         onClick = onSkip,
         primary = false,
     )
+    Spacer(Modifier.height(16.dp))
+}
+
+@Composable
+private fun ColumnScope.PluginsSetupPage(
+    addonUrl: String,
+    onAddonUrlChange: (String) -> Unit,
+    status: String?,
+    saving: Boolean,
+    onBack: () -> Unit,
+    onContinue: () -> Unit,
+    onSkipWithFree: () -> Unit,
+) {
+    Spacer(Modifier.height(16.dp))
+    BackButton(onBack)
+    Spacer(Modifier.height(20.dp))
+    Title("Hi-Res Audio Sources")
+    Spacer(Modifier.height(12.dp))
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color.White.copy(alpha = 0.12f))
+            .border(0.8.dp, Color.White.copy(alpha = 0.24f), RoundedCornerShape(18.dp))
+            .padding(14.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                text = "FREE LOSSLESS ACTIVE",
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                color = Color(0xFF8EF7C5),
+            )
+            Text(
+                text = "Monochrome FLAC + YouTube Music",
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = Color.White,
+            )
+            Text(
+                text = "Built in and ready automatically. Streams CD/Hi-Res FLAC & Spatial DSP without requiring any personal account or API token.",
+                style = MaterialTheme.typography.bodySmall,
+                color = Color.White.copy(alpha = 0.78f),
+            )
+        }
+    }
+    Spacer(Modifier.height(10.dp))
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color.Black.copy(alpha = 0.26f))
+            .border(0.8.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(18.dp))
+            .padding(14.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                text = "OPTIONAL · CUSTOM ADDON / HI-RES 24-BIT",
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                color = Color(0xFFA7B8FF),
+            )
+            Text(
+                text = "Have your own Tidal / Qobuz / Muzo addon manifest URL? Paste it below for dedicated 24-bit / Atmos tiers (you can also edit later under Settings -> Miscellaneous).",
+                style = MaterialTheme.typography.bodySmall,
+                color = Color.White.copy(alpha = 0.72f),
+            )
+        }
+    }
+    Spacer(Modifier.weight(1f))
+    if (!status.isNullOrBlank()) {
+        Text(
+            text = status,
+            style = MaterialTheme.typography.bodySmall,
+            color = Color(0xFFFFD580),
+            modifier = Modifier.padding(bottom = 8.dp),
+        )
+    }
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(54.dp)
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = 0.14f))
+            .padding(horizontal = 22.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        if (addonUrl.isEmpty()) {
+            Text(
+                text = "Optional: https://your-addon.example/manifest.json",
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color.White.copy(alpha = 0.44f),
+                maxLines = 1,
+            )
+        }
+        BasicTextField(
+            value = addonUrl,
+            onValueChange = onAddonUrlChange,
+            singleLine = true,
+            textStyle = MaterialTheme.typography.bodyMedium.copy(color = Color.White),
+            cursorBrush = SolidColor(Color.White),
+            keyboardOptions = KeyboardOptions(
+                autoCorrectEnabled = false,
+                imeAction = ImeAction.Done,
+            ),
+            keyboardActions = KeyboardActions(onDone = { onContinue() }),
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+    Spacer(Modifier.height(12.dp))
+    PillButton(
+        label = when {
+            saving -> "Checking addon..."
+            addonUrl.isNotBlank() -> "Connect Addon & Continue"
+            else -> "Continue with Free Lossless"
+        },
+        onClick = if (addonUrl.isNotBlank()) onContinue else onSkipWithFree,
+        primary = true,
+    )
+    if (addonUrl.isNotBlank()) {
+        Spacer(Modifier.height(8.dp))
+        PillButton(
+            label = "Skip Addon for Now",
+            onClick = onSkipWithFree,
+            primary = false,
+        )
+    }
     Spacer(Modifier.height(16.dp))
 }
 
@@ -549,11 +718,17 @@ private fun BackButton(onClick: () -> Unit) {
 }
 
 private const val PAGE_NAME = 0
-private const val PAGE_MUSIXMATCH = 1
-private const val PAGE_CONNECT = 2
+private const val PAGE_PLUGINS = 1
+private const val PAGE_MUSIXMATCH = 2
+private const val PAGE_CONNECT = 3
 
 /** Long enough for a full name; the party server keeps the first 80. */
 private const val NAME_LIMIT = 40
+
+private val PluginsPalettes = listOf(
+    MeshPalette(listOf(Color(0xFF0B3B36), Color(0xFF00796B), Color(0xFF1565C0), Color(0xFF0A192F))),
+    MeshPalette(listOf(Color(0xFF1A237E), Color(0xFF00838F), Color(0xFF283593), Color(0xFF0D47A1))),
+)
 
 private val MusixmatchPalettes = listOf(
     MeshPalette(listOf(Color(0xFFFF6D00), Color(0xFFFF1744), Color(0xFF8E24AA), Color(0xFF1A237E))),
