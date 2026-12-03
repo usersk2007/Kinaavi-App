@@ -228,6 +228,7 @@ internal fun PlayerScrubber(
     onScrub: (Float) -> Unit,
     onScrubFinished: () -> Unit,
     isPlaying: Boolean = true,
+    accentColor: Color? = null,
     centerLabel: @Composable BoxScope.() -> Unit = {},
 ) {
     val shown = shown()
@@ -254,10 +255,10 @@ internal fun PlayerScrubber(
             transitionWindow = transitionWindow,
             waveform = waveformSeekbar,
             isPlaying = isPlaying,
-            vibrant = ink != null,
-            activeColor = ink?.active ?: Color.White.copy(alpha = 0.92f),
-            inactiveColor = ink?.inactive ?: Color.White.copy(alpha = 0.26f),
-            markerColor = ink?.marker ?: Color.White.copy(alpha = 0.5f),
+            vibrant = accentColor == null && ink != null,
+            activeColor = accentColor ?: ink?.active ?: Color.White.copy(alpha = 0.94f),
+            inactiveColor = ink?.inactive ?: Color.White.copy(alpha = 0.34f),
+            markerColor = ink?.marker ?: Color.White.copy(alpha = 0.55f),
         )
         Box(
             modifier = Modifier
@@ -660,10 +661,11 @@ internal fun TransportRow(
     onNext: () -> Unit,
     compact: Boolean = false,
     animationsActive: Boolean = true,
+    accentColor: Color? = null,
 ) {
-    val playSize = if (compact) 58.dp else 74.dp
-    val playTouch = if (compact) 76.dp else 92.dp
-    val skipSize = if (compact) 44.dp else PLAYER_SKIP_ICON_SIZE
+    val playSize = if (compact) 46.dp else 66.dp
+    val playTouch = if (compact) 60.dp else 84.dp
+    val skipSize = if (compact) 36.dp else PLAYER_SKIP_ICON_SIZE
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     val previousMotion = rememberPlayerSkipMotion(active = animationsActive, reduceMotion = reduceAnimation)
     val nextMotion = rememberPlayerSkipMotion(active = animationsActive, reduceMotion = reduceAnimation)
@@ -704,15 +706,25 @@ internal fun TransportRow(
                 )
             }
         } else {
-            TransportGlyph(
-                icon = if (isPlaying) Res.drawable.ic_player_pause else Res.drawable.ic_player_play,
-                contentDescription = stringResource(if (isPlaying) Res.string.pause else Res.string.play),
-                size = playSize,
-                touchSize = playTouch,
-                onClick = onPlayPause,
-                haptic = if (isPlaying) Haptic.Pause else Haptic.Resume,
-                playPauseMotion = playPauseMotion,
-            )
+            val pillMod = if (accentColor != null) {
+                Modifier
+                    .size(playTouch)
+                    .clip(CircleShape)
+                    .background(accentColor.copy(alpha = 0.26f))
+            } else {
+                Modifier
+            }
+            Box(modifier = pillMod, contentAlignment = Alignment.Center) {
+                TransportGlyph(
+                    icon = if (isPlaying) Res.drawable.ic_player_pause else Res.drawable.ic_player_play,
+                    contentDescription = stringResource(if (isPlaying) Res.string.pause else Res.string.play),
+                    size = playSize,
+                    touchSize = playTouch,
+                    onClick = onPlayPause,
+                    haptic = if (isPlaying) Haptic.Pause else Haptic.Resume,
+                    playPauseMotion = playPauseMotion,
+                )
+            }
         }
         TransportGlyph(
             icon = Res.drawable.ic_player_next,

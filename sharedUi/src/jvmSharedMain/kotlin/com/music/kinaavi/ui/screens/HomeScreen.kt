@@ -473,41 +473,61 @@ private fun HomeTitle(
 ) {
     val style = MaterialTheme.typography.displayLarge
     val logoHeight = with(LocalDensity.current) { (style.fontSize * LOGO_TO_FONT).toDp() }
-    Column(modifier = modifier.padding(horizontal = PAGE_GUTTER, vertical = 8.dp)) {
-        // The wordmark, and the year story's button right after it when there
-        // is a year to tell. Sized off the wordmark so the two keep their
-        // proportion under the system font scale.
-        Row(
-            modifier = Modifier.padding(bottom = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                painter = painterResource(Res.drawable.ic_logo),
-                contentDescription = "Kinaavi",
-                tint = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier
-                    .size(logoHeight)
-                    .padding(end = 8.dp),
+    val bannerShape = RoundedCornerShape(22.dp)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = PAGE_GUTTER, vertical = 8.dp)
+            .clip(bannerShape)
+            .background(
+                Brush.horizontalGradient(
+                    listOf(
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.52f),
+                        MaterialTheme.colorScheme.tertiary.copy(alpha = 0.12f),
+                    ),
+                ),
             )
+            .border(
+                width = 0.9.dp,
+                brush = Brush.linearGradient(
+                    listOf(
+                        Color.White.copy(alpha = 0.24f),
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+                    ),
+                ),
+                shape = bannerShape,
+            )
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            painter = painterResource(Res.drawable.ic_logo),
+            contentDescription = "Kinaavi",
+            tint = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier
+                .size(logoHeight * 0.85f)
+                .padding(end = 10.dp),
+        )
+        Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = "Kinaavi",
-                style = MaterialTheme.typography.headlineMedium.copy(
+                style = MaterialTheme.typography.titleLarge.copy(
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.5).sp,
+                    letterSpacing = (-0.3).sp,
                 ),
                 color = MaterialTheme.colorScheme.onBackground,
             )
-            if (replayYear != null) {
-                Spacer(Modifier.width(14.dp))
-                ReplayYearButton(replayYear, height = logoHeight * 0.68f)
-            }
+            Text(
+                text = "Obsidian Prism · Hi-Res Studio",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
-        // "Listen now" is hidden for now; the wordmark above stays.
-        // Text(
-        //     text = title,
-        //     style = style,
-        //     color = MaterialTheme.colorScheme.onBackground,
-        // )
+        if (replayYear != null) {
+            Spacer(Modifier.width(10.dp))
+            ReplayYearButton(replayYear, height = logoHeight * 0.62f)
+        }
     }
 }
 
@@ -815,8 +835,13 @@ fun VideoShelfCard(
     subtitleColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     placeholderColor: Color = MaterialTheme.colorScheme.surfaceVariant,
 ) {
+    val frameShape = RoundedCornerShape(18.dp)
     Column(
         modifier = modifier
+            .clip(frameShape)
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.34f))
+            .border(0.7.dp, Color.White.copy(alpha = 0.12f), frameShape)
+            .padding(7.dp)
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .contextClick(onLongPress),
     ) {
@@ -992,8 +1017,13 @@ internal fun ShelfCard(
     isCurrent: Boolean = false,
     isPlaying: Boolean = false,
 ) {
+    val frameShape = RoundedCornerShape(18.dp)
     Column(
         modifier = modifier
+            .clip(frameShape)
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.34f))
+            .border(0.7.dp, Color.White.copy(alpha = 0.12f), frameShape)
+            .padding(7.dp)
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .contextClick(onLongPress),
     ) {

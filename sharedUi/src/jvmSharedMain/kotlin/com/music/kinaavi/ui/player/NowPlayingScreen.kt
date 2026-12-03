@@ -33,6 +33,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -119,6 +121,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp as colorLerp
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
@@ -152,6 +155,7 @@ import com.music.kinaavi.ui.components.ExplicitBadge
 import com.music.kinaavi.ui.components.VideoThumbnails
 import com.music.kinaavi.ui.components.menuAnchor
 import com.music.kinaavi.ui.theme.HideStatusBar
+import com.music.kinaavi.ui.theme.rememberArtworkPalette
 import com.music.kinaavi.ui.theme.rememberScreenOrientation
 import com.music.kinaavi.ui.theme.StatusBarIcons
 import com.music.kinaavi.ui.theme.stableStatusBarInsets
@@ -1582,6 +1586,13 @@ fun NowPlayingScreen(
     // True full-screen edge-to-edge cover art on Phone when fullBleedArt is enabled
     // (excludes Spotify 9:16 video Canvas which uses its own dedicated presentation).
     val fullScreenStaticArt = heroMode && !spotifyCanvasOnPhone && fullBleedArt
+    val coverPalette = rememberArtworkPalette(imageUrl = remoteArt, dark = true)
+    val adaptiveAccent = remember(coverPalette.accent) {
+        colorLerp(coverPalette.accent, Color.White, 0.28f)
+    }
+    val darkDockTint = remember(coverPalette.accent) {
+        colorLerp(Color(0xFF0A0E16), coverPalette.accent, 0.24f)
+    }
 
     // Whether there's a still image to blow out — a placeholder tile is a card
     // or it is nothing, and going full-bleed with one would just tint the top
@@ -3142,16 +3153,16 @@ fun NowPlayingScreen(
                         Modifier
                             .align(Alignment.BottomCenter)
                             .fillMaxWidth()
-                            .fillMaxHeight(0.46f)
+                            .fillMaxHeight(0.50f)
                             .graphicsLayer {
                                 alpha = (1f - 2f * p()).coerceIn(0f, 1f) * dockFade()
                             }
                             .background(
                                 Brush.verticalGradient(
                                     0.00f to Color.Transparent,
-                                    0.32f to Color.Black.copy(alpha = 0.42f),
-                                    0.72f to Color.Black.copy(alpha = 0.72f),
-                                    1.00f to Color.Black.copy(alpha = 0.86f),
+                                    0.28f to Color.Black.copy(alpha = 0.56f),
+                                    0.66f to Color.Black.copy(alpha = 0.80f),
+                                    1.00f to Color.Black.copy(alpha = 0.92f),
                                 ),
                             ),
                     )
@@ -4591,29 +4602,47 @@ fun NowPlayingScreen(
                             }
                         },
                     ) {
+                    val cardDocked = fullScreenStaticArt && !lyricsOpen && !queueOpen
+                    val dockCardShape = RoundedCornerShape(26.dp)
                     Column(
                         modifier = Modifier
                             .widthIn(max = PLAYER_MAX_WIDTH)
-                            .fillMaxWidth(),
+                            .fillMaxWidth()
+                            .then(
+                                if (cardDocked) {
+                                    Modifier
+                                        .clip(dockCardShape)
+                                        .background(darkDockTint.copy(alpha = 0.82f))
+                                        .border(0.9.dp, adaptiveAccent.copy(alpha = 0.45f), dockCardShape)
+                                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                                } else {
+                                    Modifier
+                                },
+                            ),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                    // Current lyric, one line, directly above the scrubber. It stays in
-                    // the layout — and stays fully visible — whether or not the queue
-                    // is open: dropping it would shorten this block and the controls
-                    // under it would jump the moment the queue started sliding in, and
-                    // fading it away behind the queue left this the one place in the
-                    // player where the current line simply vanished.
-                    //
-                    // Switched off in Settings it goes entirely, rather than sitting
-                    // there saying no lyrics were found: none were looked for. It is
-                    // accompanied by a dedicated lyrics button in the bottom row. Its
-                    // one-line slot remains, invisibly, so opening lyrics cannot grow
-                    // the half-player merely to make room for the source label.
-                    // One fixed slot for whichever line fills it. They were each
-                    // left to their own height — the sung line a 20sp box, the
-                    // loading, "not available", status and blank lines titleMedium's
-                    // 24sp, taller again in Devanagari or Thai — so every track change
-                    // (sung line → loading line) grew the deck and shrank the sleeve.
+                    // Dedicated non-overlapping pill row for Hi-Res / Dolby Atmos quality badge.
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.10f))
+                                .border(0.7.dp, adaptiveAccent.copy(alpha = 0.45f), CircleShape)
+                                .padding(horizontal = 10.dp, vertical = 3.dp),
+                        ) {
+                            PlaybackQualityLabel(
+                                song = song,
+                                isLoading = isLoading,
+                                onClick = { showAudioFormatSheet = true },
+                            )
+                        }
+                        Spacer(Modifier.weight(1f))
+                    }
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -4629,10 +4658,6 @@ fun NowPlayingScreen(
                             durationMs = durationMs,
                             lyricsUnavailable = lyricsUnavailable,
                             loadingText = lyricsLoadingText,
-                            // Still visible over the queue, so still a valid way in:
-                            // opens the same full lyrics panel it always has, closing
-                            // the queue behind it the same way the "Up next" glyph
-                            // closes lyrics behind the queue.
                             onClick = openLyrics,
                         )
                     }
@@ -4664,27 +4689,16 @@ fun NowPlayingScreen(
                         durationMs = durationMs,
                         loading = versionSwitching,
                         mixing = mixing && !scrub.scrubbing,
-                        // Hidden while scrubbing: the planner is still describing
-                        // where the transition *would* be, and a marker sitting under
-                        // a finger that is moving the playhead invites reading it as
-                        // a drag target.
                         transitionWindow = transitionWindow
                             ?.takeIf { !scrub.scrubbing && it.end > it.start }
                             ?.let { it.start..it.end },
                         onScrub = onScrub,
                         onScrubFinished = onScrubFinished,
                         isPlaying = isPlaying && position.advancing,
-                    ) {
-                        PlaybackQualityLabel(
-                            song = song,
-                            isLoading = isLoading,
-                            onClick = { showAudioFormatSheet = true },
-                            modifier = Modifier
-                                .align(Alignment.Center)
-                                .padding(horizontal = 8.dp),
-                        )
-                    }
+                        accentColor = adaptiveAccent,
+                    )
 
+                    val tightDeck = fullScreenStaticArt || playerFillsWindow(windowWidth)
                     val transport: @Composable () -> Unit = {
                         TransportRow(
                             isPlaying = isPlaying,
@@ -4695,30 +4709,19 @@ fun NowPlayingScreen(
                             onPrevious = onPrevious,
                             onPlayPause = onPlayPause,
                             onNext = onNext,
+                            compact = tightDeck,
+                            accentColor = adaptiveAccent,
                             animationsActive = !lyricPicker.picking &&
                                 (!lyricsOpen || lyricsControlsOpen) &&
                                 (!queueOpen || queueControlsOpen) &&
                                 (!spotifyCanvasPresentation || spotifyCanvasControlsOpen || mixing),
                         )
                     }
-                    val tightDeck = fullScreenStaticArt || playerFillsWindow(windowWidth)
-                    val deckSpread = if (fullScreenStaticArt) (controlSpread / 4).coerceAtMost(8.dp) else controlSpread
+                    val deckSpread = if (fullScreenStaticArt) (controlSpread / 5).coerceAtMost(6.dp) else controlSpread
                     if (!hideVolumeBar && !fullScreenStaticArt) {
-                        Spacer(Modifier.height((if (tightDeck) 4.dp else 8.dp) + deckSpread / 2))
+                        Spacer(Modifier.height((if (tightDeck) 2.dp else 6.dp) + deckSpread / 2))
                         transport()
-                        Spacer(Modifier.height((if (tightDeck) 6.dp else 12.dp) + deckSpread / 2))
-                        VolumeRow(
-                            value = { volume.level.value },
-                            onValueChange = onVolumeChange,
-                            onValueChangeFinished = onVolumeChangeFinished,
-                        )
-                        Spacer(Modifier.height(4.dp))
-                    } else if (!hideVolumeBar && fullScreenStaticArt) {
-                        // In full-screen edge-to-edge mode, keep essential controls compact & low
-                        // so the upper artwork stays completely unobstructed.
-                        Spacer(Modifier.height(6.dp))
-                        transport()
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height((if (tightDeck) 4.dp else 10.dp) + deckSpread / 2))
                         VolumeRow(
                             value = { volume.level.value },
                             onValueChange = onVolumeChange,
@@ -4726,19 +4729,13 @@ fun NowPlayingScreen(
                         )
                         Spacer(Modifier.height(2.dp))
                     } else {
-                        val run = if (fullScreenStaticArt) {
-                            20.dp + deckSpread
-                        } else {
-                            8.dp + 12.dp + 6.dp + deckSpread + VOLUME_ROW_HEIGHT
-                        }
-                        val lift = SCRUBBER_LABEL_LIFT / 2
-                        Spacer(Modifier.height((run / 2 - lift).coerceAtLeast(4.dp)))
+                        Spacer(Modifier.height(if (fullScreenStaticArt) 4.dp else (8.dp + deckSpread / 2)))
                         transport()
-                        Spacer(Modifier.height((run / 2 + lift).coerceAtLeast(6.dp)))
+                        Spacer(Modifier.height(if (fullScreenStaticArt) 6.dp else (10.dp + deckSpread / 2)))
                     }
 
                     playerActions()
-                    Spacer(Modifier.height(if (tightDeck) 10.dp else 18.dp))
+                    Spacer(Modifier.height(if (cardDocked) 2.dp else if (tightDeck) 8.dp else 16.dp))
                     }
                     }
                     }

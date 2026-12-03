@@ -121,11 +121,11 @@ internal fun AudioFormatSheet(
 
             // Dolby Atmos Option
             AudioFormatRow(
-                title = "Dolby Atmos (Spatial Audio)",
+                title = "Dolby Atmos / Spatial Audio",
                 subtitle = if (dolbyAtmosPref && nerdStats?.isDolbyAtmos != true) {
-                    "E-AC-3 JOC · Preferred when available from addons"
+                    "Binaural Spatial Engine active · Native E-AC-3 JOC preferred"
                 } else {
-                    "E-AC-3 JOC · Immersive 3D soundfield with binaural rendering"
+                    "E-AC-3 JOC · Immersive 3D soundfield with binaural spatializer"
                 },
                 active = nerdStats?.isDolbyAtmos == true,
                 icon = null,

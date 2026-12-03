@@ -136,16 +136,16 @@ import kotlin.math.sin
  * card leaves composition.
  */
 
-/** Width over height: Kinaavi wide Aurora Prism stage cards, distinct from portrait clones. */
-private const val TOP_PICK_RATIO = 1.24f
+/** Width over height: Kinaavi wide Horizon Prism spotlight card. */
+private const val TOP_PICK_RATIO = 1.42f
 
 /** Share of the row a card takes, keeping the next prism stage peeking in. */
-private const val TOP_PICK_FRACTION = 0.84f
+private const val TOP_PICK_FRACTION = 0.86f
 
 /** Held back on a tablet so a hero card reads as a balanced stage card. */
-private val TOP_PICK_MAX_WIDTH = 360.dp
+private val TOP_PICK_MAX_WIDTH = 380.dp
 
-private val TopPickShape = RoundedCornerShape(24.dp)
+private val TopPickShape = RoundedCornerShape(26.dp)
 
 private fun topPickWidth(available: Dp): Dp = minOf(available * TOP_PICK_FRACTION, TOP_PICK_MAX_WIDTH)
 
@@ -1712,7 +1712,6 @@ private fun MoodTile(mood: TopPickMood, onClick: (TopPickMood, String) -> Unit, 
     val title = stringResource(mood.titleRes())
     val style = mood.style()
     val tileShape = RoundedCornerShape(20.dp)
-    val animateMoods = LocalArtworkMotion.current
     Column(modifier.clickable { onClick(mood, title) }) {
         Box(
             Modifier
@@ -1730,7 +1729,8 @@ private fun MoodTile(mood: TopPickMood, onClick: (TopPickMood, String) -> Unit, 
                     shape = tileShape,
                 ),
         ) {
-            MoodArt(mood, style, Modifier.fillMaxSize(), square = true, still = !animateMoods)
+            // Keep shelf tiles static on scroll for 60fps smooth Home scrolling without per-frame jank.
+            MoodArt(mood, style, Modifier.fillMaxSize(), square = true, still = true)
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)

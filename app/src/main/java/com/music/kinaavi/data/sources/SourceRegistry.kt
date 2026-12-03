@@ -174,17 +174,19 @@ object SourceRegistry {
         forceJioSaavnOff: Boolean,
     ): List<SourceConfig> {
         val builtInAddonUrls = listOf(
-            "https://lastwaveaddons.clashprojects.qd.je/a/a287744b94594fd132e78d1ba2b725ea1ce88b95ce35b4262145e2d8cc7d3817" to "LastWave Hi-Res & Atmos",
+            "https://bitchord-addon.kouzu.in/muzo_live_bdb7a0ad200883c173f0efb7748e9bf782a328d1f4ef6b11" to "Muzo Live Addon",
+            "https://bitchord-hires-addon.de.deplexo.com" to "Juanjob Hi-Res",
             "https://bitchord.confih.tech" to "Confih Lossless Station",
             "https://addon.palv.org" to "Palv Addon",
-            "https://bitchord-addon.kouzu.in/muzo_live_bdb7a0ad200883c173f0efb7748e9bf782a328d1f4ef6b11" to "Muzo Live Addon"
         )
 
-        // Purge retired/dead addons such as BlueBit/Buebit HiFi automatically from existing installs
+        // Purge retired/scam addons (Buebit/BlueBit + LastWave prank CDN serving fake MP4s)
         val cleanedStored = stored.filterNot {
             it.baseUrl.contains("buebit", ignoreCase = true) ||
                 it.label.contains("Buebit", ignoreCase = true) ||
-                it.label.contains("BlueBit", ignoreCase = true)
+                it.label.contains("BlueBit", ignoreCase = true) ||
+                it.baseUrl.contains("lastwaveaddons", ignoreCase = true) ||
+                it.label.contains("LastWave", ignoreCase = true)
         }
 
         val seededAddons = builtInAddonUrls

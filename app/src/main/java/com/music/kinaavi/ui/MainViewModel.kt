@@ -183,7 +183,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val mixes: StateFlow<UiState<List<KeyedMix>>> = _mixes.asStateFlow()
 
     /** Live FM radio stations (Tamil Nadu, India & World) and Podcasts for the Radio tab. */
-    private val _radioShelves = MutableStateFlow<List<HomeShelf>>(emptyList())
+    private val _radioShelves = MutableStateFlow(com.music.kinaavi.data.radio.RadioBrowserClient.instantRadioShelves())
     val radioShelves: StateFlow<List<HomeShelf>> = _radioShelves.asStateFlow()
     private var radioShelvesLoaded = false
 
@@ -1789,8 +1789,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun loadRadioShelves(force: Boolean = false) {
-        if (radioShelvesLoaded && !force && _radioShelves.value.isNotEmpty()) return
+        if (radioShelvesLoaded && !force && _radioShelves.value.size > 2) return
         radioShelvesLoaded = true
+        if (_radioShelves.value.isEmpty()) {
+            _radioShelves.value = com.music.kinaavi.data.radio.RadioBrowserClient.instantRadioShelves()
+        }
         viewModelScope.launch {
             val stationsDeferred = async(Dispatchers.IO) {
                 runCatching { com.music.kinaavi.data.radio.RadioBrowserClient.loadRadioShelves() }.getOrDefault(emptyList())

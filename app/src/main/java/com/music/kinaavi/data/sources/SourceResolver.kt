@@ -184,6 +184,7 @@ object SourceResolver {
         val videoId = uri.getQueryParameter("v")
         val knownIsrc = uri.getQueryParameter("isrc")
             ?: videoId?.let { com.music.kinaavi.data.lyrics.LyricsRepository.isrcFor(it) }
+            ?: IsrcResolver.cached(uri.getQueryParameter("n").orEmpty(), uri.getQueryParameter("a").orEmpty())
         return TrackMatcher.Target(
             title = uri.getQueryParameter("n").orEmpty(),
             artist = uri.getQueryParameter("a").orEmpty(),
@@ -1026,6 +1027,13 @@ object SourceResolver {
         timeoutMs: Long? = null,
         accept: (MusicSource, SourceStream) -> Boolean = { _, _ -> true },
     ): Pair<MusicSource, SourceStream>? = coroutineScope {
+        val hasIsrcAwareSource = sources.any { it.kind == SourceKind.MONOCHROME || it.kind == SourceKind.ADDON }
+        val resolvedTarget = if (target.isrc.isNullOrBlank() && hasIsrcAwareSource && target.title.isNotBlank()) {
+            val isrc = runCatching { IsrcResolver.lookup(target.title, target.artist) }.getOrNull()
+            if (!isrc.isNullOrBlank()) target.copy(isrc = isrc) else target
+        } else {
+            target
+        }
         val until = timeoutMs?.let { System.nanoTime() + it * 1_000_000 }
         val rank = sources.withIndex().associate { (index, source) -> source to index }
         val running: MutableList<Deferred<Pair<MusicSource, SourceStream?>>> = sources
@@ -1033,7 +1041,7 @@ object SourceResolver {
                 async {
                     source to matchAndStream(
                         source,
-                        target,
+                        resolvedTarget,
                         request,
                         waitForAll,
                         strictLength,

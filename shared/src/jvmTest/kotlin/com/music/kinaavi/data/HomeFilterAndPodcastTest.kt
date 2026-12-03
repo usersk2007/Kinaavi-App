@@ -101,10 +101,18 @@ class HomeFilterAndPodcastTest {
 
     @Test
     fun curatedTamilFmStationsResolveImmediately() {
-        assertTrue(RadioBrowserClient.isRadioId("${RadioBrowserClient.RADIO_PREFIX}radio_mirchi_tamil"))
-        assertNotNull(RadioBrowserClient.streamUrlFor("${RadioBrowserClient.RADIO_PREFIX}radio_mirchi_tamil"))
-        assertNotNull(RadioBrowserClient.streamUrlFor("${RadioBrowserClient.RADIO_PREFIX}suryan_fm_chennai"))
-        assertNotNull(RadioBrowserClient.streamUrlFor("${RadioBrowserClient.RADIO_PREFIX}hello_fm_chennai"))
+        assertTrue(RadioBrowserClient.isRadioId("${RadioBrowserClient.RADIO_PREFIX}chennai_vividh_bharati"))
+        assertNotNull(RadioBrowserClient.streamUrlFor("${RadioBrowserClient.RADIO_PREFIX}chennai_vividh_bharati"))
+        assertNotNull(RadioBrowserClient.streamUrlFor("${RadioBrowserClient.RADIO_PREFIX}coimbatore_air_fm"))
+        assertNotNull(RadioBrowserClient.streamUrlFor("${RadioBrowserClient.RADIO_PREFIX}madurai_air_fm"))
+        assertNotNull(RadioBrowserClient.streamUrlFor("${RadioBrowserClient.RADIO_PREFIX}trichy_amuthu_fm"))
+        assertNotNull(RadioBrowserClient.streamUrlFor("${RadioBrowserClient.RADIO_PREFIX}tirunelveli_air_fm"))
         assertNull(RadioBrowserClient.streamUrlFor("${RadioBrowserClient.RADIO_PREFIX}nonexistent_station"))
+
+        val instant = RadioBrowserClient.instantRadioShelves()
+        val tnItems = instant.first().items
+        assertTrue(tnItems.any { RadioBrowserClient.matchesDistrict(it, "Coimbatore") })
+        assertTrue(tnItems.any { RadioBrowserClient.matchesDistrict(it, "Madurai") })
+        assertTrue(tnItems.any { RadioBrowserClient.matchesDistrict(it, "Trichy") })
     }
 }

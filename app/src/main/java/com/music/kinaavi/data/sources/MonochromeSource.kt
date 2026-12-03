@@ -37,7 +37,7 @@ class MonochromeSource(
     private val client by lazy {
         Http.client.newBuilder()
             .callTimeout(TIMEOUT_SEC, TimeUnit.SECONDS)
-            .connectTimeout(4, TimeUnit.SECONDS)
+            .connectTimeout(2200, TimeUnit.MILLISECONDS)
             .readTimeout(TIMEOUT_SEC, TimeUnit.SECONDS)
             .build()
     }
@@ -50,16 +50,27 @@ class MonochromeSource(
 
     private val trackMetaCache = ConcurrentHashMap<String, TrackMeta>()
     private val failedMirrors = ConcurrentHashMap<String, Long>()
+    @Volatile
+    private var dynamicMirrors: List<String> = emptyList()
+    @Volatile
+    private var lastDynamicFetchMs = 0L
 
     override suspend fun health(): SourceHealth = withContext(Dispatchers.IO) {
+        refreshDynamicMirrorsIfNeeded()
         for (mirror in activeMirrors()) {
-            val req = Request.Builder().url("$mirror/info/").get().build()
-            val ok = runCatching {
-                client.newCall(req).execute().use { it.isSuccessful }
-            }.getOrDefault(false)
-            if (ok) return@withContext SourceHealth.Ok()
+            val req = Request.Builder().url("$mirror/search/?s=test").get().build()
+            val body = runCatching {
+                client.newCall(req).execute().use { res ->
+                    if (res.isSuccessful) res.body?.string() else null
+                }
+            }.getOrNull() ?: continue
+            if (body.contains("\"items\"") && !body.contains("PREVIEW", ignoreCase = true)) {
+                return@withContext SourceHealth.Ok()
+            }
         }
-        SourceHealth.Unreachable("Monochrome mirrors unavailable")
+        SourceHealth.Unreachable(
+            "Public Monochrome mirrors are offline or 30s-preview-only right now. Paste a custom HiFi API URL if you host one.",
+        )
     }
 
     override suspend fun search(
@@ -71,6 +82,7 @@ class MonochromeSource(
     ): List<Song> = withContext(Dispatchers.IO) {
         val cleaned = query.trim()
         if (cleaned.isEmpty()) return@withContext emptyList()
+        refreshDynamicMirrorsIfNeeded()
 
         val rawItems = fetchSearchItems(cleaned) ?: return@withContext emptyList()
         val parsed = rawItems.mapNotNull { parseTrackItem(it) }
@@ -136,6 +148,10 @@ class MonochromeSource(
     private fun parseTrackStreamResponse(body: String, requestedQuality: String): SourceStream? {
         val root = runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull() ?: return null
         val data = (root["data"] as? JsonObject) ?: root
+
+        // Never play 30-second subscription previews masquerading as full songs.
+        val presentation = data["assetPresentation"]?.jsonPrimitive?.contentOrNull
+        if (presentation.equals("PREVIEW", ignoreCase = true)) return null
 
         val bitDepth = data["bitDepth"]?.jsonPrimitive?.intOrNull
         val sampleRate = data["sampleRate"]?.jsonPrimitive?.intOrNull
@@ -256,25 +272,55 @@ class MonochromeSource(
         return song to isrc
     }
 
-    private fun activeMirrors(): List<String> {
+    private fun refreshDynamicMirrorsIfNeeded() {
         val now = MonotonicClock.nowMs()
-        val live = MIRRORS.filter { mirror ->
+        if (now - lastDynamicFetchMs < DYNAMIC_REFRESH_MS && dynamicMirrors.isNotEmpty()) return
+        lastDynamicFetchMs = now
+        val req = Request.Builder()
+            .url("https://raw.githubusercontent.com/kipavy/spotube-plugin-lossless-sources/main/sources.json")
+            .header("User-Agent", "Kinaavi/0.5.6")
+            .get()
+            .build()
+        val body = runCatching {
+            client.newCall(req).execute().use { res -> if (res.isSuccessful) res.body?.string() else null }
+        }.getOrNull() ?: return
+        val root = runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull() ?: return
+        val activeArr = (root["sources"] as? JsonArray)?.takeIf { it.isNotEmpty() }
+            ?: (root["candidates"] as? JsonArray)
+            ?: return
+        val fetched = activeArr.mapNotNull { el ->
+            (el as? JsonObject)?.get("base")?.jsonPrimitive?.contentOrNull?.trim()?.trimEnd('/')
+        }.filter { it.startsWith("https://") }
+        if (fetched.isNotEmpty()) {
+            dynamicMirrors = fetched.distinct()
+        }
+    }
+
+    private fun activeMirrors(): List<String> {
+        val custom = config.baseUrl.trim().trimEnd('/').takeIf { it.startsWith("http") }
+        val pool = buildList {
+            if (custom != null) add(custom)
+            addAll(dynamicMirrors)
+            addAll(MIRRORS)
+        }.distinct()
+        val now = MonotonicClock.nowMs()
+        val live = pool.filter { mirror ->
             val until = failedMirrors[mirror] ?: 0L
             now >= until
         }
-        return live.ifEmpty { MIRRORS }
+        return live.ifEmpty { pool.take(4) }
     }
 
     private fun getJsonBody(mirror: String, url: String): String? {
         val req = Request.Builder()
             .url(url)
-            .header("User-Agent", "Kinaavi/0.5.5")
+            .header("User-Agent", "Kinaavi/0.5.6")
             .get()
             .build()
         return try {
             client.newCall(req).execute().use { res ->
                 if (!res.isSuccessful) {
-                    if (res.code == 429 || res.code >= 500) {
+                    if (res.code == 429 || res.code >= 500 || res.code == 403 || res.code == 404) {
                         failedMirrors[mirror] = MonotonicClock.nowMs() + MIRROR_BACKOFF_MS
                     }
                     null
@@ -291,14 +337,14 @@ class MonochromeSource(
 
     private companion object {
         private const val TAG = "Kinaavi"
-        private const val TIMEOUT_SEC = 6L
+        private const val TIMEOUT_SEC = 4L
         private const val MIRROR_BACKOFF_MS = 180_000L
+        private const val DYNAMIC_REFRESH_MS = 30 * 60_000L
         private val json = Json { ignoreUnknownKeys = true; isLenient = true }
         private val MIRRORS = listOf(
-            "https://api.monochrome.tf",
-            "https://eu-central.monochrome.tf",
-            "https://us-west.monochrome.tf",
-            "https://tidal.kinoplus.online",
+            "https://monochrome-api.samidy.com",
+            "https://hifi-api-bffw.onrender.com",
+            "https://tracks.monochrome.st",
         )
     }
 }

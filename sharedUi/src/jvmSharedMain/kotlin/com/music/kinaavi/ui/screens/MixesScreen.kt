@@ -2,6 +2,8 @@ package com.music.kinaavi.ui.screens
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -16,7 +18,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -24,7 +28,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -93,6 +101,28 @@ fun MixesScreen(
     radioShelves: List<HomeShelf> = emptyList(),
 ) {
     val sections = remember(state) { (state as? UiState.Success)?.data?.let(::groupMixes) }
+    var selectedDistrict by rememberSaveable { mutableStateOf("All Districts") }
+    val filteredRadioShelves = remember(radioShelves, selectedDistrict) {
+        if (selectedDistrict == "All Districts") {
+            radioShelves
+        } else {
+            radioShelves.mapNotNull { shelf ->
+                if (shelf.title.contains("Tamil", ignoreCase = true) ||
+                    shelf.title.contains("District", ignoreCase = true)
+                ) {
+                    val items = shelf.items.filter {
+                        com.music.kinaavi.data.radio.RadioBrowserClient.matchesDistrict(it, selectedDistrict)
+                    }
+                    if (items.isEmpty()) shelf else shelf.copy(
+                        title = "$selectedDistrict FM Stations",
+                        items = items,
+                    )
+                } else {
+                    shelf
+                }
+            }
+        }
+    }
     PullToRefresh(
         refreshing = refreshing,
         onRefresh = onRefresh,
@@ -116,13 +146,47 @@ fun MixesScreen(
                             start = PAGE_GUTTER,
                             end = PAGE_GUTTER,
                             top = 8.dp,
-                            bottom = 14.dp,
+                            bottom = 10.dp,
                         ),
                     )
                 }
             }
-            radioShelves.forEachIndexed { index, radioShelf ->
-                item(key = "radio_shelf_${radioShelf.title}_$index") {
+            item(key = "tn_districts") {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = PAGE_GUTTER, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(bottom = 10.dp),
+                ) {
+                    items(com.music.kinaavi.data.radio.RadioBrowserClient.TAMIL_DISTRICTS, key = { it }) { district ->
+                        val active = district == selectedDistrict
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(
+                                    if (active) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                                )
+                                .border(
+                                    width = 0.8.dp,
+                                    color = if (active) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.14f),
+                                    shape = CircleShape,
+                                )
+                                .clickable { selectedDistrict = district }
+                                .padding(horizontal = 14.dp, vertical = 7.dp),
+                        ) {
+                            Text(
+                                text = district,
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                ),
+                                color = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onBackground,
+                            )
+                        }
+                    }
+                }
+            }
+            filteredRadioShelves.forEachIndexed { index, radioShelf ->
+                item(key = "radio_shelf_${selectedDistrict}_${radioShelf.title}_$index") {
                     Shelf(
                         shelf = radioShelf,
                         onItemClick = onItemClick,

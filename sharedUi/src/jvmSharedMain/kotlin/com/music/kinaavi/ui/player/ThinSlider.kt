@@ -160,8 +160,8 @@ fun ThinSlider(
     )
     var wavePhase by remember { mutableFloatStateOf(0f) }
     val waveAmpFactor by animateFloatAsState(
-        targetValue = if (waveform && isPlaying && !sheenVisible) 1f else if (waveform && dragging) 0.55f else 0.08f,
-        animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
+        targetValue = if (waveform && isPlaying && !sheenVisible) 1f else if (waveform && dragging) 0.72f else 0.42f,
+        animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
         label = "squigglyAmp",
     )
     LaunchedEffect(waveform, isPlaying, sheenVisible) {
@@ -209,29 +209,39 @@ fun ThinSlider(
             },
         contentAlignment = Alignment.Center,
     ) {
-        val visualHeight = if (waveform) (height + 14.dp) else height
+        val visualHeight = if (waveform) 28.dp else height
         val squigglyPath = remember { Path() }
         Canvas(
             Modifier
                 .fillMaxWidth()
                 .height(visualHeight)
-                .vibrantChrome(vibrant),
+                // Keep squiggly wave high-contrast without Plus blend washing out on light covers.
+                .then(if (!waveform) Modifier.vibrantChrome(vibrant) else Modifier),
         ) {
             if (waveform) {
                 val base = value.coerceIn(0f, 1f)
                 val cover = if (dragging) 0f else mixPulse?.cover ?: 0f
                 val fraction = (base + (1f - base) * cover).coerceIn(0f, 1f)
-                val activeAlpha = if (dragging) activeColor.alpha else mixPulse?.alpha(activeColor.alpha) ?: activeColor.alpha
+                val activeAlpha = (if (dragging) activeColor.alpha else mixPulse?.alpha(activeColor.alpha) ?: activeColor.alpha).coerceAtLeast(0.95f)
                 val activeStrokeColor = activeColor.copy(alpha = activeAlpha)
+                val railColor = inactiveColor.copy(alpha = inactiveColor.alpha.coerceAtLeast(0.36f))
+                val haloColor = Color.Black.copy(alpha = 0.42f)
                 val centerY = size.height / 2f
                 val splitX = (size.width * fraction).coerceIn(0f, size.width)
-                val strokeWidth = if (dragging) 4.2.dp.toPx() else 3.2.dp.toPx()
-                val unplayedStroke = if (dragging) 3.4.dp.toPx() else 2.6.dp.toPx()
+                val strokeWidth = if (dragging) 4.4.dp.toPx() else 3.4.dp.toPx()
+                val unplayedStroke = if (dragging) 3.4.dp.toPx() else 2.8.dp.toPx()
 
-                // Straight unplayed track from splitX to end.
+                // Straight unplayed rail with dark contrast casing so it stays visible on light cover art.
                 if (splitX < size.width - 1f) {
                     drawLine(
-                        color = inactiveColor,
+                        color = haloColor,
+                        start = Offset(splitX, centerY),
+                        end = Offset(size.width, centerY),
+                        strokeWidth = unplayedStroke + 2.dp.toPx(),
+                        cap = StrokeCap.Round,
+                    )
+                    drawLine(
+                        color = railColor,
                         start = Offset(splitX, centerY),
                         end = Offset(size.width, centerY),
                         strokeWidth = unplayedStroke,
@@ -243,16 +253,15 @@ fun ThinSlider(
                 if (splitX > 1.5f) {
                     squigglyPath.reset()
                     val maxAmplitude = ((size.height - strokeWidth) * 0.38f) * waveAmpFactor
-                    val wavelengthPx = 24.dp.toPx().coerceAtLeast(12f)
+                    val wavelengthPx = 22.dp.toPx().coerceAtLeast(12f)
                     val angularFreq = (2f * PI.toFloat()) / wavelengthPx
-                    val stepPx = 2.dp.toPx().coerceAtLeast(1.5f)
+                    val stepPx = 1.8.dp.toPx().coerceAtLeast(1.4f)
                     var x = 0f
                     var first = true
                     while (true) {
                         val clampedX = x.coerceAtMost(splitX)
-                        // Feather amplitude cleanly to 0 at start and right before the thumb cap.
-                        val endFeather = ((splitX - clampedX) / 10.dp.toPx()).coerceIn(0f, 1f)
-                        val startFeather = (clampedX / 6.dp.toPx()).coerceIn(0f, 1f)
+                        val endFeather = ((splitX - clampedX) / 8.dp.toPx()).coerceIn(0f, 1f)
+                        val startFeather = (clampedX / 5.dp.toPx()).coerceIn(0f, 1f)
                         val amp = maxAmplitude * endFeather * startFeather
                         val y = centerY + amp * kotlin.math.sin(clampedX * angularFreq - wavePhase)
                         if (first) {
@@ -264,6 +273,16 @@ fun ThinSlider(
                         if (clampedX >= splitX) break
                         x += stepPx
                     }
+                    // Dark contrast shadow casing behind the colored snake curve for white/bright artwork legibility.
+                    drawPath(
+                        path = squigglyPath,
+                        color = haloColor,
+                        style = Stroke(
+                            width = strokeWidth + 2.2.dp.toPx(),
+                            cap = StrokeCap.Round,
+                            join = StrokeJoin.Round,
+                        ),
+                    )
                     drawPath(
                         path = squigglyPath,
                         color = activeStrokeColor,
@@ -275,10 +294,16 @@ fun ThinSlider(
                     )
                 }
 
-                // Crisp pill thumb marking the handoff between live curve and unplayed rail.
-                val thumbW = if (dragging) 5.dp.toPx() else 4.dp.toPx()
-                val thumbH = if (dragging) 17.dp.toPx() else 14.dp.toPx()
+                // Glowing pill thumb marking the handoff between live snake wave and unplayed rail.
+                val thumbW = if (dragging) 5.5.dp.toPx() else 4.5.dp.toPx()
+                val thumbH = if (dragging) 18.dp.toPx() else 15.dp.toPx()
                 val thumbX = (splitX - thumbW / 2f).coerceIn(0f, (size.width - thumbW).coerceAtLeast(0f))
+                drawRoundRect(
+                    color = haloColor,
+                    topLeft = Offset(thumbX - 1.dp.toPx(), centerY - thumbH / 2f - 1.dp.toPx()),
+                    size = Size(thumbW + 2.dp.toPx(), thumbH + 2.dp.toPx()),
+                    cornerRadius = CornerRadius((thumbW + 2.dp.toPx()) / 2f),
+                )
                 drawRoundRect(
                     color = activeStrokeColor,
                     topLeft = Offset(thumbX, centerY - thumbH / 2f),

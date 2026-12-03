@@ -125,11 +125,11 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override fun setLyricsOffsetMs(value: Int) = AppSettings.setLyricsOffsetMs(value)
         override fun selectAudioFormat(dolbyAtmos: Boolean, quality: AudioQuality) {
             AppSettings.setDolbyAtmos(dolbyAtmos)
-            if (AppSettings.meteredConnection.value == true) {
-                AppSettings.setAudioQualityCellular(quality)
-            } else {
-                AppSettings.setAudioQualityWifi(quality)
-            }
+            AppSettings.setDolbyAtmosSpatialization(dolbyAtmos)
+            // Keep selected audio quality locked consistently across BOTH Wi-Fi and Mobile Data;
+            // only explicit per-network edits inside Settings diverge them.
+            AppSettings.setAudioQualityWifi(quality)
+            AppSettings.setAudioQualityCellular(quality)
         }
         override fun setMixViewOpen(open: Boolean) {
             AppSettings.mixViewOpen.value = open
