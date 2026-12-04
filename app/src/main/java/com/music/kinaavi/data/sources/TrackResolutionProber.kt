@@ -20,7 +20,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 object TrackResolutionProber {
 
-    private const val PROBE_TIMEOUT_MS = 3_500L
+    private const val PROBE_TIMEOUT_MS = 2_000L
 
     suspend fun probe(song: Song): List<AvailableAudioFormat> = withContext(Dispatchers.IO) {
         if (RadioBrowserClient.isRadioId(song.videoId)) {
@@ -123,8 +123,20 @@ object TrackResolutionProber {
             }
         }
 
-        // Standard YouTube Opus is always available as fallback for non-local tracks
+        // Standard YouTube Opus + High Quality 320/256 kbps fallback for non-local tracks
         if (!song.videoId.startsWith("local:") && !song.videoId.startsWith("webdav:") && !song.videoId.startsWith("smb:")) {
+            if (nonYoutubeSources.isNotEmpty()) {
+                found.putIfAbsent(
+                    StreamTierOverride.HIGH_320,
+                    AvailableAudioFormat(
+                        tier = StreamTierOverride.HIGH_320,
+                        title = "High Quality (320 / 256 kbps)",
+                        subtitle = "MP3 / AAC · Fast high-bitrate stream",
+                        quality = AudioQuality.HIGH,
+                        sourceLabel = "Add-ons",
+                    ),
+                )
+            }
             found.putIfAbsent(
                 StreamTierOverride.STANDARD_OPUS,
                 AvailableAudioFormat(

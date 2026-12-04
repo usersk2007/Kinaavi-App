@@ -193,6 +193,23 @@ fun OnboardingScreen(
                 .imePadding(),
         ) { shown ->
             OnboardingPage {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp),
+                    contentAlignment = Alignment.CenterEnd,
+                ) {
+                    Text(
+                        text = "Skip",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = Color.White,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.16f))
+                            .clickable { onFinish() }
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                    )
+                }
                 when (shown) {
                     PAGE_NAME -> NamePage(
                         name = name,

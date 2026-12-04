@@ -304,14 +304,13 @@ fun SourcesScreen(
             )
         }
 
-        // One-tap verified community Hi-Res add-ons & zero-cost personal server setups.
+        // One-tap verified community Hi-Res add-on (Qobuz).
         SettingsGroup(
-            header = "Community Hi-Res Add-ons",
-            footer = "Zero-cost community add-ons verified for Kinaavi. Qobuz streams up to 24-bit/48kHz FLAC; Tido supports Max/Dolby Atmos tiers.",
+            header = "Add-ons (Community)",
+            footer = "Verified working add-on for Kinaavi. Qobuz streams up to 24-bit/48kHz FLAC & 320kbps MP3.",
         ) {
             val communityPresets = listOf(
-                Triple(SourceRegistry.QOBUZ_COMMUNITY_ID, "Qobuz Hi-Res (24-bit FLAC)", "https://qbz-api.fly.dev"),
-                Triple("community_tido_max", "Tido Max (Hi-Res & Dolby Atmos)", "https://tido.tido.tido.rickyaddons.dpdns.org"),
+                Triple(SourceRegistry.QOBUZ_COMMUNITY_ID, "Qobuz Hi-Res (Community)", "https://qbz-api.fly.dev"),
             )
             communityPresets.forEachIndexed { index, (presetId, presetLabel, presetUrl) ->
                 if (index > 0) RowDivider()

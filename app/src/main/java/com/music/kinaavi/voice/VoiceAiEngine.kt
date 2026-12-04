@@ -92,7 +92,7 @@ object VoiceAiEngine : TextToSpeech.OnInitListener {
         AiVoicePreset("kavi_clear", "Kavi · Regional Crisp", pitch = 1.02f, rate = 1.00f),
         AiVoicePreset("dev_deep", "Dev · Deep Studio", pitch = 0.80f, rate = 0.94f),
         AiVoicePreset("meera_calm", "Meera · Velvet Calm", pitch = 0.94f, rate = 0.88f),
-        AiVoicePreset("leo_bright", "Leo · Radio Bright", pitch = 1.12f, rate = 1.08f),
+        AiVoicePreset("leo_bright", "Surya · Natural Male", pitch = 0.92f, rate = 1.02f),
         AiVoicePreset("nora_airy", "Nora · Soft Lyricist", pitch = 1.14f, rate = 0.92f),
         AiVoicePreset("arjun_crisp", "Arjun · Confident", pitch = 0.86f, rate = 1.02f),
         AiVoicePreset("nova_studio", "Nova · Studio Neutral", pitch = 1.00f, rate = 1.00f),
@@ -331,7 +331,7 @@ object VoiceAiEngine : TextToSpeech.OnInitListener {
             val line = when (languageCode) {
                 "ta" -> "வணக்கம் $cleanUser! நான் $cleanAi. எந்த தமிழ் பாட்டு போடட்டும்?"
                 "hi" -> "नमस्ते $cleanUser! मैं $cleanAi हूँ। कौन सा गाना चलाऊँ?"
-                "ta-en" -> "Hi $cleanUser! I am $cleanAi, ready for Tamil and English songs. Which mood should we play?"
+                "ta-en" -> "வணக்கம் $cleanUser! நான் $cleanAi. சொல்லுங்க, என்ன பாடல் போடணும்?"
                 else -> "Hi $cleanUser! I'm $cleanAi, ready to play your favorite songs and moods anytime."
             }
             applyTtsSettings(languageCode, voiceName, presetId)

@@ -373,7 +373,7 @@ private fun TopPickCard(
                 AsyncImage(
                     model = pick.images.firstOrNull().croppedAt(HEADER_ART_PX * 3 / 4, HEADER_ART_PX).whenArtworkReady(),
                     contentDescription = null,
-                    contentScale = ContentScale.Crop,
+                    contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxSize(),
                 )
                 CardMotion(pick.artistMotion(), Modifier.fillMaxSize())
@@ -543,7 +543,7 @@ private fun ReleaseArt(url: String?, modifier: Modifier, motion: CardMotionSourc
         AsyncImage(
             model = url.croppedAt(HEADER_ART_PX).whenArtworkReady(),
             contentDescription = null,
-            contentScale = ContentScale.Crop,
+            contentScale = ContentScale.Fit,
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
@@ -1880,7 +1880,7 @@ private fun ArtistCollageArt(
             AsyncImage(
                 model = url.croppedAt(if (d > 0.5f) HEADER_ART_PX else CARD_ART_PX).whenArtworkReady(),
                 contentDescription = null,
-                contentScale = ContentScale.Crop,
+                contentScale = ContentScale.Fit,
                 modifier = circle.background(Color.Black.copy(alpha = 0.18f)),
             )
         }
