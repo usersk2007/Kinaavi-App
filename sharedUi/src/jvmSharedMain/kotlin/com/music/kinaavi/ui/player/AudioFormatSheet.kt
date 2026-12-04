@@ -22,8 +22,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -82,8 +85,13 @@ internal fun AudioFormatSheet(
 ) {
     val haptics = rememberHaptics()
     val nerdStats by NerdStats.current.collectAsStateWithLifecycle()
-    val dolbyAtmosPref by PlayerSettings.dolbyAtmos.collectAsStateWithLifecycle()
     val tierOverride by PlayerSettings.preferredStreamTier.collectAsStateWithLifecycle()
+    val audioRouteLabel by PlayerSettings.activeAudioRouteLabel.collectAsStateWithLifecycle()
+
+    var availableFormats by remember(song.videoId) { mutableStateOf<List<AvailableAudioFormat>?>(null) }
+    LaunchedEffect(song.videoId) {
+        availableFormats = PlayerSettings.probeAvailableAudioFormats(song)
+    }
 
     PlayerDrawer(
         hazeState = hazeState,
@@ -95,7 +103,7 @@ internal fun AudioFormatSheet(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            // Stats summary card
+            // Stats & Hardware Route summary card
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -116,133 +124,99 @@ internal fun AudioFormatSheet(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    if (audioRouteLabel.isNotBlank()) {
+                        Text(
+                            text = "Output Route: $audioRouteLabel",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White.copy(alpha = 0.72f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
 
             Spacer(modifier = Modifier.height(4.dp))
 
-            // Dolby Atmos Option
-            AudioFormatRow(
-                title = "Dolby Atmos / Spatial Audio",
-                subtitle = if (dolbyAtmosPref && nerdStats?.isDolbyAtmos != true) {
-                    "Spatial Binaural DSP active · Native E-AC-3 JOC preferred if available"
-                } else {
-                    "E-AC-3 JOC · Immersive 3D soundfield"
-                },
-                active = tierOverride == StreamTierOverride.DOLBY_ATMOS || nerdStats?.isDolbyAtmos == true,
-                icon = null,
-                iconPainter = {
-                    Icon(
-                        painter = painterResource(Res.drawable.ic_dolby_atmos),
-                        contentDescription = null,
-                        tint = Color.Unspecified,
-                        modifier = Modifier.size(22.dp),
-                    )
-                },
-                onSelect = {
-                    haptics.play(Haptic.Select)
-                    PlayerSettings.selectAudioFormat(
-                        dolbyAtmos = true,
-                        quality = AudioQuality.LOSSLESS,
-                        tierOverride = StreamTierOverride.DOLBY_ATMOS,
-                    )
-                    onUpgradeQuality?.invoke()
-                    onDismiss()
-                },
-            )
+            val formats = availableFormats
+            if (formats == null) {
+                Text(
+                    text = "Checking studio resolutions for this track...",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White.copy(alpha = 0.65f),
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+                )
+            } else {
+                formats.forEach { fmt ->
+                    val isActive = when (fmt.tier) {
+                        StreamTierOverride.DOLBY_ATMOS ->
+                            tierOverride == StreamTierOverride.DOLBY_ATMOS || nerdStats?.isDolbyAtmos == true
+                        StreamTierOverride.HI_RES_24 ->
+                            tierOverride == StreamTierOverride.HI_RES_24 ||
+                                (tierOverride == StreamTierOverride.AUTO && nerdStats?.isHiRes == true && nerdStats?.isDolbyAtmos != true)
+                        StreamTierOverride.LOSSLESS_16 ->
+                            tierOverride == StreamTierOverride.LOSSLESS_16 ||
+                                (tierOverride == StreamTierOverride.AUTO && nerdStats?.isLossless == true && nerdStats?.isHiRes != true && nerdStats?.isDolbyAtmos != true)
+                        StreamTierOverride.HIGH_320 ->
+                            tierOverride == StreamTierOverride.HIGH_320 || nerdStats?.isHiQuality == true
+                        StreamTierOverride.STANDARD_OPUS, StreamTierOverride.AUTO ->
+                            tierOverride == StreamTierOverride.STANDARD_OPUS ||
+                                (tierOverride == StreamTierOverride.AUTO && nerdStats?.isLossless != true && nerdStats?.isDolbyAtmos != true && nerdStats?.isHiQuality != true)
+                    }
 
-            // Hi-Res Lossless 24-bit Option
-            AudioFormatRow(
-                title = "Hi-Res Studio FLAC (24-bit)",
-                subtitle = "24-bit / 48–192 kHz FLAC · Qobuz & Monochrome",
-                active = tierOverride == StreamTierOverride.HI_RES_24 ||
-                    (tierOverride == StreamTierOverride.AUTO && nerdStats?.isHiRes == true && nerdStats?.isDolbyAtmos != true),
-                icon = null,
-                iconPainter = {
-                    Icon(
-                        painter = painterResource(Res.drawable.ic_lossless),
-                        contentDescription = null,
-                        tint = Color(0xFFFFD700),
-                        modifier = Modifier.size(20.dp),
+                    AudioFormatRow(
+                        title = fmt.title,
+                        subtitle = fmt.subtitle,
+                        active = isActive,
+                        icon = when (fmt.tier) {
+                            StreamTierOverride.HIGH_320 -> Icons.Rounded.Headphones
+                            StreamTierOverride.STANDARD_OPUS, StreamTierOverride.AUTO -> Icons.Rounded.MusicNote
+                            else -> null
+                        },
+                        iconPainter = when (fmt.tier) {
+                            StreamTierOverride.DOLBY_ATMOS -> ({
+                                Icon(
+                                    painter = painterResource(Res.drawable.ic_dolby_atmos),
+                                    contentDescription = null,
+                                    tint = Color.Unspecified,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            })
+                            StreamTierOverride.HI_RES_24 -> ({
+                                Icon(
+                                    painter = painterResource(Res.drawable.ic_lossless),
+                                    contentDescription = null,
+                                    tint = Color(0xFFFFD700),
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            })
+                            StreamTierOverride.LOSSLESS_16 -> ({
+                                Icon(
+                                    painter = painterResource(Res.drawable.ic_lossless),
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            })
+                            else -> null
+                        },
+                        onSelect = {
+                            haptics.play(Haptic.Select)
+                            PlayerSettings.selectAudioFormat(
+                                dolbyAtmos = fmt.dolbyAtmos,
+                                quality = fmt.quality,
+                                tierOverride = fmt.tier,
+                            )
+                            if (fmt.tier == StreamTierOverride.STANDARD_OPUS) {
+                                onRevertToOriginal?.invoke()
+                            } else {
+                                onUpgradeQuality?.invoke()
+                            }
+                            onDismiss()
+                        },
                     )
-                },
-                onSelect = {
-                    haptics.play(Haptic.Select)
-                    PlayerSettings.selectAudioFormat(
-                        dolbyAtmos = false,
-                        quality = AudioQuality.LOSSLESS,
-                        tierOverride = StreamTierOverride.HI_RES_24,
-                    )
-                    onUpgradeQuality?.invoke()
-                    onDismiss()
-                },
-            )
-
-            // Lossless CD 16-bit Option
-            AudioFormatRow(
-                title = "Lossless CD FLAC (16-bit)",
-                subtitle = "16-bit / 44.1 kHz FLAC · Exact bit-level stream",
-                active = tierOverride == StreamTierOverride.LOSSLESS_16 ||
-                    (tierOverride == StreamTierOverride.AUTO && nerdStats?.isLossless == true && nerdStats?.isHiRes != true && nerdStats?.isDolbyAtmos != true),
-                icon = null,
-                iconPainter = {
-                    Icon(
-                        painter = painterResource(Res.drawable.ic_lossless),
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(20.dp),
-                    )
-                },
-                onSelect = {
-                    haptics.play(Haptic.Select)
-                    PlayerSettings.selectAudioFormat(
-                        dolbyAtmos = false,
-                        quality = AudioQuality.LOSSLESS,
-                        tierOverride = StreamTierOverride.LOSSLESS_16,
-                    )
-                    onUpgradeQuality?.invoke()
-                    onDismiss()
-                },
-            )
-
-            // High Quality 320 kbps
-            AudioFormatRow(
-                title = "High Quality (320 kbps)",
-                subtitle = "MP3 / AAC 320 kbps · Qobuz & Addons",
-                active = tierOverride == StreamTierOverride.HIGH_320 || nerdStats?.isHiQuality == true,
-                icon = Icons.Rounded.Headphones,
-                iconPainter = null,
-                onSelect = {
-                    haptics.play(Haptic.Select)
-                    PlayerSettings.selectAudioFormat(
-                        dolbyAtmos = false,
-                        quality = AudioQuality.HIGH,
-                        tierOverride = StreamTierOverride.HIGH_320,
-                    )
-                    onUpgradeQuality?.invoke()
-                    onDismiss()
-                },
-            )
-
-            // Standard Opus
-            AudioFormatRow(
-                title = "Standard (YouTube Opus)",
-                subtitle = "Opus 48 kHz / ~160 kbps · Direct YouTube stream",
-                active = tierOverride == StreamTierOverride.STANDARD_OPUS ||
-                    (tierOverride == StreamTierOverride.AUTO && nerdStats?.isLossless != true && nerdStats?.isDolbyAtmos != true && nerdStats?.isHiQuality != true),
-                icon = Icons.Rounded.MusicNote,
-                iconPainter = null,
-                onSelect = {
-                    haptics.play(Haptic.Select)
-                    PlayerSettings.selectAudioFormat(
-                        dolbyAtmos = false,
-                        quality = AudioQuality.MEDIUM,
-                        tierOverride = StreamTierOverride.STANDARD_OPUS,
-                    )
-                    onRevertToOriginal?.invoke()
-                    onDismiss()
-                },
-            )
+                }
+            }
         }
     }
 }

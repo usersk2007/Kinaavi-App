@@ -138,6 +138,29 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
             AppSettings.setAudioQualityWifi(quality)
             AppSettings.setAudioQualityCellular(quality)
         }
+        override val activeAudioRouteLabel: StateFlow<String> by lazy {
+            com.music.kinaavi.playback.audio.LosslessOutput.state
+                .map { route ->
+                    when (route.via) {
+                        com.music.kinaavi.playback.audio.LosslessOutput.Kind.USB -> "USB DAC (Bit-Perfect)"
+                        com.music.kinaavi.playback.audio.LosslessOutput.Kind.WIRED -> "Wired Hi-Res Output"
+                        com.music.kinaavi.playback.audio.LosslessOutput.Kind.HDMI -> "HDMI / eARC Output"
+                        com.music.kinaavi.playback.audio.LosslessOutput.Kind.DOCK -> "Digital Dock Output"
+                        com.music.kinaavi.playback.audio.LosslessOutput.Kind.BLUETOOTH ->
+                            "Bluetooth · ${route.bluetoothCodec ?: "Hi-Res"}"
+                        null -> if (route.bluetoothCodec != null) {
+                            "Bluetooth (${route.bluetoothCodec} · Lossy)"
+                        } else {
+                            "Device Speaker"
+                        }
+                    }
+                }
+                .stateIn(scope, SharingStarted.Eagerly, "Device Speaker")
+        }
+
+        override suspend fun probeAvailableAudioFormats(song: Song): List<AvailableAudioFormat> =
+            com.music.kinaavi.data.sources.TrackResolutionProber.probe(song)
+
         override fun setMixViewOpen(open: Boolean) {
             AppSettings.mixViewOpen.value = open
         }

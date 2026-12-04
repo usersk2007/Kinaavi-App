@@ -71,6 +71,7 @@ object RadioBrowserClient {
     private val stationRegistry: ConcurrentHashMap<String, RadioStation> by lazy {
         ConcurrentHashMap<String, RadioStation>().apply {
             CURATED_TAMIL_STATIONS.forEach { put(it.id, it) }
+            CURATED_FLAC_STATIONS.forEach { put(it.id, it) }
             CURATED_INDIA_STATIONS.forEach { put(it.id, it) }
         }
     }
@@ -142,6 +143,7 @@ object RadioBrowserClient {
             if (popular.isNotEmpty()) {
                 add(HomeShelf(title = "Popular Tamil FM Live", items = popular))
             }
+            add(HomeShelf(title = "CD-Quality FLAC Radio (Lossless)", items = CURATED_FLAC_STATIONS.map(::toShelfItem)))
             add(HomeShelf(title = "Tamil Nadu District & AIR FM", items = districts))
             add(HomeShelf(title = "All-India Live FM Radio", items = CURATED_INDIA_STATIONS.map(::toShelfItem)))
         }
@@ -213,6 +215,7 @@ object RadioBrowserClient {
                 if (popularCurated.isNotEmpty()) {
                     add(HomeShelf(title = "Popular Tamil FM Live", items = popularCurated.map(::toShelfItem)))
                 }
+                add(HomeShelf(title = "CD-Quality FLAC Radio (Lossless)", items = CURATED_FLAC_STATIONS.map(::toShelfItem)))
                 if (tamilDistrictMerged.isNotEmpty()) {
                     add(HomeShelf(title = "Tamil Nadu District & AIR FM", items = tamilDistrictMerged.map(::toShelfItem)))
                 }
@@ -671,6 +674,199 @@ object RadioBrowserClient {
             artworkUrl = "https://liveradios.in/wp-content/uploads/Tamil-Panpalai.jpg",
             district = "Global Hits",
             badge = "PANPALAI",
+        ),
+    )
+
+    private val CURATED_FLAC_STATIONS = listOf(
+        RadioStation(
+            id = "${RADIO_PREFIX}radio_paradise_flac",
+            name = "Radio Paradise Main FLAC",
+            subtitle = "Eclectic Mix · 16-bit/44.1kHz Ogg-FLAC",
+            streamUrl = "https://stream.radioparadise.com/flac",
+            artworkUrl = null,
+            district = "Global Hits",
+            badge = "FLAC LOSSLESS",
+            featured = true,
+        ),
+        RadioStation(
+            id = "${RADIO_PREFIX}radio_paradise_mellow_flac",
+            name = "Radio Paradise Mellow FLAC",
+            subtitle = "Mellow Mix · 16-bit/44.1kHz Ogg-FLAC",
+            streamUrl = "https://stream.radioparadise.com/mellow-flac",
+            artworkUrl = null,
+            district = "Global Hits",
+            badge = "FLAC LOSSLESS",
+        ),
+        RadioStation(
+            id = "${RADIO_PREFIX}radio_paradise_rock_flac",
+            name = "Radio Paradise Rock FLAC",
+            subtitle = "Rock Mix · 16-bit/44.1kHz Ogg-FLAC",
+            streamUrl = "https://stream.radioparadise.com/rock-flac",
+            artworkUrl = null,
+            district = "Global Hits",
+            badge = "FLAC LOSSLESS",
+        ),
+        RadioStation(
+            id = "${RADIO_PREFIX}radio_paradise_global_flac",
+            name = "Radio Paradise Global FLAC",
+            subtitle = "Global Mix · 16-bit/44.1kHz Ogg-FLAC",
+            streamUrl = "https://stream.radioparadise.com/global-flac",
+            artworkUrl = null,
+            district = "Global Hits",
+            badge = "FLAC LOSSLESS",
+        ),
+        RadioStation(
+            id = "${RADIO_PREFIX}newage_radio_gr_flac",
+            name = "New Age Radio GR FLAC",
+            subtitle = "Ambient & New Age · Ogg-FLAC",
+            streamUrl = "https://stream.newageradio.gr:8020/radio.flac",
+            artworkUrl = null,
+            district = "Global Hits",
+            badge = "FLAC LOSSLESS",
+        ),
+        RadioStation(
+            id = "${RADIO_PREFIX}newage_jazz_flac",
+            name = "New Age Jazz FLAC",
+            subtitle = "Jazz · Ogg-FLAC",
+            streamUrl = "https://stream.newageradio.gr/listen/jazz/radio.flac",
+            artworkUrl = null,
+            district = "Global Hits",
+            badge = "FLAC LOSSLESS",
+        ),
+        RadioStation(
+            id = "${RADIO_PREFIX}newage_hq_flac",
+            name = "New Age HQ FLAC",
+            subtitle = "Chill & Electronic · Ogg-FLAC",
+            streamUrl = "https://stream.newageradio.gr/listen/hq/radio.flac",
+            artworkUrl = null,
+            district = "Global Hits",
+            badge = "FLAC LOSSLESS",
+        ),
+        RadioStation(
+            id = "${RADIO_PREFIX}bailrigg_fm_flac",
+            name = "Bailrigg FM Lancaster FLAC",
+            subtitle = "UK Indie & Campus · Ogg-FLAC",
+            streamUrl = "https://bfm-live.lancs.ac.uk/listen/bfm/flac",
+            artworkUrl = null,
+            district = "Global Hits",
+            badge = "FLAC LOSSLESS",
+        ),
+        RadioStation(
+            id = "${RADIO_PREFIX}budapest_rock_flac",
+            name = "Budapest Rock FLAC",
+            subtitle = "Rock · Ogg-FLAC",
+            streamUrl = "https://s2.audiostream.hu/bdpstrock_FLAC",
+            artworkUrl = null,
+            district = "Global Hits",
+            badge = "FLAC LOSSLESS",
+        ),
+        RadioStation(
+            id = "${RADIO_PREFIX}blueswave_flac",
+            name = "BluesWave Radio FLAC",
+            subtitle = "Blues · Ogg-FLAC",
+            streamUrl = "https://blueswave.radio:8100/FlacBlues",
+            artworkUrl = null,
+            district = "Global Hits",
+            badge = "FLAC LOSSLESS",
+        ),
+        RadioStation(
+            id = "${RADIO_PREFIX}c9_radio_flac",
+            name = "C9 Radio Ogg-FLAC",
+            subtitle = "France · Ogg-FLAC",
+            streamUrl = "https://stream.c9.fr/c9radio-flac.ogg",
+            artworkUrl = null,
+            district = "Global Hits",
+            badge = "FLAC LOSSLESS",
+        ),
+        RadioStation(
+            id = "${RADIO_PREFIX}cesnet_cro3_flac",
+            name = "CRo 3 Vltava Classical FLAC",
+            subtitle = "Czech Radio Classical · Ogg-FLAC",
+            streamUrl = "https://amp.cesnet.cz:8443/cro3.flac",
+            artworkUrl = null,
+            district = "Global Hits",
+            badge = "FLAC LOSSLESS",
+        ),
+        RadioStation(
+            id = "${RADIO_PREFIX}cesnet_cro_ddur_flac",
+            name = "CRo D-Dur Classical FLAC",
+            subtitle = "Czech Radio D-Dur · Ogg-FLAC",
+            streamUrl = "https://amp.cesnet.cz:8443/cro-d-dur.flac",
+            artworkUrl = null,
+            district = "Global Hits",
+            badge = "FLAC LOSSLESS",
+        ),
+        RadioStation(
+            id = "${RADIO_PREFIX}cesnet_cro_jazz_flac",
+            name = "CRo Jazz FLAC",
+            subtitle = "Czech Radio Jazz · Ogg-FLAC",
+            streamUrl = "https://amp.cesnet.cz:8443/cro-jazz.flac",
+            artworkUrl = null,
+            district = "Global Hits",
+            badge = "FLAC LOSSLESS",
+        ),
+        RadioStation(
+            id = "${RADIO_PREFIX}cesnet_cro_wave_flac",
+            name = "CRo Radio Wave FLAC",
+            subtitle = "Alternative & Electronic · Ogg-FLAC",
+            streamUrl = "https://amp.cesnet.cz:8443/cro-radio-wave.flac",
+            artworkUrl = null,
+            district = "Global Hits",
+            badge = "FLAC LOSSLESS",
+        ),
+        RadioStation(
+            id = "${RADIO_PREFIX}zetcast_flac",
+            name = "Zetcast FLAC",
+            subtitle = "Electronic · Ogg-FLAC",
+            streamUrl = "http://cdn1.zetcast.net/flac",
+            artworkUrl = null,
+            district = "Global Hits",
+            badge = "FLAC LOSSLESS",
+        ),
+        RadioStation(
+            id = "${RADIO_PREFIX}dancewave_flac",
+            name = "DanceWave Ogg-FLAC",
+            subtitle = "Club & Dance · Ogg-FLAC",
+            streamUrl = "http://dancewave.online/dance.flac.ogg",
+            artworkUrl = null,
+            district = "Global Hits",
+            badge = "FLAC LOSSLESS",
+        ),
+        RadioStation(
+            id = "${RADIO_PREFIX}dancewave_retro_flac",
+            name = "Retro DanceWave Ogg-FLAC",
+            subtitle = "80s/90s Dance · Ogg-FLAC",
+            streamUrl = "http://retro.dancewave.online/retrodance.flac.ogg",
+            artworkUrl = null,
+            district = "Global Hits",
+            badge = "FLAC LOSSLESS",
+        ),
+        RadioStation(
+            id = "${RADIO_PREFIX}easyradio_bg_flac",
+            name = "EasyRadio BG FLAC",
+            subtitle = "Easy Listening · Ogg-FLAC",
+            streamUrl = "http://live.easyradio.bg/flac",
+            artworkUrl = null,
+            district = "Global Hits",
+            badge = "FLAC LOSSLESS",
+        ),
+        RadioStation(
+            id = "${RADIO_PREFIX}sweetfm_flac",
+            name = "Sweet FM Forever Arc FLAC",
+            subtitle = "Pop & Classics · Ogg-FLAC",
+            streamUrl = "http://stream.sweetfm.fr:8000/flac-forever-arc",
+            artworkUrl = null,
+            district = "Global Hits",
+            badge = "FLAC LOSSLESS",
+        ),
+        RadioStation(
+            id = "${RADIO_PREFIX}95bfm_auckland",
+            name = "95bFM Auckland",
+            subtitle = "New Zealand Indie · Live Stream",
+            streamUrl = "https://streams.95bfm.com/stream112",
+            artworkUrl = null,
+            district = "Global Hits",
+            badge = "FLAC RADIO",
         ),
     )
 

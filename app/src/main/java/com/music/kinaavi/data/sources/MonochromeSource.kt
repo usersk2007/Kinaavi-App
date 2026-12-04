@@ -212,7 +212,7 @@ class MonochromeSource(
             val req = Request.Builder()
                 .url(streamUrl)
                 .header("User-Agent", USER_AGENT)
-                .header("Range", "bytes=0-31")
+                .header("Range", "bytes=0-47")
                 .get()
                 .build()
             val streamFormat = runCatching {
@@ -486,38 +486,18 @@ class MonochromeSource(
             rawDuration?.let { if (it > 1_000) it / 1_000 else it }
 
         internal fun parseFlacStreamFormat(header: ByteArray): StreamFormat? {
-            val valid = header.size >= 4 &&
-                header[0] == 'f'.code.toByte() &&
-                header[1] == 'L'.code.toByte() &&
-                header[2] == 'a'.code.toByte() &&
-                header[3] == 'C'.code.toByte()
-            if (!valid) return null
-            if (header.size >= 22) {
-                val sr = ((header[18].toInt() and 0xFF) shl 12) or
-                    ((header[19].toInt() and 0xFF) shl 4) or
-                    ((header[20].toInt() and 0xFF) ushr 4)
-                val bps = (((header[20].toInt() and 0x01) shl 4) or
-                    ((header[21].toInt() and 0xFF) ushr 4)) + 1
-                val safeSr = if (sr in 8_000..384_000) sr else 44_100
-                val safeBps = if (bps in 8..32) bps else 16
-                val kbps = if (safeBps >= 24) 2304 else 1411
-                return StreamFormat(
-                    codec = "flac",
-                    kbps = kbps,
-                    sampleRateHz = safeSr,
-                    bitDepth = safeBps,
-                )
-            }
+            val report = com.music.kinaavi.data.audio.FlacForensics.analyzeFlacHeader(header) ?: return null
+            val kbps = if (report.bitDepth >= 24) 2304 else 1411
             return StreamFormat(
                 codec = "flac",
-                kbps = 1411,
-                sampleRateHz = 44_100,
-                bitDepth = 16,
+                kbps = kbps,
+                sampleRateHz = report.sampleRateHz,
+                bitDepth = report.bitDepth,
             )
         }
 
         private const val TAG = "Kinaavi"
-        private const val USER_AGENT = "Kinaavi/0.6.0 (Android Music Player)"
+        private const val USER_AGENT = "Kinaavi/0.7.0 (Android Music Player)"
         private const val TIMEOUT_SEC = 5L
         private const val MIRROR_BACKOFF_MS = 180_000L
         private const val DYNAMIC_REFRESH_MS = 30 * 60_000L
@@ -527,7 +507,6 @@ class MonochromeSource(
             "https://tracks.monochrome.st",
         )
         private val HIFI_MIRRORS = listOf(
-            "https://api.monochrome.tf",
             "https://monochrome-api.samidy.com",
             "https://hifi-api-bffw.onrender.com",
         )

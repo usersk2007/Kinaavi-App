@@ -1748,7 +1748,7 @@ fun NowPlayingScreen(
         } else 0.dp
     // For the mounted clip — see [heroClipMounted].
     val clipBottom = if (clipPortrait) canvasBottom(canvasAspect) else 0.dp
-    val heroFadeFraction = if (fullScreenStaticArt && !clipPortrait) 0.14f else HERO_FADE_FRACTION
+    val heroFadeFraction = if (fullScreenStaticArt && !clipPortrait) 0f else HERO_FADE_FRACTION
     // Match the old hero's fade height in physical pixels, not its much larger
     // percentage of a portrait video. The mask ends at the real video bottom.
     fun clipFadeFraction(bottom: Dp): Float = if (bottom > 0.dp && heroFadeFraction > 0f) {
@@ -2757,7 +2757,7 @@ fun NowPlayingScreen(
                         !legacyMeshBackdrop &&
                         (tabletArtworkBackdrop || blurAvailable) &&
                         (!spotifyCanvasPresentation || lyricsOpen || queueOpen) &&
-                        (!artworkMeshBackdrop || fullScreenStaticArt || lyricsOpen || queueOpen)
+                        (!artworkMeshBackdrop || lyricsOpen || queueOpen)
                     ) 1f else 0f,
                     animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
                     label = "fullArtworkBackdropCrossfade",
@@ -3023,10 +3023,10 @@ fun NowPlayingScreen(
                 val playerSubviewOpen = lyricsOpen || queueOpen || lyricsOffsetOpen ||
                     showAudioPipeline || showCast || showAudioOutput || showVideoQuality || showLyricsProviders ||
                     lyricsShare != null
-                val topGradientAlpha = if (playerSubviewOpen) {
-                    maxOf(artworkStatusScrimAlpha, SUBVIEW_STATUS_SCRIM_MIN_ALPHA)
-                } else {
-                    artworkStatusScrimAlpha
+                val topGradientAlpha = when {
+                    fullScreenStaticArt && !playerSubviewOpen -> 0f
+                    playerSubviewOpen -> maxOf(artworkStatusScrimAlpha, SUBVIEW_STATUS_SCRIM_MIN_ALPHA)
+                    else -> artworkStatusScrimAlpha
                 }
 
                 val steps = 8
@@ -3149,28 +3149,7 @@ fun NowPlayingScreen(
                     )
                 }
 
-                // True full-screen edge-to-edge cover art keeps the top 60% sharp and
-                // unblurred; a sleek lower frosted gradient dock keeps the bottom title,
-                // squiggly seekbar, and essential controls crisp over light artwork.
-                if (fullScreenStaticArt && !spotifyCanvasPresentation) {
-                    Box(
-                        Modifier
-                            .align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .fillMaxHeight(0.54f)
-                            .graphicsLayer {
-                                alpha = (1f - 2f * p()).coerceIn(0f, 1f) * dockFade() * spotifyChromeAlpha
-                            }
-                            .background(
-                                Brush.verticalGradient(
-                                    0.00f to Color.Transparent,
-                                    0.24f to Color.Black.copy(alpha = 0.62f),
-                                    0.64f to Color.Black.copy(alpha = 0.86f),
-                                    1.00f to Color.Black.copy(alpha = 0.94f),
-                                ),
-                            ),
-                    )
-                }
+    // Artwork mesh backdrop stays off during static full-screen art so there is zero blur behind the sleeve.
 
                 Column(
                     modifier = Modifier
@@ -3544,7 +3523,7 @@ fun NowPlayingScreen(
                         // screen's top and this box's own top is fixed padding, so it
                         // can simply be added back up rather than measured.
                         val bannerBottom = if (fullScreenStaticArt && maxHeight > 0.dp) {
-                            statusBarTop + topStrip + ART_BOX_TOP_PAD + maxHeight
+                            (maxHeight - HEADER_HEIGHT - 8.dp).coerceAtLeast(fullArt)
                         } else {
                             statusBarTop + topStrip + ART_BOX_TOP_PAD +
                                 groupTop + fullArt + ART_TITLE_GAP / 2
@@ -3585,7 +3564,11 @@ fun NowPlayingScreen(
                         // fixed padding (see [bannerBottom]), and either side the
                         // gutter, which the two widths give back between them.
                         val bannerTopPx = with(density) {
-                            -(statusBarTop.roundToPx() + topStrip.roundToPx() + ART_BOX_TOP_PAD.roundToPx())
+                            if (fullScreenStaticArt) {
+                                -ART_BOX_TOP_PAD.roundToPx()
+                            } else {
+                                -(statusBarTop.roundToPx() + topStrip.roundToPx() + ART_BOX_TOP_PAD.roundToPx())
+                            }
                         }
                         val boxWidthPx = constraints.maxWidth
                         val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl

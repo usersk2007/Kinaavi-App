@@ -332,9 +332,25 @@ interface PlayerSettingsSource {
         quality: AudioQuality,
         tierOverride: com.music.kinaavi.data.settings.StreamTierOverride = com.music.kinaavi.data.settings.StreamTierOverride.AUTO,
     ) = Unit
+    /** Hardware output path summary for AudioFormatSheet (LDAC, USB DAC, Wired, Speaker). */
+    val activeAudioRouteLabel: StateFlow<String> get() = defaultAudioRouteLabel
+    /** Probes active sources for resolutions genuinely available for [song] (no unavailable Atmos/fake tiers). */
+    suspend fun probeAvailableAudioFormats(song: Song): List<AvailableAudioFormat> = emptyList()
     /** Whether the mix popup is up, so the host lays out [smartMixPreview] for it. */
     fun setMixViewOpen(open: Boolean)
 }
+
+/** One resolution genuinely verified as available for the current playing song. */
+data class AvailableAudioFormat(
+    val tier: com.music.kinaavi.data.settings.StreamTierOverride,
+    val title: String,
+    val subtitle: String,
+    val quality: AudioQuality,
+    val dolbyAtmos: Boolean = false,
+    val bitDepth: Int? = null,
+    val sampleRateHz: Int? = null,
+    val sourceLabel: String? = null,
+)
 
 /** The player's name for the installed host's settings, read where AppSettings used to be. */
 internal val PlayerSettings: PlayerSettingsSource
@@ -344,6 +360,7 @@ private val defaultAutoMixArtwork: StateFlow<AutoMixArtworkPreferences> = Mutabl
 private val defaultWaveformSeekbar: StateFlow<Boolean> = MutableStateFlow(false)
 private val defaultPreferredStreamTier: StateFlow<com.music.kinaavi.data.settings.StreamTierOverride> =
     MutableStateFlow(com.music.kinaavi.data.settings.StreamTierOverride.AUTO)
+private val defaultAudioRouteLabel: StateFlow<String> = MutableStateFlow("")
 
 /** The lyric offset sheet's range, in milliseconds either way. */
 const val MIN_LYRICS_OFFSET_MS = -5_000

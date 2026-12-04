@@ -299,7 +299,7 @@ fun SourcesScreen(
             SettingsRow(
                 icon = SfIcons.Extension,
                 title = "Add Custom Add-on URL",
-                subtitle = "Paste any Monochrome, Qobuz, Tidal, Subsonic or self-hosted addon URL",
+                subtitle = "Music Assistant / Mopidy / Lyrion LMS / Stash / Freedify / ClashFLAC / LastWave URL",
                 onClick = { onEditSource(SourceConfig(kind = SourceKind.ADDON)) },
             )
         }
@@ -307,12 +307,11 @@ fun SourcesScreen(
         // One-tap verified community Hi-Res add-ons & zero-cost personal server setups.
         SettingsGroup(
             header = "Community Hi-Res Add-ons",
-            footer = "Zero-cost community add-ons verified for Kinaavi. Qobuz streams up to 24-bit/48kHz FLAC; Tido supports Max/Dolby Atmos tiers; Monochrome mirrors lossless FLACs.",
+            footer = "Zero-cost community add-ons verified for Kinaavi. Qobuz streams up to 24-bit/48kHz FLAC; Tido supports Max/Dolby Atmos tiers.",
         ) {
             val communityPresets = listOf(
                 Triple(SourceRegistry.QOBUZ_COMMUNITY_ID, "Qobuz Hi-Res (24-bit FLAC)", "https://qbz-api.fly.dev"),
                 Triple("community_tido_max", "Tido Max (Hi-Res & Dolby Atmos)", "https://tido.tido.tido.rickyaddons.dpdns.org"),
-                Triple("community_monochrome_mirror", "Monochrome API Mirror (FLAC)", "https://api.monochrome.tf"),
             )
             communityPresets.forEachIndexed { index, (presetId, presetLabel, presetUrl) ->
                 if (index > 0) RowDivider()
