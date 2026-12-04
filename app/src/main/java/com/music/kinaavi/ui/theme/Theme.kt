@@ -24,27 +24,35 @@ import com.music.kinaavi.data.settings.AppFont
 val AccentRed = Color(0xFFFA2D48)
 
 private val DarkColors = darkColorScheme(
-    primary = Color.White,
-    onPrimary = Color.Black,
-    background = Color(0xFF07060F),
-    onBackground = Color.White,
-    surface = Color(0xFF100E1B),
-    onSurface = Color.White,
-    surfaceVariant = Color(0xFF1B1929),
-    onSurfaceVariant = Color(0xFFA09EB2),
-    outline = Color(0xFF2F2C40),
+    primary = Color(0xFF2AF598),
+    onPrimary = Color(0xFF04140D),
+    secondary = Color(0xFFFFB86C),
+    onSecondary = Color(0xFF1F1104),
+    tertiary = Color(0xFF38BDF8),
+    onTertiary = Color(0xFF04151F),
+    background = Color(0xFF050D0D),
+    onBackground = Color(0xFFF0FAF6),
+    surface = Color(0xFF0B1717),
+    onSurface = Color(0xFFF0FAF6),
+    surfaceVariant = Color(0xFF122323),
+    onSurfaceVariant = Color(0xFF98B5AD),
+    outline = Color(0xFF213A38),
 )
 
 private val LightColors = lightColorScheme(
-    primary = Color(0xFF1E1B4B),
+    primary = Color(0xFF008A5B),
     onPrimary = Color.White,
-    background = Color(0xFFF6F6FA),
-    onBackground = Color(0xFF12101B),
+    secondary = Color(0xFFC86416),
+    onSecondary = Color.White,
+    tertiary = Color(0xFF0284C7),
+    onTertiary = Color.White,
+    background = Color(0xFFF4FBF8),
+    onBackground = Color(0xFF091A17),
     surface = Color.White,
-    onSurface = Color(0xFF12101B),
-    surfaceVariant = Color(0xFFECEAF4),
-    onSurfaceVariant = Color(0xFF5F5D70),
-    outline = Color(0xFFDAD6E8),
+    onSurface = Color(0xFF091A17),
+    surfaceVariant = Color(0xFFE3F2EC),
+    onSurfaceVariant = Color(0xFF47645D),
+    outline = Color(0xFFC2DDD3),
 )
 
 /**
@@ -213,9 +221,9 @@ fun backgroundPaletteFor(style: AppBackgroundStyle, darkTheme: Boolean): List<Co
     }
     AppBackgroundStyle.ADAPTIVE,
     AppBackgroundStyle.CUSTOM_PHOTO -> if (darkTheme) {
-        listOf(Color(0xFF07060F), Color(0xFF07060F))
+        listOf(Color(0xFF050D0D), Color(0xFF050D0D))
     } else {
-        listOf(Color(0xFFF6F6FA), Color(0xFFF6F6FA))
+        listOf(Color(0xFFF4FBF8), Color(0xFFF4FBF8))
     }
 }
 
@@ -223,10 +231,22 @@ fun backgroundPaletteFor(style: AppBackgroundStyle, darkTheme: Boolean): List<Co
 fun KinaaviTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     font: AppFont = AppFont.DEFAULT,
+    accentSeed: Color? = null,
     content: @Composable () -> Unit,
 ) {
+    val baseScheme = if (darkTheme) DarkColors else LightColors
+    val colorScheme = if (accentSeed != null) {
+        val brightness = 0.299f * accentSeed.red + 0.587f * accentSeed.green + 0.114f * accentSeed.blue
+        baseScheme.copy(
+            primary = accentSeed,
+            onPrimary = if (brightness > 0.55f) Color(0xFF04140D) else Color.White,
+            tertiary = accentSeed.copy(alpha = 0.82f),
+        )
+    } else {
+        baseScheme
+    }
     MaterialTheme(
-        colorScheme = if (darkTheme) DarkColors else LightColors,
+        colorScheme = colorScheme,
         typography = when (font) {
             AppFont.DEFAULT -> KinaaviTypography
             AppFont.LEGACY -> LegacyTypography

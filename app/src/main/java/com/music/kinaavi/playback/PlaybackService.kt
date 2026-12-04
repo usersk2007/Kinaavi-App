@@ -5417,13 +5417,14 @@ class PlaybackService : MediaLibraryService() {
         // while this track's automatic or manual upgrade was already running.
         // The UI disables the row too, but the service is the authoritative
         // boundary for controllers which do not use that UI.
-        if (mediaId in NerdStats.racingLossless.value ||
-            (upgradeJob?.isActive == true && upgradeFor == mediaId)
+        val isExplicitFormatSwitch = AppSettings.manualFormatSwitchActive
+        if (!isExplicitFormatSwitch && (mediaId in NerdStats.racingLossless.value ||
+            (upgradeJob?.isActive == true && upgradeFor == mediaId))
         ) {
             TrackLog.d("Kinaavi", "manual upgrade ignored for $mediaId: upgrade already running", about = mediaId)
             return
         }
-        val remaining = manualUpgradeThrottle.tryAcquire(SystemClock.elapsedRealtime())
+        val remaining = if (isExplicitFormatSwitch) 0L else manualUpgradeThrottle.tryAcquire(SystemClock.elapsedRealtime())
         if (remaining > 0) {
             TrackLog.d(
                 "Kinaavi",
@@ -5432,15 +5433,14 @@ class PlaybackService : MediaLibraryService() {
             )
             return
         }
+        if (isExplicitFormatSwitch) {
+            upgradeJob?.cancel()
+            QualityUpgrade.shelveForManualSwitch(mediaId)
+        }
         OriginalVersion.unpin(mediaId)
-        // A manual retry is a request for the addon's state *now*. In
-        // particular, do not replay a successful empty search cached while one
-        // of the addon's upstreams was unavailable or reuse an earlier stream
-        // URL. Running calls are retained and joined; only completed track
-        // answers are discarded. The manifest is intentionally unaffected.
         SourceRegistry.clearCompletedAddonTrackCalls()
         QualityUpgrade.askByHand(mediaId)
-        TrackLog.d("Kinaavi", "upgrade asked for by hand for $mediaId", about = mediaId)
+        TrackLog.d("Kinaavi", "upgrade asked for by hand for $mediaId (explicitSwitch=$isExplicitFormatSwitch)", about = mediaId)
         lookForBetterCopy(player)
     }
 

@@ -706,15 +706,21 @@ internal fun TransportRow(
                 )
             }
         } else {
-            val pillMod = if (accentColor != null) {
-                Modifier
-                    .size(playTouch)
-                    .clip(CircleShape)
-                    .background(accentColor.copy(alpha = 0.20f))
-                    .border(1.dp, accentColor.copy(alpha = 0.45f), CircleShape)
-            } else {
-                Modifier
-            }
+            val stadiumShape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)
+            val pillAccent = accentColor ?: Color(0xFF2AF598)
+            val pillMod = Modifier
+                .width(if (compact) 68.dp else 76.dp)
+                .height(if (compact) 46.dp else 54.dp)
+                .clip(stadiumShape)
+                .background(
+                    androidx.compose.ui.graphics.Brush.horizontalGradient(
+                        listOf(
+                            pillAccent.copy(alpha = 0.28f),
+                            Color.White.copy(alpha = 0.14f),
+                        ),
+                    ),
+                )
+                .border(1.dp, pillAccent.copy(alpha = 0.52f), stadiumShape)
             Box(modifier = pillMod, contentAlignment = Alignment.Center) {
                 TransportGlyph(
                     icon = if (isPlaying) Res.drawable.ic_player_pause else Res.drawable.ic_player_play,

@@ -460,6 +460,7 @@ class MainActivity : AppCompatActivity() {
                 applyPerformanceMode(highPerformance, performanceRefreshRate, composeView)
             }
             val appBackgroundStyle by AppSettings.appBackgroundStyle.collectAsStateWithLifecycle()
+            val aiAccentSeedHex by AppSettings.aiAccentSeedHex.collectAsStateWithLifecycle()
             val customBackgroundUri by AppSettings.customBackgroundUri.collectAsStateWithLifecycle()
             val backgroundDimPercent by AppSettings.backgroundDimPercent.collectAsStateWithLifecycle()
             val darkTheme = when (theme) {
@@ -467,7 +468,11 @@ class MainActivity : AppCompatActivity() {
                 ThemeMode.LIGHT -> false
                 ThemeMode.DARK -> true
             }
-            KinaaviTheme(darkTheme = darkTheme, font = appFont) {
+            KinaaviTheme(
+                darkTheme = darkTheme,
+                font = appFont,
+                accentSeed = aiAccentSeedHex?.let { Color(it) },
+            ) {
                 val windowBackground = MaterialTheme.colorScheme.background
                 val bgPalette = remember(appBackgroundStyle, darkTheme) {
                     backgroundPaletteFor(appBackgroundStyle, darkTheme)
@@ -5924,6 +5929,18 @@ private fun KinaaviApp(
             com.music.kinaavi.ringtone.RingtoneTrimmerDialog(song = target, onDismiss = { ringtoneTarget = null })
         }
         // ---- Update available (once per launch; held until the welcome is done) ----
+        val updateDownloadState by AppUpdateChecker.download.collectAsStateWithLifecycle()
+        var autoInstallOnDownloadReady by remember { mutableStateOf(false) }
+        androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+            AppUpdateChecker.consumePendingInstall(context)
+        }
+        LaunchedEffect(updateDownloadState, autoInstallOnDownloadReady) {
+            val ready = updateDownloadState as? AppUpdateChecker.DownloadState.Ready
+            if (autoInstallOnDownloadReady && ready != null) {
+                autoInstallOnDownloadReady = false
+                AppUpdateChecker.installApk(context, ready.file)
+            }
+        }
         if (showUpdateDialog && onboardingComplete) {
             updateNotice?.let { update ->
                 UpdateAvailableDialog(
@@ -5936,6 +5953,7 @@ private fun KinaaviApp(
                     onDismiss = { showUpdateDialog = false },
                     onDownload = {
                         if (update.apkUrl != null) {
+                            autoInstallOnDownloadReady = true
                             scope.launch { AppUpdateChecker.downloadApk(context) }
                         } else {
                             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(update.releaseUrl)))
@@ -5943,6 +5961,7 @@ private fun KinaaviApp(
                         }
                     },
                     onCancelDownload = {
+                        autoInstallOnDownloadReady = false
                         AppUpdateChecker.cancelDownload()
                     },
                     onInstall = {

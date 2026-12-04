@@ -185,7 +185,6 @@ fun FloatingBottomBar(
     /** Called when the user taps the currently active tab (scroll-to-top). */
     onActiveTabTap: () -> Unit = {},
 ) {
-    val pillShape = RoundedCornerShape(percent = 50)
     val container = MaterialTheme.colorScheme.surface
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
@@ -249,18 +248,31 @@ fun FloatingBottomBar(
         lastHapticTab = selectedIndex
     }
 
+    val dockShape = RoundedCornerShape(
+        topStart = 28.dp,
+        topEnd = 28.dp,
+        bottomStart = 18.dp,
+        bottomEnd = 18.dp,
+    )
+    val activeIndicatorShape = RoundedCornerShape(
+        topStart = 20.dp,
+        topEnd = 20.dp,
+        bottomStart = 14.dp,
+        bottomEnd = 14.dp,
+    )
+
     Box(
         modifier = modifier
             .windowInsetsPadding(floatingBarInsets)
             .padding(horizontal = NAV_BAR_GUTTER)
             .padding(bottom = NAV_BAR_LIFT)
             .fillMaxWidth()
-            .clip(pillShape)
+            .clip(dockShape)
             .then(
                 if (reduceDynamicBlur) {
                     Modifier.background(container)
                 } else if (useGlass) {
-                    Modifier.liquidGlass(shape = pillShape)
+                    Modifier.liquidGlass(shape = dockShape)
                 } else {
                     Modifier.optimizedHazeEffect(
                         state = hazeState,
@@ -268,7 +280,16 @@ fun FloatingBottomBar(
                     )
                 },
             )
-            .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, pillShape)
+            .border(
+                width = 1.dp,
+                brush = Brush.verticalGradient(
+                    listOf(
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.36f),
+                        Color.White.copy(alpha = 0.14f),
+                    ),
+                ),
+                shape = dockShape,
+            )
             .padding(horizontal = PILL_INSET, vertical = PILL_INSET),
     ) {
         if (tabWidthPx > 0f) {
@@ -286,24 +307,24 @@ fun FloatingBottomBar(
                         scaleX = 1f + lag * STRETCH
                         scaleY = 1f - lag * STRETCH * SQUASH
                     }
-                    .clip(pillShape)
+                    .clip(activeIndicatorShape)
                     .background(
-                        Brush.horizontalGradient(
+                        Brush.verticalGradient(
                             listOf(
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.26f),
-                                MaterialTheme.colorScheme.tertiary.copy(alpha = 0.20f),
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.28f),
+                                MaterialTheme.colorScheme.tertiary.copy(alpha = 0.14f),
                             ),
                         ),
                     )
                     .border(
-                        width = 0.85.dp,
+                        width = 0.9.dp,
                         brush = Brush.verticalGradient(
                             listOf(
-                                Color.White.copy(alpha = 0.34f),
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
+                                Color.White.copy(alpha = 0.16f),
                             ),
                         ),
-                        shape = pillShape,
+                        shape = activeIndicatorShape,
                     ),
             )
         }
@@ -412,7 +433,7 @@ private fun BottomBarItem(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
-            .clip(RoundedCornerShape(percent = 50))
+            .clip(RoundedCornerShape(18.dp))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -426,6 +447,14 @@ private fun BottomBarItem(
             }
             .padding(vertical = TAB_VERTICAL_PADDING),
     ) {
+        Box(
+            modifier = Modifier
+                .padding(bottom = 3.dp)
+                .width(if (selected) 20.dp else 0.dp)
+                .height(2.5.dp)
+                .clip(RoundedCornerShape(percent = 50))
+                .background(MaterialTheme.colorScheme.primary),
+        )
         Icon(
             imageVector = tab.icon,
             contentDescription = tab.label,

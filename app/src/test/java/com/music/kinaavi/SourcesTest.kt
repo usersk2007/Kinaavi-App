@@ -8,6 +8,7 @@ import com.music.kinaavi.data.model.Song
 import com.music.kinaavi.data.settings.AppSettings
 import com.music.kinaavi.data.sources.DeviceCodecs
 import com.music.kinaavi.data.sources.ModuleSource
+import com.music.kinaavi.data.sources.MonochromeSource
 import com.music.kinaavi.data.sources.MusicSource
 import com.music.kinaavi.data.sources.SourceConfig
 import com.music.kinaavi.data.sources.SourceHealth
@@ -23,6 +24,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -2079,5 +2081,46 @@ class SourcesTest {
         assertFalse(SourceKind.ARCHIVE_ORG in kinds)
         assertTrue(SourceKind.MONOCHROME.rank < SourceKind.YOUTUBE.rank)
         assertFalse(seeded.any { it.baseUrl.contains("muzo_live_bdb7a0ad") })
+    }
+
+    @Test
+    fun `seeded community qobuz appears before monochrome and avoids duplicate urls`() {
+        val seeded = SourceRegistry.sourcesForInit(emptyList(), forceJioSaavnOff = true, seedCommunityQobuz = true)
+        val qobuz = seeded.firstOrNull { it.id == SourceRegistry.QOBUZ_COMMUNITY_ID }
+        assertNotNull(qobuz)
+        assertEquals("https://qbz-api.fly.dev", qobuz!!.baseUrl)
+        assertTrue(qobuz.enabled)
+
+        val reseeded = SourceRegistry.sourcesForInit(seeded, forceJioSaavnOff = true, seedCommunityQobuz = true)
+        assertEquals(1, reseeded.count { it.baseUrl.contains("qbz-api.fly.dev", ignoreCase = true) })
+    }
+
+    @Test
+    fun `monochrome normalises millisecond durations and parses flac streaminfo headers`() {
+        assertEquals(195, MonochromeSource.parseDurationSeconds(195_692))
+        assertEquals(210, MonochromeSource.parseDurationSeconds(210))
+        assertNull(MonochromeSource.parseDurationSeconds(null))
+
+        // Build minimal 22-byte FLAC header encoding 48000 Hz (0x0BB80) and 24-bit (bps-1 = 23 = 0b10111).
+        val flacHeader = ByteArray(22)
+        flacHeader[0] = 'f'.code.toByte()
+        flacHeader[1] = 'L'.code.toByte()
+        flacHeader[2] = 'a'.code.toByte()
+        flacHeader[3] = 'C'.code.toByte()
+        // sr (20 bits) = 0x0BB80 -> byte18 = 0x0B, byte19 = 0xB8, byte20 upper nibble = 0x0.
+        // channel=2 (ch-1=1 -> 001 in bits 3..1), bps-1 = 23 (10111): bit4 in byte20 bit0 (=1), bits3..0 in byte21 upper nibble (0111 = 7).
+        flacHeader[18] = 0x0B
+        flacHeader[19] = 0xB8.toByte()
+        flacHeader[20] = 0x03 // (ch-1=1)<<1 | 1 = 0b0011
+        flacHeader[21] = 0x70 // (0111)<<4
+
+        val parsed = MonochromeSource.parseFlacStreamFormat(flacHeader)
+        assertNotNull(parsed)
+        assertEquals("flac", parsed!!.codec)
+        assertEquals(48_000, parsed.sampleRateHz)
+        assertEquals(24, parsed.bitDepth)
+        assertEquals(2304, parsed.kbps)
+
+        assertNull(MonochromeSource.parseFlacStreamFormat(byteArrayOf('R'.code.toByte(), 'I'.code.toByte(), 'F'.code.toByte(), 'F'.code.toByte())))
     }
 }

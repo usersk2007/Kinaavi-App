@@ -120,14 +120,21 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override val versionAlignmentInProgress get() = AppSettings.versionAlignmentInProgress
         override val waveformSeekbar get() = AppSettings.waveformSeekbar
         override val dolbyAtmos get() = AppSettings.dolbyAtmos
+        override val preferredStreamTier get() = AppSettings.preferredStreamTier
 
         override fun setLastPlayerScreen(value: LastPlayerScreen) = AppSettings.setLastPlayerScreen(value)
         override fun setLyricsOffsetMs(value: Int) = AppSettings.setLyricsOffsetMs(value)
-        override fun selectAudioFormat(dolbyAtmos: Boolean, quality: AudioQuality) {
+        override fun selectAudioFormat(
+            dolbyAtmos: Boolean,
+            quality: AudioQuality,
+            tierOverride: com.music.kinaavi.data.settings.StreamTierOverride,
+        ) {
             AppSettings.setDolbyAtmos(dolbyAtmos)
             AppSettings.setDolbyAtmosSpatialization(dolbyAtmos)
-            // Keep selected audio quality locked consistently across BOTH Wi-Fi and Mobile Data;
-            // only explicit per-network edits inside Settings diverge them.
+            AppSettings.setPreferredStreamTier(tierOverride)
+            AppSettings.manualFormatSwitchActive = true
+            // Keep selected audio quality locked consistently across BOTH Wi-Fi and Mobile Data
+            // so explicit resolution choices on the player never downgrade automatically.
             AppSettings.setAudioQualityWifi(quality)
             AppSettings.setAudioQualityCellular(quality)
         }

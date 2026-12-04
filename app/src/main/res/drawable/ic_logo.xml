@@ -4,66 +4,64 @@
     android:height="28dp"
     android:viewportWidth="1024"
     android:viewportHeight="1024">
-  <!-- Kinaavi Crystal Prism & Nautilus Resonance Emblem (Zero letters) -->
+  <!-- Kinaavi Kinetic Sonic Crest -->
   <group
       android:pivotX="512"
       android:pivotY="512"
       android:scaleX="0.88"
       android:scaleY="0.88">
-    <!-- Faceted Outer Prism Silhouette -->
+    <path
+        android:pathData="M240,210 C240,188 258,170 280,170 C302,170 320,188 320,210 L320,814 C320,836 302,854 280,854 C258,854 240,836 240,814 Z">
+      <aapt:attr name="android:fillColor">
+        <gradient
+            android:startX="240"
+            android:startY="170"
+            android:endX="320"
+            android:endY="854"
+            android:type="linear">
+          <item android:color="#2AF598" android:offset="0.0" />
+          <item android:color="#00D9F5" android:offset="1.0" />
+        </gradient>
+      </aapt:attr>
+    </path>
     <path
         android:fillColor="#00000000"
-        android:strokeWidth="34"
+        android:strokeWidth="76"
+        android:strokeLineCap="round"
         android:strokeLineJoin="round"
-        android:pathData="M512,96 L928,512 L512,928 L96,512 Z">
+        android:pathData="M372,512 C470,480 580,350 742,226">
       <aapt:attr name="android:strokeColor">
         <gradient
-            android:startX="160"
-            android:startY="160"
-            android:endX="864"
-            android:endY="864"
+            android:startX="372"
+            android:startY="512"
+            android:endX="742"
+            android:endY="226"
             android:type="linear">
           <item android:color="#38BDF8" android:offset="0.0" />
-          <item android:color="#C084FC" android:offset="0.5" />
-          <item android:color="#FBBF24" android:offset="1.0" />
+          <item android:color="#2AF598" android:offset="1.0" />
         </gradient>
       </aapt:attr>
     </path>
-    <!-- Inner Crystal Facet Lines -->
     <path
         android:fillColor="#00000000"
-        android:strokeColor="#80E0F2FE"
-        android:strokeWidth="16"
-        android:pathData="M512,96 L512,316 M512,708 L512,928 M96,512 L316,512 M708,512 L928,512" />
-    <!-- Nautilus Golden-Ratio Spiral Arc -->
-    <path
-        android:fillColor="#00000000"
-        android:strokeWidth="30"
+        android:strokeWidth="76"
         android:strokeLineCap="round"
-        android:pathData="M512,512 C512,478 548,468 564,496 C586,536 550,590 496,588 C424,585 384,508 416,440 C456,356 568,332 642,392 C730,464 736,608 648,694 C548,792 380,776 300,664">
+        android:strokeLineJoin="round"
+        android:pathData="M430,524 C540,564 646,668 758,808">
       <aapt:attr name="android:strokeColor">
         <gradient
-            android:startX="300"
-            android:startY="360"
-            android:endX="720"
-            android:endY="740"
+            android:startX="430"
+            android:startY="524"
+            android:endX="758"
+            android:endY="808"
             android:type="linear">
-          <item android:color="#FDE68A" android:offset="0.0" />
-          <item android:color="#38BDF8" android:offset="0.55" />
-          <item android:color="#E879F9" android:offset="1.0" />
+          <item android:color="#FFB86C" android:offset="0.0" />
+          <item android:color="#FF6B8B" android:offset="1.0" />
         </gradient>
       </aapt:attr>
     </path>
-    <!-- Orbital Resonance Ring -->
-    <path
-        android:fillColor="#00000000"
-        android:strokeColor="#CCF0ABFC"
-        android:strokeWidth="18"
-        android:strokeLineCap="round"
-        android:pathData="M244,582 C300,722 464,798 614,742 C764,686 838,522 778,378" />
-    <!-- Central Core Pearl -->
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M482,512 A30,30 0 1,0 542,512 A30,30 0 1,0 482,512 Z" />
+        android:pathData="M718,464 A48,48 0 1,0 814,464 A48,48 0 1,0 718,464 Z" />
   </group>
 </vector>

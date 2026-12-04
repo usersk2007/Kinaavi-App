@@ -553,8 +553,14 @@ object SourceResolver {
         // Thirteen seconds of a 143-second track played at the wrong bitrate,
         // and the seam then landed mid-song rather than near its start. Raced,
         // the same swap happens inside a second.
+        val manualSwitch = AppSettings.manualFormatSwitchActive
+        val candidates = if (manualSwitch) {
+            rankedAbove(youtube.configId, active)
+        } else {
+            rankedAbove(youtube.configId, active).filterNot { it.configId == servedBy }
+        }
         val (source, chosen) = bestAcross(
-            rankedAbove(youtube.configId, active).filterNot { it.configId == servedBy },
+            candidates,
             target,
             request,
             waitForAll = true,
@@ -876,12 +882,7 @@ object SourceResolver {
      * in the audio for nothing. 160 to 320 clears it; 128 to 192 does not.
      */
     internal fun worthSwapping(candidate: StreamFormat, playing: StreamFormat?): Boolean {
-        // Never away from an immersive mix. A FLAC is a better *copy* and a
-        // worse *mix* once Atmos is what the listener chose, and cutting one in
-        // over the other mid-song is a downgrade dressed as an upgrade.
-        // [QualityUpgrade.needsLosslessFollowUp] already treats Atmos as final,
-        // so this is the belt to that braces — it also covers the late answer
-        // that arrives from a pass started before the Atmos stream landed.
+        if (AppSettings.manualFormatSwitchActive) return true
         if (playing?.isDolbyAtmos == true && !candidate.isDolbyAtmos) return false
         if (candidate.isLossless == true || candidate.isDolbyAtmos) return true
         val gain = (candidate.kbps ?: return false) - (playing?.kbps ?: return false)

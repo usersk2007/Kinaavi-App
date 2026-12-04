@@ -321,11 +321,17 @@ interface PlayerSettingsSource {
     val versionAlignmentInProgress: StateFlow<Boolean>
     val dolbyAtmos: StateFlow<Boolean>
     val waveformSeekbar: StateFlow<Boolean> get() = defaultWaveformSeekbar
+    val preferredStreamTier: StateFlow<com.music.kinaavi.data.settings.StreamTierOverride>
+        get() = defaultPreferredStreamTier
 
     fun setLastPlayerScreen(value: LastPlayerScreen)
     fun setLyricsOffsetMs(value: Int)
-    /** Selects Dolby Atmos + preferred [AudioQuality] tier from the format sheet. */
-    fun selectAudioFormat(dolbyAtmos: Boolean, quality: AudioQuality) = Unit
+    /** Selects Dolby Atmos + preferred [AudioQuality] + explicit stream tier from the format sheet. */
+    fun selectAudioFormat(
+        dolbyAtmos: Boolean,
+        quality: AudioQuality,
+        tierOverride: com.music.kinaavi.data.settings.StreamTierOverride = com.music.kinaavi.data.settings.StreamTierOverride.AUTO,
+    ) = Unit
     /** Whether the mix popup is up, so the host lays out [smartMixPreview] for it. */
     fun setMixViewOpen(open: Boolean)
 }
@@ -336,6 +342,8 @@ internal val PlayerSettings: PlayerSettingsSource
 
 private val defaultAutoMixArtwork: StateFlow<AutoMixArtworkPreferences> = MutableStateFlow(AutoMixArtworkPreferences())
 private val defaultWaveformSeekbar: StateFlow<Boolean> = MutableStateFlow(false)
+private val defaultPreferredStreamTier: StateFlow<com.music.kinaavi.data.settings.StreamTierOverride> =
+    MutableStateFlow(com.music.kinaavi.data.settings.StreamTierOverride.AUTO)
 
 /** The lyric offset sheet's range, in milliseconds either way. */
 const val MIN_LYRICS_OFFSET_MS = -5_000

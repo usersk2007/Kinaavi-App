@@ -5,6 +5,9 @@ import com.music.kinaavi.data.model.HomeShelf
 import com.music.kinaavi.data.model.ShelfItem
 import com.music.kinaavi.data.model.Song
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
@@ -60,36 +63,45 @@ object PodcastClient {
     }
 
     suspend fun loadPodcastShelves(): List<HomeShelf> = withContext(Dispatchers.IO) {
-        val tamilQueries = listOf(
-            "tamil podcast",
-            "naallanaa murukku",
-            "vocal oli",
-            "kadhai osai",
-            "schumy vanna kaviyangal",
-        )
-        val indiaTrendingQueries = listOf(
-            "the ranveer show",
-            "stories of mahabharata",
-            "indian podcast technology history",
-        )
+        coroutineScope {
+            val tamilQueries = listOf(
+                "tamil podcast",
+                "tamil stories",
+                "tamil cinema music",
+                "naallanaa murukku",
+                "vocal oli",
+                "kadhai osai",
+                "schumy vanna kaviyangal",
+                "tamil tech podcast",
+            )
+            val musicAndCultureQueries = listOf(
+                "a r rahman music podcast",
+                "indian music history",
+                "spotify tamil",
+                "the ranveer show",
+                "stories of mahabharata",
+                "science tech india podcast",
+            )
 
-        val tamilShows = tamilQueries
-            .flatMap { searchItunesPodcasts(it, limit = 8) }
-            .distinctBy { it.id }
-            .take(16)
+            val tamilDeferred = tamilQueries.map { q -> async { searchItunesPodcasts(q, limit = 10) } }
+            val trendDeferred = musicAndCultureQueries.map { q -> async { searchItunesPodcasts(q, limit = 10) } }
 
-        val trendingShows = indiaTrendingQueries
-            .flatMap { searchItunesPodcasts(it, limit = 8) }
-            .filterNot { show -> tamilShows.any { it.id == show.id } }
-            .distinctBy { it.id }
-            .take(16)
+            val tamilShows = tamilDeferred.awaitAll().flatten()
+                .distinctBy { it.id }
+                .take(28)
 
-        buildList {
-            if (tamilShows.isNotEmpty()) {
-                add(HomeShelf(title = "Tamil & Regional Podcasts", items = tamilShows.map(::toShelfItem)))
-            }
-            if (trendingShows.isNotEmpty()) {
-                add(HomeShelf(title = "Top Story & Talk Podcasts", items = trendingShows.map(::toShelfItem)))
+            val trendingShows = trendDeferred.awaitAll().flatten()
+                .filterNot { show -> tamilShows.any { it.id == show.id } }
+                .distinctBy { it.id }
+                .take(28)
+
+            buildList {
+                if (tamilShows.isNotEmpty()) {
+                    add(HomeShelf(title = "Tamil & Regional Podcasts", items = tamilShows.map(::toShelfItem)))
+                }
+                if (trendingShows.isNotEmpty()) {
+                    add(HomeShelf(title = "Music, Tech & Story Podcasts", items = trendingShows.map(::toShelfItem)))
+                }
             }
         }
     }

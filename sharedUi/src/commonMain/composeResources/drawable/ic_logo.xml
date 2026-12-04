@@ -3,32 +3,31 @@
     android:height="28dp"
     android:viewportWidth="1024"
     android:viewportHeight="1024">
-  <!-- Monochrome / Tintable Crystal Prism + Nautilus Resonance Mark -->
+  <!-- Tintable Monochrome Kinaavi Kinetic Sonic Crest -->
   <group
       android:pivotX="512"
       android:pivotY="512"
-      android:scaleX="0.86"
-      android:scaleY="0.86">
-    <path
-        android:fillColor="#00000000"
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="44"
-        android:strokeLineJoin="round"
-        android:pathData="M512,102 L922,512 L512,922 L102,512 Z" />
-    <path
-        android:fillColor="#00000000"
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="34"
-        android:strokeLineCap="round"
-        android:pathData="M512,512 C512,478 548,468 564,496 C586,536 550,590 496,588 C424,585 384,508 416,440 C456,356 568,332 642,392 C730,464 736,608 648,694 C548,792 380,776 300,664" />
-    <path
-        android:fillColor="#00000000"
-        android:strokeColor="#88FFFFFF"
-        android:strokeWidth="22"
-        android:strokeLineCap="round"
-        android:pathData="M244,582 C300,722 464,798 614,742" />
+      android:scaleX="0.88"
+      android:scaleY="0.88">
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M476,512 A36,36 0 1,0 548,512 A36,36 0 1,0 476,512 Z" />
+        android:pathData="M240,210 C240,188 258,170 280,170 C302,170 320,188 320,210 L320,814 C320,836 302,854 280,854 C258,854 240,836 240,814 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="78"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M372,512 C470,480 580,350 742,226" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#B8FFFFFF"
+        android:strokeWidth="78"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M430,524 C540,564 646,668 758,808" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M718,464 A48,48 0 1,0 814,464 A48,48 0 1,0 718,464 Z" />
   </group>
 </vector>

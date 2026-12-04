@@ -720,6 +720,7 @@ object AppSettings {
 
     // ---- Background Customization & Smart Streaming Preload ----
     val appBackgroundStyle = MutableStateFlow(AppBackgroundStyle.PRISM_AURORA)
+    val aiAccentSeedHex = MutableStateFlow<Long?>(null)
     val customBackgroundUri = MutableStateFlow("")
     val backgroundDimPercent = MutableStateFlow(55)
     val preloadTrackCount = MutableStateFlow(1)
@@ -727,6 +728,9 @@ object AppSettings {
     val waveformSeekbar = MutableStateFlow(false)
     val voiceChangerMode = MutableStateFlow(VoiceChangerMode.OFF)
     val voiceDepthSemitones = MutableStateFlow(0f)
+    val preferredStreamTier = MutableStateFlow(StreamTierOverride.AUTO)
+    @Volatile
+    var manualFormatSwitchActive = false
 
     fun effectiveVoicePitchRatio(): Float {
         val totalSemitones = (voiceChangerMode.value.baseSemitones + voiceDepthSemitones.value)
@@ -1353,6 +1357,11 @@ object AppSettings {
                 prefs.getString(KEY_APP_BACKGROUND_STYLE, null) ?: AppBackgroundStyle.PRISM_AURORA.name,
             )
         }.getOrDefault(AppBackgroundStyle.PRISM_AURORA)
+        aiAccentSeedHex.value = if (prefs.contains(KEY_AI_ACCENT_SEED_HEX)) {
+            prefs.getLong(KEY_AI_ACCENT_SEED_HEX, 0L).takeIf { it != 0L }
+        } else {
+            null
+        }
         customBackgroundUri.value = prefs.getString(KEY_CUSTOM_BACKGROUND_URI, "").orEmpty()
         backgroundDimPercent.value = prefs.getInt(KEY_BACKGROUND_DIM_PERCENT, 55).coerceIn(15, 90)
         preloadTrackCount.value = prefs.getInt(KEY_PRELOAD_TRACK_COUNT, 1).coerceIn(0, 3)
@@ -1361,6 +1370,11 @@ object AppSettings {
             VoiceChangerMode.valueOf(prefs.getString(KEY_VOICE_CHANGER_MODE, null) ?: VoiceChangerMode.OFF.name)
         }.getOrDefault(VoiceChangerMode.OFF)
         voiceDepthSemitones.value = prefs.getFloat(KEY_VOICE_DEPTH_SEMITONES, 0f).coerceIn(-4f, 4f)
+        preferredStreamTier.value = runCatching {
+            StreamTierOverride.valueOf(
+                prefs.getString(KEY_PREFERRED_STREAM_TIER, null) ?: StreamTierOverride.AUTO.name,
+            )
+        }.getOrDefault(StreamTierOverride.AUTO)
     }
 
     /**
@@ -1907,6 +1921,14 @@ object AppSettings {
         prefs.edit().putString(KEY_APP_BACKGROUND_STYLE, value.name).apply()
     }
 
+    fun setAiAccentSeedHex(value: Long?) {
+        aiAccentSeedHex.value = value
+        prefs.edit().apply {
+            if (value != null && value != 0L) putLong(KEY_AI_ACCENT_SEED_HEX, value)
+            else remove(KEY_AI_ACCENT_SEED_HEX)
+        }.apply()
+    }
+
     fun setCustomBackgroundUri(value: String) {
         customBackgroundUri.value = value
         prefs.edit().putString(KEY_CUSTOM_BACKGROUND_URI, value).apply()
@@ -1928,6 +1950,13 @@ object AppSettings {
     fun setWaveformSeekbar(value: Boolean) {
         waveformSeekbar.value = false
         prefs.edit().putBoolean(KEY_WAVEFORM_SEEKBAR, false).apply()
+    }
+
+    fun setPreferredStreamTier(tier: StreamTierOverride) {
+        preferredStreamTier.value = tier
+        if (::prefs.isInitialized) {
+            prefs.edit().putString(KEY_PREFERRED_STREAM_TIER, tier.name).apply()
+        }
     }
 
     fun setVoiceChangerMode(mode: VoiceChangerMode) {
@@ -2847,12 +2876,14 @@ object AppSettings {
     private const val KEY_AI_BACKGROUND_WAKE = "ai_background_wake"
     private const val KEY_PREFERRED_MOOD_LANGUAGE = "preferred_mood_language"
     private const val KEY_APP_BACKGROUND_STYLE = "app_background_style"
+    private const val KEY_AI_ACCENT_SEED_HEX = "ai_accent_seed_hex"
     private const val KEY_CUSTOM_BACKGROUND_URI = "custom_background_uri"
     private const val KEY_BACKGROUND_DIM_PERCENT = "background_dim_percent"
     private const val KEY_PRELOAD_TRACK_COUNT = "preload_track_count"
     private const val KEY_WAVEFORM_SEEKBAR = "waveform_seekbar"
     private const val KEY_VOICE_CHANGER_MODE = "voice_changer_mode"
     private const val KEY_VOICE_DEPTH_SEMITONES = "voice_depth_semitones"
+    private const val KEY_PREFERRED_STREAM_TIER = "preferred_stream_tier"
 }
 
 

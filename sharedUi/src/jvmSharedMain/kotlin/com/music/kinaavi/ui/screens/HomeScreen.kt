@@ -392,7 +392,12 @@ private fun RecentTrackRow(
     isCurrent: Boolean,
     isPlaying: Boolean,
 ) {
-    val capsuleShape = RoundedCornerShape(14.dp)
+    val capsuleShape = RoundedCornerShape(
+        topStart = 18.dp,
+        topEnd = 8.dp,
+        bottomStart = 8.dp,
+        bottomEnd = 18.dp,
+    )
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -506,7 +511,12 @@ private fun HomeTitle(
 ) {
     val style = MaterialTheme.typography.displayLarge
     val logoHeight = with(LocalDensity.current) { (style.fontSize * LOGO_TO_FONT).toDp() }
-    val bannerShape = RoundedCornerShape(22.dp)
+    val bannerShape = RoundedCornerShape(
+        topStart = 26.dp,
+        topEnd = 12.dp,
+        bottomStart = 12.dp,
+        bottomEnd = 26.dp,
+    )
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -515,9 +525,9 @@ private fun HomeTitle(
             .background(
                 Brush.horizontalGradient(
                     listOf(
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
-                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.52f),
-                        MaterialTheme.colorScheme.tertiary.copy(alpha = 0.12f),
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.56f),
+                        MaterialTheme.colorScheme.secondary.copy(alpha = 0.12f),
                     ),
                 ),
             )
@@ -525,8 +535,8 @@ private fun HomeTitle(
                 width = 0.9.dp,
                 brush = Brush.linearGradient(
                     listOf(
-                        Color.White.copy(alpha = 0.24f),
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
+                        Color.White.copy(alpha = 0.16f),
                     ),
                 ),
                 shape = bannerShape,
@@ -534,25 +544,46 @@ private fun HomeTitle(
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
+        androidx.compose.foundation.Image(
             painter = painterResource(Res.drawable.ic_logo),
             contentDescription = "Kinaavi",
-            tint = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier
-                .size(logoHeight * 0.85f)
+                .size(logoHeight * 0.92f)
                 .padding(end = 10.dp),
         )
         Column(modifier = Modifier.weight(1f)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = "KINAAVI",
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 1.6.sp,
+                    ),
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
+                        .border(0.7.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.42f), CircleShape)
+                        .padding(horizontal = 7.dp, vertical = 2.dp),
+                ) {
+                    Text(
+                        text = "24-BIT HI-RES",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.6.sp,
+                        ),
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
             Text(
-                text = "Kinaavi",
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.3).sp,
-                ),
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-            Text(
-                text = "Liquid Glass Studio · Spatial Hi-Res",
+                text = "Kinetic Sonic Console · Spatial Studio",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -996,7 +1027,12 @@ fun VideoShelfCard(
     subtitleColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     placeholderColor: Color = MaterialTheme.colorScheme.surfaceVariant,
 ) {
-    val frameShape = RoundedCornerShape(18.dp)
+    val frameShape = RoundedCornerShape(
+        topStart = 24.dp,
+        topEnd = 8.dp,
+        bottomStart = 8.dp,
+        bottomEnd = 24.dp,
+    )
     Column(
         modifier = modifier
             .clip(frameShape)
@@ -1006,7 +1042,12 @@ fun VideoShelfCard(
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .contextClick(onLongPress),
     ) {
-        val videoShape = RoundedCornerShape(18.dp)
+        val videoShape = RoundedCornerShape(
+            topStart = 18.dp,
+            topEnd = 6.dp,
+            bottomStart = 6.dp,
+            bottomEnd = 18.dp,
+        )
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1176,7 +1217,12 @@ internal fun ShelfCard(
     isCurrent: Boolean = false,
     isPlaying: Boolean = false,
 ) {
-    val frameShape = RoundedCornerShape(18.dp)
+    val frameShape = RoundedCornerShape(
+        topStart = 24.dp,
+        topEnd = 8.dp,
+        bottomStart = 8.dp,
+        bottomEnd = 24.dp,
+    )
     Column(
         modifier = modifier
             .clip(frameShape)
@@ -1213,7 +1259,12 @@ internal fun ShelfCard(
                 icon = Icons.Rounded.Storage,
             )
             else -> {
-                val cardShape = RoundedCornerShape(18.dp)
+                val cardShape = RoundedCornerShape(
+                    topStart = 18.dp,
+                    topEnd = 6.dp,
+                    bottomStart = 6.dp,
+                    bottomEnd = 18.dp,
+                )
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()

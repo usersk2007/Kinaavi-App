@@ -36,6 +36,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.kinaavi.data.NerdStats
 import com.music.kinaavi.data.model.Song
 import com.music.kinaavi.data.settings.AudioQuality
+import com.music.kinaavi.data.settings.StreamTierOverride
 import com.music.kinaavi.sharedui.resources.Res
 import com.music.kinaavi.sharedui.resources.ic_dolby_atmos
 import com.music.kinaavi.sharedui.resources.ic_lossless
@@ -82,6 +83,7 @@ internal fun AudioFormatSheet(
     val haptics = rememberHaptics()
     val nerdStats by NerdStats.current.collectAsStateWithLifecycle()
     val dolbyAtmosPref by PlayerSettings.dolbyAtmos.collectAsStateWithLifecycle()
+    val tierOverride by PlayerSettings.preferredStreamTier.collectAsStateWithLifecycle()
 
     PlayerDrawer(
         hazeState = hazeState,
@@ -103,9 +105,9 @@ internal fun AudioFormatSheet(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        text = "Currently Playing",
+                        text = "Currently Playing (${nerdStats?.sourceName ?: "YouTube"})",
                         style = MaterialTheme.typography.labelSmall,
-                        color = Color.White.copy(alpha = 0.6f),
+                        color = Color.White.copy(alpha = 0.65f),
                     )
                     Text(
                         text = formatStats(nerdStats),
@@ -123,11 +125,11 @@ internal fun AudioFormatSheet(
             AudioFormatRow(
                 title = "Dolby Atmos / Spatial Audio",
                 subtitle = if (dolbyAtmosPref && nerdStats?.isDolbyAtmos != true) {
-                    "Binaural Spatial Engine active · Native E-AC-3 JOC preferred"
+                    "Spatial Binaural DSP active · Native E-AC-3 JOC preferred if available"
                 } else {
-                    "E-AC-3 JOC · Immersive 3D soundfield with binaural spatializer"
+                    "E-AC-3 JOC · Immersive 3D soundfield"
                 },
-                active = nerdStats?.isDolbyAtmos == true,
+                active = tierOverride == StreamTierOverride.DOLBY_ATMOS || nerdStats?.isDolbyAtmos == true,
                 icon = null,
                 iconPainter = {
                     Icon(
@@ -139,17 +141,22 @@ internal fun AudioFormatSheet(
                 },
                 onSelect = {
                     haptics.play(Haptic.Select)
-                    PlayerSettings.selectAudioFormat(dolbyAtmos = true, quality = AudioQuality.LOSSLESS)
+                    PlayerSettings.selectAudioFormat(
+                        dolbyAtmos = true,
+                        quality = AudioQuality.LOSSLESS,
+                        tierOverride = StreamTierOverride.DOLBY_ATMOS,
+                    )
                     onUpgradeQuality?.invoke()
                     onDismiss()
                 },
             )
 
-            // Hi-Res Lossless Option
+            // Hi-Res Lossless 24-bit Option
             AudioFormatRow(
-                title = "Hi-Res Lossless",
-                subtitle = "FLAC 24-bit / 96–192 kHz · Studio Master Audio",
-                active = nerdStats?.isHiRes == true && nerdStats?.isDolbyAtmos != true,
+                title = "Hi-Res Studio FLAC (24-bit)",
+                subtitle = "24-bit / 48–192 kHz FLAC · Qobuz & Monochrome",
+                active = tierOverride == StreamTierOverride.HI_RES_24 ||
+                    (tierOverride == StreamTierOverride.AUTO && nerdStats?.isHiRes == true && nerdStats?.isDolbyAtmos != true),
                 icon = null,
                 iconPainter = {
                     Icon(
@@ -161,17 +168,22 @@ internal fun AudioFormatSheet(
                 },
                 onSelect = {
                     haptics.play(Haptic.Select)
-                    PlayerSettings.selectAudioFormat(dolbyAtmos = false, quality = AudioQuality.LOSSLESS)
+                    PlayerSettings.selectAudioFormat(
+                        dolbyAtmos = false,
+                        quality = AudioQuality.LOSSLESS,
+                        tierOverride = StreamTierOverride.HI_RES_24,
+                    )
                     onUpgradeQuality?.invoke()
                     onDismiss()
                 },
             )
 
-            // Lossless Option
+            // Lossless CD 16-bit Option
             AudioFormatRow(
-                title = "Lossless (CD Quality)",
-                subtitle = "FLAC 16-bit / 44.1 kHz · Bit-exact audio",
-                active = nerdStats?.isLossless == true && nerdStats?.isHiRes != true && nerdStats?.isDolbyAtmos != true,
+                title = "Lossless CD FLAC (16-bit)",
+                subtitle = "16-bit / 44.1 kHz FLAC · Exact bit-level stream",
+                active = tierOverride == StreamTierOverride.LOSSLESS_16 ||
+                    (tierOverride == StreamTierOverride.AUTO && nerdStats?.isLossless == true && nerdStats?.isHiRes != true && nerdStats?.isDolbyAtmos != true),
                 icon = null,
                 iconPainter = {
                     Icon(
@@ -183,22 +195,30 @@ internal fun AudioFormatSheet(
                 },
                 onSelect = {
                     haptics.play(Haptic.Select)
-                    PlayerSettings.selectAudioFormat(dolbyAtmos = false, quality = AudioQuality.LOSSLESS)
+                    PlayerSettings.selectAudioFormat(
+                        dolbyAtmos = false,
+                        quality = AudioQuality.LOSSLESS,
+                        tierOverride = StreamTierOverride.LOSSLESS_16,
+                    )
                     onUpgradeQuality?.invoke()
                     onDismiss()
                 },
             )
 
-            // High Quality AAC
+            // High Quality 320 kbps
             AudioFormatRow(
-                title = "High Quality",
-                subtitle = "AAC 320 kbps · High efficiency stream",
-                active = nerdStats?.isHiQuality == true,
+                title = "High Quality (320 kbps)",
+                subtitle = "MP3 / AAC 320 kbps · Qobuz & Addons",
+                active = tierOverride == StreamTierOverride.HIGH_320 || nerdStats?.isHiQuality == true,
                 icon = Icons.Rounded.Headphones,
                 iconPainter = null,
                 onSelect = {
                     haptics.play(Haptic.Select)
-                    PlayerSettings.selectAudioFormat(dolbyAtmos = false, quality = AudioQuality.HIGH)
+                    PlayerSettings.selectAudioFormat(
+                        dolbyAtmos = false,
+                        quality = AudioQuality.HIGH,
+                        tierOverride = StreamTierOverride.HIGH_320,
+                    )
                     onUpgradeQuality?.invoke()
                     onDismiss()
                 },
@@ -206,14 +226,19 @@ internal fun AudioFormatSheet(
 
             // Standard Opus
             AudioFormatRow(
-                title = "Standard (YouTube Audio)",
-                subtitle = "Opus 48 kHz / 160 kbps",
-                active = nerdStats?.isLossless != true && nerdStats?.isDolbyAtmos != true && nerdStats?.isHiQuality != true,
+                title = "Standard (YouTube Opus)",
+                subtitle = "Opus 48 kHz / ~160 kbps · Direct YouTube stream",
+                active = tierOverride == StreamTierOverride.STANDARD_OPUS ||
+                    (tierOverride == StreamTierOverride.AUTO && nerdStats?.isLossless != true && nerdStats?.isDolbyAtmos != true && nerdStats?.isHiQuality != true),
                 icon = Icons.Rounded.MusicNote,
                 iconPainter = null,
                 onSelect = {
                     haptics.play(Haptic.Select)
-                    PlayerSettings.selectAudioFormat(dolbyAtmos = false, quality = AudioQuality.MEDIUM)
+                    PlayerSettings.selectAudioFormat(
+                        dolbyAtmos = false,
+                        quality = AudioQuality.MEDIUM,
+                        tierOverride = StreamTierOverride.STANDARD_OPUS,
+                    )
                     onRevertToOriginal?.invoke()
                     onDismiss()
                 },

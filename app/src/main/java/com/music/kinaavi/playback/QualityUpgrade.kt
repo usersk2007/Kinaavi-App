@@ -373,7 +373,10 @@ object QualityUpgrade {
         val wantsAtmosUpgrade = mediaId in handAsked &&
             com.music.kinaavi.data.settings.AppSettings.dolbyAtmos.value &&
             !NerdStats.isDolbyAtmosMime(playingMime)
-        if (NerdStats.isDolbyAtmosMime(playingMime) || (NerdStats.isLosslessMime(playingMime) && !wantsAtmosUpgrade)) {
+        val explicitManualSwitch = com.music.kinaavi.data.settings.AppSettings.manualFormatSwitchActive
+        if (!explicitManualSwitch &&
+            (NerdStats.isDolbyAtmosMime(playingMime) || (NerdStats.isLosslessMime(playingMime) && !wantsAtmosUpgrade))
+        ) {
             asked += mediaId
             // The codec is named because this line is a dead end — the track is
             // in [asked] by now and will never be offered an upgrade again — and
@@ -531,6 +534,7 @@ object QualityUpgrade {
                 answered = true
             }
         } finally {
+            com.music.kinaavi.data.settings.AppSettings.manualFormatSwitchActive = false
             if (answered) {
                 // The question has now been asked, whatever the answer. Leaving
                 // it pending would re-run the whole search on every pause and
@@ -713,6 +717,16 @@ object QualityUpgrade {
      */
     fun askByHand(mediaId: String) {
         handAsked += mediaId
+        asked -= mediaId
+        refused -= mediaId
+    }
+
+    /** Clears settled upgrade barriers when the listener picks a new quality tier explicitly. */
+    fun shelveForManualSwitch(mediaId: String) {
+        forced.remove(mediaId)
+        followUps.remove(mediaId)?.let { prev ->
+            pending.putIfAbsent(mediaId, prev)
+        }
         asked -= mediaId
         refused -= mediaId
     }

@@ -64,6 +64,23 @@ object AppUpdateChecker {
     @Volatile
     private var downloadCancelled = false
 
+    @Volatile
+    private var pendingInstallFile: File? = null
+
+    fun consumePendingInstall(context: Context) {
+        val pending = pendingInstallFile ?: return
+        if (!pending.exists()) {
+            pendingInstallFile = null
+            return
+        }
+        val permitted = Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
+            context.packageManager.canRequestPackageInstalls()
+        if (permitted) {
+            pendingInstallFile = null
+            installApk(context, pending)
+        }
+    }
+
     suspend fun check(force: Boolean = false): UpdateInfo? = withContext(Dispatchers.IO) {
         runCatching {
             val request = Request.Builder().url(LATEST_RELEASE_URL).build()
@@ -221,6 +238,7 @@ object AppUpdateChecker {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
             !context.packageManager.canRequestPackageInstalls()
         ) {
+            pendingInstallFile = file
             val permissionIntent = Intent(
                 android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                 Uri.parse("package:${context.packageName}"),
@@ -228,12 +246,21 @@ object AppUpdateChecker {
             val launchedSettings = runCatching { context.startActivity(permissionIntent) }.isSuccess
             if (launchedSettings) return
         }
+        pendingInstallFile = null
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        @Suppress("DEPRECATION")
+        val installIntent = Intent(Intent.ACTION_INSTALL_PACKAGE).apply {
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            putExtra(Intent.EXTRA_NOT_UNKNOWN_SOURCE, true)
+            putExtra(Intent.EXTRA_RETURN_RESULT, true)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
         val viewApk = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, "application/vnd.android.package-archive")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        val opened = runCatching { context.startActivity(viewApk) }.isSuccess
+        val opened = runCatching { context.startActivity(installIntent) }.isSuccess ||
+            runCatching { context.startActivity(viewApk) }.isSuccess
         if (!opened) {
             val fallbackUrl = _available.value?.apkUrl ?: _available.value?.releaseUrl
             if (!fallbackUrl.isNullOrBlank()) {

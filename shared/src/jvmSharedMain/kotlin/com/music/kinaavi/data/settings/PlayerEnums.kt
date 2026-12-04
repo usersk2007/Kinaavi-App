@@ -45,3 +45,13 @@ enum class LastPlayerScreen {
     LYRICS,
     QUEUE,
 }
+
+/** Explicit stream quality override chosen by the user on the Now Playing screen. */
+enum class StreamTierOverride {
+    AUTO,
+    DOLBY_ATMOS,
+    HI_RES_24,
+    LOSSLESS_16,
+    HIGH_320,
+    STANDARD_OPUS,
+}

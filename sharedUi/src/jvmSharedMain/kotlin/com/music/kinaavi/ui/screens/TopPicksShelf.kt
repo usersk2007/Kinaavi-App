@@ -136,16 +136,21 @@ import kotlin.math.sin
  * card leaves composition.
  */
 
-/** Width over height: Kinaavi wide Horizon Prism spotlight card. */
-private const val TOP_PICK_RATIO = 1.42f
+/** Width over height: Kinaavi wide Kinetic Panorama spotlight card. */
+private const val TOP_PICK_RATIO = 1.60f
 
 /** Share of the row a card takes, keeping the next prism stage peeking in. */
-private const val TOP_PICK_FRACTION = 0.86f
+private const val TOP_PICK_FRACTION = 0.88f
 
 /** Held back on a tablet so a hero card reads as a balanced stage card. */
-private val TOP_PICK_MAX_WIDTH = 380.dp
+private val TOP_PICK_MAX_WIDTH = 400.dp
 
-private val TopPickShape = RoundedCornerShape(26.dp)
+private val TopPickShape = RoundedCornerShape(
+    topStart = 32.dp,
+    topEnd = 10.dp,
+    bottomStart = 10.dp,
+    bottomEnd = 32.dp,
+)
 
 private fun topPickWidth(available: Dp): Dp = minOf(available * TOP_PICK_FRACTION, TOP_PICK_MAX_WIDTH)
 
@@ -1664,36 +1669,48 @@ private fun spiral(path: Path, f: Frame) {
 @Composable
 internal fun FindYourMoodShelf(onClick: (TopPickMood, String) -> Unit, onShowAll: () -> Unit) {
     val rowState = rememberLazyListState()
+    val moodPairs = remember { TopPickMood.entries.filter { it.isCoreMood }.chunked(2) }
     Column(Modifier.padding(bottom = 26.dp)) {
         SectionHeader(stringResource(Res.string.find_your_mood), onShowAll = onShowAll)
         ShelfRow(
             contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
             state = rowState,
         ) {
-            items(TopPickMood.entries.filter { it.isCoreMood }, key = { it.name }) { mood ->
-                MoodCapsuleTile(mood, onClick)
+            items(moodPairs, key = { pair -> pair.first().name }) { pair ->
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    pair.forEach { mood ->
+                        MoodCapsuleTile(mood, onClick)
+                    }
+                }
             }
         }
     }
 }
 
-/** Wide Liquid Glass horizontal pill tile for Home's Find Your Mood strip. */
+/** Staggered diagonal-cut Sonic Matrix mood tile for Home's 2-row mood grid. */
 @Composable
 private fun MoodCapsuleTile(mood: TopPickMood, onClick: (TopPickMood, String) -> Unit) {
     val title = stringResource(mood.titleRes())
     val style = mood.style()
-    val capsuleShape = RoundedCornerShape(22.dp)
+    val capsuleShape = RoundedCornerShape(
+        topStart = 20.dp,
+        topEnd = 8.dp,
+        bottomStart = 8.dp,
+        bottomEnd = 20.dp,
+    )
     Row(
         modifier = Modifier
-            .width(172.dp)
-            .height(74.dp)
+            .width(166.dp)
+            .height(60.dp)
             .clip(capsuleShape)
             .background(
                 Brush.horizontalGradient(
                     listOf(
-                        style.background.copy(alpha = 0.26f),
-                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f),
+                        style.background.copy(alpha = 0.30f),
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.46f),
                     ),
                 ),
             )
@@ -1701,21 +1718,28 @@ private fun MoodCapsuleTile(mood: TopPickMood, onClick: (TopPickMood, String) ->
                 width = 0.9.dp,
                 brush = Brush.linearGradient(
                     listOf(
-                        style.stroke.copy(alpha = 0.56f),
-                        Color.White.copy(alpha = 0.16f),
+                        style.stroke.copy(alpha = 0.62f),
+                        Color.White.copy(alpha = 0.14f),
                     ),
                 ),
                 shape = capsuleShape,
             )
             .clickable { onClick(mood, title) }
-            .padding(horizontal = 10.dp, vertical = 10.dp),
+            .padding(horizontal = 9.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Box(
             modifier = Modifier
-                .size(52.dp)
-                .clip(RoundedCornerShape(15.dp)),
+                .size(44.dp)
+                .clip(
+                    RoundedCornerShape(
+                        topStart = 14.dp,
+                        topEnd = 6.dp,
+                        bottomStart = 6.dp,
+                        bottomEnd = 14.dp,
+                    ),
+                ),
         ) {
             MoodArt(mood, style, Modifier.fillMaxSize(), square = true, still = true)
         }

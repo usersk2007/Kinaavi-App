@@ -90,6 +90,7 @@ import androidx.appcompat.app.AppCompatDelegate
 import com.music.kinaavi.data.lyrics.translationLanguageName
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -505,10 +506,60 @@ fun SettingsScreen(
                 onQueryChange = { searchQuery = it },
                 onSubmit = {},
                 placeholder = stringResource(R.string.settings_search_hint),
-                modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 4.dp),
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
             )
 
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(start = 20.dp, end = 20.dp, bottom = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FilterChip(
+                    selected = searchQuery.isBlank(),
+                    onClick = { searchQuery = "" },
+                    label = { Text("All", maxLines = 1, softWrap = false) },
+                )
+                FilterChip(
+                    selected = false,
+                    onClick = onSources,
+                    label = { Text("Add-ons", maxLines = 1, softWrap = false) },
+                )
+                FilterChip(
+                    selected = false,
+                    onClick = { onOpenSection(SettingsCategory.PLAYBACK) },
+                    label = { Text("Audio", maxLines = 1, softWrap = false) },
+                )
+                FilterChip(
+                    selected = false,
+                    onClick = { onOpenSection(SettingsCategory.APPEARANCE) },
+                    label = { Text("Appearance", maxLines = 1, softWrap = false) },
+                )
+                FilterChip(
+                    selected = false,
+                    onClick = { onOpenSection(SettingsCategory.VOICE_AI) },
+                    label = { Text("Voice AI", maxLines = 1, softWrap = false) },
+                )
+                FilterChip(
+                    selected = false,
+                    onClick = { onOpenSection(SettingsCategory.DOWNLOADS) },
+                    label = { Text("Downloads", maxLines = 1, softWrap = false) },
+                )
+            }
+
             SearchableSettingsGroup(search) {
+                val addonCount = com.music.kinaavi.data.sources.SourceRegistry.configs.collectAsStateWithLifecycle()
+                    .value.count { it.kind.isUserAdded && it.enabled && it.isComplete }
+                row("Add-ons & Hi-Res Servers", "addon", "qobuz", "monochrome", "tido", "flac", "server", "plugins") {
+                    SettingsRow(
+                        icon = SfIcons.Extension,
+                        title = "Add-ons & Hi-Res Servers",
+                        subtitle = "Qobuz 24-bit FLAC, Tido, Monochrome, Navidrome, WebDAV & SMB",
+                        badge = if (addonCount > 0) "$addonCount active" else "Setup",
+                        onClick = onSources,
+                    )
+                }
                 val accountTitle = stringResource(R.string.account_integrations)
                 // What the row opens is the scrobbling screen, so the services it
                 // signs into are worth typing at this field even though none of
@@ -1115,10 +1166,20 @@ fun SettingsScreen(
             listOf("pure", "oled", "deep", "midnight").any { it in lower } -> 78
             else -> 54
         }
+        val targetAccentHex = when {
+            listOf("sunset", "crimson", "red", "tamil", "dusk").any { it in lower } -> 0xFFFF8A5BL
+            listOf("gold", "amber", "warm", "retro", "vinyl").any { it in lower } -> 0xFFFFB86CL
+            listOf("ocean", "teal", "deep", "blue", "sea", "rain").any { it in lower } -> 0xFF38BDF8L
+            listOf("rose", "violet", "purple", "velvet", "amethyst", "pink").any { it in lower } -> 0xFFD977FFL
+            listOf("mono", "minimal", "pure", "clean", "oled").any { it in lower } ->
+                if (targetMode == ThemeMode.LIGHT) 0xFF008A5BL else 0xFFE2F5EEL
+            else -> 0xFF2AF598L
+        }
         AppSettings.setThemeMode(targetMode)
         AppSettings.setAppBackgroundStyle(targetBg)
         AppSettings.setAppFont(targetFont)
         AppSettings.setBackgroundDimPercent(targetDim)
+        AppSettings.setAiAccentSeedHex(targetAccentHex)
         if (liquidGlassSupported) AppSettings.setLiquidGlass(true)
         aiThemeStatus = "${targetBg.label} · ${targetFont.name.lowercase().replace('_', ' ')} (${targetMode.label})"
     }
@@ -1131,7 +1192,7 @@ fun SettingsScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "Describe your vibe (e.g. \"warm sunset tamil serif\" or \"neon prism dark\") or pick a quick preset:",
+                        text = "Describe your vibe (e.g. \"warm sunset tamil serif\" or \"emerald chill\") or pick a quick preset:",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -1142,21 +1203,29 @@ fun SettingsScreen(
                         label = { Text("Theme vibe prompt") },
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+                    androidx.compose.foundation.layout.FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         listOf("Neon Prism", "Tamil Sunset", "Emerald Chill", "Pure Minimal").forEach { preset ->
-                            TextButton(
+                            FilterChip(
+                                selected = aiThemePrompt.equals(preset, ignoreCase = true),
                                 onClick = {
                                     aiThemePrompt = preset
                                     applyAiThemePrompt(preset)
                                     showAiThemeDialog = false
                                 },
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                            ) {
-                                Text(preset, style = MaterialTheme.typography.labelSmall)
-                            }
+                                label = {
+                                    Text(
+                                        text = preset,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                },
+                            )
                         }
                     }
                 }
@@ -1630,14 +1699,6 @@ fun SettingsScreen(
                         )
                     },
                     onClick = { AppSettings.setShowListenTogetherButton(!listenTogetherButton) },
-                )
-            }
-            row("Custom Streaming Plugins", "addon", "source", "hires", "flac", divided = false) {
-                SettingsRow(
-                    icon = SfIcons.Extension,
-                    title = "Custom Streaming Plugins",
-                    subtitle = "Manage optional user-provided Hi-Res or private addons",
-                    onClick = onSources,
                 )
             }
         }

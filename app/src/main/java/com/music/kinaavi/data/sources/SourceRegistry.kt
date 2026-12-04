@@ -146,32 +146,27 @@ object SourceRegistry {
 
         val stored = prefs.getString(KEY_SOURCES, null)?.let(::decodeStored) ?: emptyList()
         val jioOptInMigrationDone = prefs.getBoolean(KEY_JIOSAAVN_OPT_IN_V1, false)
-        val after = sourcesForInit(stored, forceJioSaavnOff = !jioOptInMigrationDone)
+        val qobuzSeedDone = prefs.getBoolean(KEY_QOBUZ_COMMUNITY_SEEDED_V1, false)
+        val after = sourcesForInit(
+            stored = stored,
+            forceJioSaavnOff = !jioOptInMigrationDone,
+            seedCommunityQobuz = !qobuzSeedDone,
+        )
 
-        // Publish state and the migration marker in one preferences edit. If a
-        // process dies after recording the marker but before recording the
-        // disabled source, the next launch would otherwise believe the forced
-        // opt-out had already happened and silently restore the old on state.
         publish(after, persist = false)
-        if (after != stored || !jioOptInMigrationDone) {
+        if (after != stored || !jioOptInMigrationDone || !qobuzSeedDone) {
             prefs.edit()
                 .putString(KEY_SOURCES, json.encodeToString(ListSerializer(SourceConfig.serializer()), after))
                 .putBoolean(KEY_JIOSAAVN_OPT_IN_V1, true)
+                .putBoolean(KEY_QOBUZ_COMMUNITY_SEEDED_V1, true)
                 .apply()
         }
     }
 
-    /**
-     * Built-in seeding and one-time source migrations, kept pure for tests.
-     *
-     * [forceJioSaavnOff] is true exactly once for every install that first runs
-     * this version, including upgrades whose stored config currently says on.
-     * Once the marker is written, a user who deliberately enables JioSaavn is
-     * left enabled on subsequent launches.
-     */
     internal fun sourcesForInit(
         stored: List<SourceConfig>,
         forceJioSaavnOff: Boolean,
+        seedCommunityQobuz: Boolean = false,
     ): List<SourceConfig> {
         // Purge retired/quota-leaking/unrelated sources:
         // - Buebit / BlueBit / LastWave scam CDNs
@@ -190,8 +185,26 @@ object SourceRegistry {
                 url.contains("muzo_live_bdb7a0ad")
         }
 
-        val seeded = cleanedStored + BUILT_IN_KINDS
-            .filter { kind -> cleanedStored.none { it.kind == kind } }
+        val withCommunityQobuz = if (seedCommunityQobuz &&
+            cleanedStored.none {
+                it.id == QOBUZ_COMMUNITY_ID || it.baseUrl.contains("qbz-api.fly.dev", ignoreCase = true)
+            }
+        ) {
+            listOf(
+                SourceConfig(
+                    id = QOBUZ_COMMUNITY_ID,
+                    kind = SourceKind.ADDON,
+                    baseUrl = "https://qbz-api.fly.dev",
+                    label = "Qobuz Hi-Res (24-bit FLAC)",
+                    enabled = true,
+                ),
+            ) + cleanedStored
+        } else {
+            cleanedStored
+        }
+
+        val seeded = withCommunityQobuz + BUILT_IN_KINDS
+            .filter { kind -> withCommunityQobuz.none { it.kind == kind } }
             .map { SourceConfig(kind = it, enabled = true) }
 
         return seeded
@@ -347,6 +360,10 @@ object SourceRegistry {
      */
     fun activeForPlayback(): List<MusicSource> {
         val ceiling = AppSettings.effectiveAudioQuality
+        val tierOverride = AppSettings.preferredStreamTier.value
+        if (ceiling == AudioQuality.HIGH && tierOverride == com.music.kinaavi.data.settings.StreamTierOverride.HIGH_320) {
+            return active()
+        }
         return active().filter { ceiling.permits(it.kind) }
     }
 
@@ -643,6 +660,8 @@ object SourceRegistry {
     private const val KEY_SOURCES = "sources"
     /** One-shot migration: existing users must explicitly opt in again. */
     private const val KEY_JIOSAAVN_OPT_IN_V1 = "jiosaavn_opt_in_v1"
+    private const val KEY_QOBUZ_COMMUNITY_SEEDED_V1 = "qobuz_community_seeded_v1"
+    const val QOBUZ_COMMUNITY_ID = "builtin_qobuz_community"
     private const val PREFIX = "src:"
     private const val SEPARATOR = "::"
 }

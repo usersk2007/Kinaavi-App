@@ -200,7 +200,7 @@ fun SourcesScreen(
             .verticalScroll(rememberScrollState())
             .padding(contentPadding),
     ) {
-        SettingsPageTitle(stringResource(R.string.source))
+        SettingsPageTitle("Add-ons & Servers")
 
         SettingsGroup(
             header = stringResource(R.string.sources_order_header),
@@ -298,9 +298,73 @@ fun SourcesScreen(
             RowDivider()
             SettingsRow(
                 icon = SfIcons.Extension,
-                title = stringResource(R.string.lastwave_addons),
-                subtitle = stringResource(R.string.lastwave_addons_subtitle),
+                title = "Add Custom Add-on URL",
+                subtitle = "Paste any Monochrome, Qobuz, Tidal, Subsonic or self-hosted addon URL",
                 onClick = { onEditSource(SourceConfig(kind = SourceKind.ADDON)) },
+            )
+        }
+
+        // One-tap verified community Hi-Res add-ons & zero-cost personal server setups.
+        SettingsGroup(
+            header = "Community Hi-Res Add-ons",
+            footer = "Zero-cost community add-ons verified for Kinaavi. Qobuz streams up to 24-bit/48kHz FLAC; Tido supports Max/Dolby Atmos tiers; Monochrome mirrors lossless FLACs.",
+        ) {
+            val communityPresets = listOf(
+                Triple(SourceRegistry.QOBUZ_COMMUNITY_ID, "Qobuz Hi-Res (24-bit FLAC)", "https://qbz-api.fly.dev"),
+                Triple("community_tido_max", "Tido Max (Hi-Res & Dolby Atmos)", "https://tido.tido.tido.rickyaddons.dpdns.org"),
+                Triple("community_monochrome_mirror", "Monochrome API Mirror (FLAC)", "https://api.monochrome.tf"),
+            )
+            communityPresets.forEachIndexed { index, (presetId, presetLabel, presetUrl) ->
+                if (index > 0) RowDivider()
+                val existing = configs.firstOrNull {
+                    it.id == presetId || it.baseUrl.equals(presetUrl, ignoreCase = true)
+                }
+                SettingsRow(
+                    icon = SfIcons.Extension,
+                    title = presetLabel,
+                    subtitle = presetUrl,
+                    badge = when {
+                        existing?.enabled == true -> "Active"
+                        existing != null -> "Disabled"
+                        else -> "Tap to add"
+                    },
+                    onClick = {
+                        if (existing == null) {
+                            SourceRegistry.add(
+                                SourceConfig(
+                                    id = presetId,
+                                    kind = SourceKind.ADDON,
+                                    baseUrl = presetUrl,
+                                    label = presetLabel,
+                                    enabled = true,
+                                ),
+                            )
+                        } else if (!existing.enabled) {
+                            SourceRegistry.setEnabled(existing.id, true)
+                        } else {
+                            onEditSource(existing)
+                        }
+                    },
+                )
+            }
+        }
+
+        SettingsGroup(
+            header = "Personal Media Servers & Free Guide",
+            footer = "Host Navidrome, Jellyfin, Plex, or Google Drive audio with $0 paid subscriptions or cards: run Docker locally or on Oracle Always-Free + Tailscale HTTPS and paste URL as an Add-on or WebDAV.",
+        ) {
+            SettingsRow(
+                icon = SfIcons.Dns,
+                title = "Navidrome / Subsonic (Free Self-Hosted)",
+                subtitle = "Zero-cost open-source server for your FLAC collection · Tap to add server URL",
+                onClick = { onEditSource(SourceConfig(kind = SourceKind.ADDON)) },
+            )
+            RowDivider()
+            SettingsRow(
+                icon = SfIcons.Cloud,
+                title = "Jellyfin / Plex / Google Drive WebDAV",
+                subtitle = "Mount Google Drive via rclone WebDAV or connect Jellyfin/Plex over HTTPS",
+                onClick = onEditWebDav,
             )
         }
 

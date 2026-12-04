@@ -231,7 +231,7 @@ object RadioBrowserClient {
         return !lower.contains("private-stream.ignorelist.com") &&
             !lower.contains("vobook.ru") &&
             !lower.contains("radioindia.net") &&
-            (lower.startsWith("https://") || lower.startsWith("http://radios.crabdance.com"))
+            lower.startsWith("https://")
     }
 
     private fun normalizeStationKey(name: String): String =
@@ -325,16 +325,6 @@ object RadioBrowserClient {
             featured = true,
         ),
         RadioStation(
-            id = "${RADIO_PREFIX}madurai_amuthu_fm",
-            name = "Tamil Amuthu Madurai FM",
-            subtitle = "Madurai, TN · Live MP3",
-            streamUrl = "https://stream-156.zeno.fm/utmhndkgtp8uv?zs=J185Dl-ASQW-m1uTNJ2mUg",
-            artworkUrl = "https://liveradios.in/wp-content/uploads/tamil-amauthu-madurai.jpg",
-            district = "Madurai",
-            badge = "MADURAI LIVE",
-            featured = true,
-        ),
-        RadioStation(
             id = "${RADIO_PREFIX}chennai_fm_rainbow",
             name = "Chennai FM Rainbow 101.4",
             subtitle = "Chennai, TN · AIR HLS Live",
@@ -363,16 +353,6 @@ object RadioBrowserClient {
             artworkUrl = "https://onlineradiofm.in/assets/image/radio/180/radio-mirchi.webp",
             district = "Global Hits",
             badge = "102.4 MIRCHI",
-            featured = true,
-        ),
-        RadioStation(
-            id = "${RADIO_PREFIX}isai_fm_tamil",
-            name = "Isai FM Tamil Live",
-            subtitle = "Tamil Hits · Live Audio",
-            streamUrl = "https://stream.tamilocean.com/isailive/",
-            artworkUrl = "https://tamilocean.com/uploads/1790057342268-01a0c7ba-cb4c-7235-adc4-ff4ca4f3fc36.webp",
-            district = "Chennai",
-            badge = "ISAI FM",
             featured = true,
         ),
         RadioStation(
@@ -423,15 +403,6 @@ object RadioBrowserClient {
             artworkUrl = "https://onlineradiofm.in/assets/image/radio/180/air-chennai-pc.jpg",
             district = "Chennai",
             badge = "720 KHZ",
-        ),
-        RadioStation(
-            id = "${RADIO_PREFIX}chennai_abc_tamil",
-            name = "ABC Tamil Chennai Hits",
-            subtitle = "Chennai, TN · 128kbps MP3",
-            streamUrl = "https://eu8.fastcast4u.com/proxy/ailevdcu?mp=/;",
-            artworkUrl = "https://onlineradiofm.in/assets/image/radio/180/iYaliSai-150x150.webp",
-            district = "Chennai",
-            badge = "CHENNAI",
         ),
         RadioStation(
             id = "${RADIO_PREFIX}chennai_friends_tamil",

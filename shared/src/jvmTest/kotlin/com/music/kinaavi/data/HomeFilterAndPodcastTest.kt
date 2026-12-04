@@ -109,18 +109,20 @@ class HomeFilterAndPodcastTest {
         assertNotNull(RadioBrowserClient.streamUrlFor("${RadioBrowserClient.RADIO_PREFIX}trichy_amuthu_fm"))
         assertNotNull(RadioBrowserClient.streamUrlFor("${RadioBrowserClient.RADIO_PREFIX}tirunelveli_air_fm"))
         assertNotNull(RadioBrowserClient.streamUrlFor("${RadioBrowserClient.RADIO_PREFIX}big_fm_tamil"))
-        assertNotNull(RadioBrowserClient.streamUrlFor("${RadioBrowserClient.RADIO_PREFIX}madurai_amuthu_fm"))
         assertNotNull(RadioBrowserClient.streamUrlFor("${RadioBrowserClient.RADIO_PREFIX}chennai_fm_rainbow"))
         assertNotNull(RadioBrowserClient.streamUrlFor("${RadioBrowserClient.RADIO_PREFIX}madurai_ss_fm"))
+        assertNull(RadioBrowserClient.streamUrlFor("${RadioBrowserClient.RADIO_PREFIX}madurai_amuthu_fm"))
+        assertNull(RadioBrowserClient.streamUrlFor("${RadioBrowserClient.RADIO_PREFIX}isai_fm_tamil"))
+        assertNull(RadioBrowserClient.streamUrlFor("${RadioBrowserClient.RADIO_PREFIX}chennai_abc_tamil"))
         assertNull(RadioBrowserClient.streamUrlFor("${RadioBrowserClient.RADIO_PREFIX}nonexistent_station"))
 
         val instant = RadioBrowserClient.instantRadioShelves()
         val allItems = instant.flatMap { it.items }
         assertTrue(allItems.any { RadioBrowserClient.matchesDistrict(it, "Coimbatore") })
-        assertTrue(allItems.any { RadioBrowserClient.matchesDistrict(it, "Madurai") && it.title.contains("Amuthu", ignoreCase = true) })
+        assertTrue(allItems.any { RadioBrowserClient.matchesDistrict(it, "Madurai") && it.title.contains("Madurai", ignoreCase = true) })
         assertTrue(allItems.any { RadioBrowserClient.matchesDistrict(it, "Trichy") })
 
-        val maduraiSearch = RadioBrowserClient.searchStations("madurai amuthu")
+        val maduraiSearch = RadioBrowserClient.searchStations("madurai")
         assertTrue(maduraiSearch.any { it.title.contains("Madurai", ignoreCase = true) })
         assertTrue(maduraiSearch.all { !it.thumbnailUrl.isNullOrBlank() })
     }

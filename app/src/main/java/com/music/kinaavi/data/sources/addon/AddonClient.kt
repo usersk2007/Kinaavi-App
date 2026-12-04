@@ -250,11 +250,29 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
         if (tier.isNotBlank()) {
             val options = declared.firstOrNull { it.key == QUALITY_KEY }
                 ?.options.orEmpty()
-                .mapNotNull { it.stringValue }
-            val chosen = when {
-                tier != TIER_LOSSLESS -> matchTier(tier, options)
-                manifest == null -> pickedQuality
-                else -> pickedQuality?.takeIf { it in options } ?: options.firstOrNull()
+                .mapNotNull { option -> option.stringValue }
+            val explicitOverride = AppSettings.preferredStreamTier.value
+            val chosen = when (explicitOverride) {
+                com.music.kinaavi.data.settings.StreamTierOverride.DOLBY_ATMOS ->
+                    options.firstOrNull { it.contains("max", ignoreCase = true) || it.contains("atmos", ignoreCase = true) }
+                        ?: pickedQuality?.takeIf { it in options }
+                        ?: options.firstOrNull()
+                com.music.kinaavi.data.settings.StreamTierOverride.HI_RES_24 ->
+                    options.firstOrNull { it.contains("24", ignoreCase = true) || it.contains("hi-res", ignoreCase = true) || it.equals("HIRES", ignoreCase = true) }
+                        ?: options.firstOrNull { !it.contains("mp3", ignoreCase = true) && !it.contains("low", ignoreCase = true) }
+                        ?: options.firstOrNull()
+                com.music.kinaavi.data.settings.StreamTierOverride.LOSSLESS_16 ->
+                    options.firstOrNull { it.equals("lossless", ignoreCase = true) || (it.contains("lossless", ignoreCase = true) && !it.contains("hi-res", ignoreCase = true) && !it.contains("24", ignoreCase = true)) }
+                        ?: matchTier(TIER_LOSSLESS, options)
+                com.music.kinaavi.data.settings.StreamTierOverride.HIGH_320 ->
+                    options.firstOrNull { it.contains("mp3", ignoreCase = true) || it.contains("320", ignoreCase = true) || it.equals("HIGH", ignoreCase = true) }
+                        ?: matchTier(TIER_HIGH, options)
+                com.music.kinaavi.data.settings.StreamTierOverride.STANDARD_OPUS,
+                com.music.kinaavi.data.settings.StreamTierOverride.AUTO -> when {
+                    tier != TIER_LOSSLESS -> matchTier(tier, options)
+                    manifest == null -> pickedQuality
+                    else -> pickedQuality?.takeIf { it in options } ?: options.firstOrNull()
+                }
             }
             params[QUALITY_KEY] = chosen ?: tier
         }

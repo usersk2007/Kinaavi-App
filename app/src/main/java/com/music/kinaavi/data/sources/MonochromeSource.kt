@@ -139,56 +139,64 @@ class MonochromeSource(
         val encoded = Uri.encode(query)
         val rowLimit = limit.coerceIn(1, 15)
         for (base in activeMonochromeBases()) {
-            val url = "$base/search/tracks?q=$encoded&limit=$rowLimit"
-            val body = getJsonBody(base, url) ?: continue
-            val root = runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull() ?: continue
-            val tracks = root["tracks"] as? JsonArray ?: continue
-            val parsed = tracks.mapNotNull { elem ->
-                val obj = elem as? JsonObject ?: return@mapNotNull null
-                if (obj["playable"]?.jsonPrimitive?.booleanOrNull == false) return@mapNotNull null
-                val rawId = obj["id"]?.jsonPrimitive?.contentOrNull
-                    ?: obj["trackId"]?.jsonPrimitive?.contentOrNull
-                    ?: return@mapNotNull null
-                val title = obj["title"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
-                    ?: return@mapNotNull null
-                val artists = (obj["artistNames"] as? JsonArray)
-                    ?.mapNotNull { it.jsonPrimitive.contentOrNull }
-                    ?.takeIf { it.isNotEmpty() }
-                    ?.joinToString(", ")
-                    ?: "Unknown Artist"
-                val albumTitle = obj["releaseTitle"]?.jsonPrimitive?.contentOrNull
-                val isrc = obj["isrc"]?.jsonPrimitive?.contentOrNull
-                val durationSec = obj["duration"]?.jsonPrimitive?.intOrNull
-                    ?: obj["durationSeconds"]?.jsonPrimitive?.intOrNull
-                val durationText = durationSec?.takeIf { it > 0 }?.let { sec ->
-                    String.format(Locale.ROOT, "%d:%02d", sec / 60, sec % 60)
+            val urls = listOf(
+                "$base/search/tracks?q=$encoded&limit=$rowLimit",
+                "$base/search?q=$encoded",
+            )
+            for (url in urls) {
+                val body = getJsonBody(base, url) ?: continue
+                val root = runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull() ?: continue
+                val tracks = root["tracks"] as? JsonArray ?: continue
+                val parsed = tracks.mapNotNull { elem ->
+                    val obj = elem as? JsonObject ?: return@mapNotNull null
+                    if (obj["playable"]?.jsonPrimitive?.booleanOrNull == false) return@mapNotNull null
+                    val rawId = obj["id"]?.jsonPrimitive?.contentOrNull
+                        ?: obj["trackId"]?.jsonPrimitive?.contentOrNull
+                        ?: return@mapNotNull null
+                    val title = obj["title"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+                        ?: return@mapNotNull null
+                    val artists = (obj["artistNames"] as? JsonArray)
+                        ?.mapNotNull { it.jsonPrimitive.contentOrNull }
+                        ?.takeIf { it.isNotEmpty() }
+                        ?.joinToString(", ")
+                        ?: "Unknown Artist"
+                    val albumTitle = obj["releaseTitle"]?.jsonPrimitive?.contentOrNull
+                        ?: obj["albumTitle"]?.jsonPrimitive?.contentOrNull
+                    val isrc = obj["isrc"]?.jsonPrimitive?.contentOrNull
+                    val rawDuration = obj["duration"]?.jsonPrimitive?.intOrNull
+                        ?: obj["durationSeconds"]?.jsonPrimitive?.intOrNull
+                    val durationSec = parseDurationSeconds(rawDuration)
+                    val durationText = durationSec?.takeIf { it > 0 }?.let { sec ->
+                        String.format(Locale.ROOT, "%d:%02d", sec / 60, sec % 60)
+                    }
+                    val coverId = obj["artwork"]?.jsonPrimitive?.contentOrNull
+                        ?: obj["coverId"]?.jsonPrimitive?.contentOrNull
+                        ?: obj["artworkUrl"]?.jsonPrimitive?.contentOrNull
+                    val thumbUrl = when {
+                        coverId?.startsWith("http") == true -> coverId
+                        !coverId.isNullOrBlank() -> "https://coverartarchive.org/release/$coverId/front-500"
+                        else -> null
+                    }
+                    val keyedTrackId = "$MONO_V2_ID_PREFIX$rawId"
+                    trackMetaCache[keyedTrackId] = TrackMeta(
+                        audioQuality = "HI_RES_LOSSLESS",
+                        isAtmos = false,
+                        isrc = isrc,
+                        directMonochromeBase = base,
+                    )
+                    val song = Song(
+                        videoId = SourceRegistry.trackKey(config.id, keyedTrackId),
+                        title = title,
+                        artist = artists,
+                        albumName = albumTitle,
+                        thumbnailUrl = thumbUrl,
+                        durationText = durationText,
+                        sourceQuality = "FLAC",
+                    )
+                    song to isrc
                 }
-                val coverId = obj["coverId"]?.jsonPrimitive?.contentOrNull
-                    ?: obj["artworkUrl"]?.jsonPrimitive?.contentOrNull
-                val thumbUrl = when {
-                    coverId?.startsWith("http") == true -> coverId
-                    !coverId.isNullOrBlank() -> "https://coverartarchive.org/release/$coverId/front-500"
-                    else -> null
-                }
-                val keyedTrackId = "$MONO_V2_ID_PREFIX$rawId"
-                trackMetaCache[keyedTrackId] = TrackMeta(
-                    audioQuality = "LOSSLESS",
-                    isAtmos = false,
-                    isrc = isrc,
-                    directMonochromeBase = base,
-                )
-                val song = Song(
-                    videoId = SourceRegistry.trackKey(config.id, keyedTrackId),
-                    title = title,
-                    artist = artists,
-                    albumName = albumTitle,
-                    thumbnailUrl = thumbUrl,
-                    durationText = durationText,
-                    sourceQuality = "FLAC",
-                )
-                song to isrc
+                if (parsed.isNotEmpty()) return parsed
             }
-            if (parsed.isNotEmpty()) return parsed
         }
         return emptyList()
     }
@@ -204,36 +212,27 @@ class MonochromeSource(
             val req = Request.Builder()
                 .url(streamUrl)
                 .header("User-Agent", USER_AGENT)
-                .header("Range", "bytes=0-15")
+                .header("Range", "bytes=0-31")
                 .get()
                 .build()
-            val isFlac = runCatching {
+            val streamFormat = runCatching {
                 client.newCall(req).execute().use { res ->
                     if (!res.isSuccessful && res.code != 206) {
                         if (res.code == 429 || res.code >= 500 || res.code == 404) {
                             failedMirrors[base] = MonotonicClock.nowMs() + MIRROR_BACKOFF_MS
                         }
-                        false
+                        null
                     } else {
-                        val magic = res.body.bytes()
-                        magic.size >= 4 &&
-                            magic[0] == 'f'.code.toByte() &&
-                            magic[1] == 'L'.code.toByte() &&
-                            magic[2] == 'a'.code.toByte() &&
-                            magic[3] == 'C'.code.toByte()
+                        val header = res.body.bytes()
+                        parseFlacStreamFormat(header)
                     }
                 }
-            }.getOrDefault(false)
-            if (isFlac) {
+            }.getOrNull()
+            if (streamFormat != null) {
                 return SourceStream(
                     url = streamUrl,
                     headers = mapOf("User-Agent" to USER_AGENT),
-                    format = StreamFormat(
-                        codec = "flac",
-                        kbps = 1411,
-                        sampleRateHz = 44_100,
-                        bitDepth = 16,
-                    ),
+                    format = streamFormat,
                     belowRequest = false,
                 )
             }
@@ -482,7 +481,41 @@ class MonochromeSource(
         }
     }
 
-    private companion object {
+    internal companion object {
+        internal fun parseDurationSeconds(rawDuration: Int?): Int? =
+            rawDuration?.let { if (it > 1_000) it / 1_000 else it }
+
+        internal fun parseFlacStreamFormat(header: ByteArray): StreamFormat? {
+            val valid = header.size >= 4 &&
+                header[0] == 'f'.code.toByte() &&
+                header[1] == 'L'.code.toByte() &&
+                header[2] == 'a'.code.toByte() &&
+                header[3] == 'C'.code.toByte()
+            if (!valid) return null
+            if (header.size >= 22) {
+                val sr = ((header[18].toInt() and 0xFF) shl 12) or
+                    ((header[19].toInt() and 0xFF) shl 4) or
+                    ((header[20].toInt() and 0xFF) ushr 4)
+                val bps = (((header[20].toInt() and 0x01) shl 4) or
+                    ((header[21].toInt() and 0xFF) ushr 4)) + 1
+                val safeSr = if (sr in 8_000..384_000) sr else 44_100
+                val safeBps = if (bps in 8..32) bps else 16
+                val kbps = if (safeBps >= 24) 2304 else 1411
+                return StreamFormat(
+                    codec = "flac",
+                    kbps = kbps,
+                    sampleRateHz = safeSr,
+                    bitDepth = safeBps,
+                )
+            }
+            return StreamFormat(
+                codec = "flac",
+                kbps = 1411,
+                sampleRateHz = 44_100,
+                bitDepth = 16,
+            )
+        }
+
         private const val TAG = "Kinaavi"
         private const val USER_AGENT = "Kinaavi/0.6.0 (Android Music Player)"
         private const val TIMEOUT_SEC = 5L
@@ -494,6 +527,7 @@ class MonochromeSource(
             "https://tracks.monochrome.st",
         )
         private val HIFI_MIRRORS = listOf(
+            "https://api.monochrome.tf",
             "https://monochrome-api.samidy.com",
             "https://hifi-api-bffw.onrender.com",
         )

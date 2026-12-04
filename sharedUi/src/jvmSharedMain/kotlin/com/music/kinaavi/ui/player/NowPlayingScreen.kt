@@ -4626,7 +4626,12 @@ fun NowPlayingScreen(
                         },
                     ) {
                     val cardDocked = fullScreenStaticArt && !lyricsOpen && !queueOpen
-                    val dockCardShape = RoundedCornerShape(26.dp)
+                    val dockCardShape = RoundedCornerShape(
+                        topStart = 32.dp,
+                        topEnd = 32.dp,
+                        bottomStart = 18.dp,
+                        bottomEnd = 18.dp,
+                    )
                     Column(
                         modifier = Modifier
                             .widthIn(max = PLAYER_MAX_WIDTH)
@@ -4635,8 +4640,24 @@ fun NowPlayingScreen(
                                 if (cardDocked) {
                                     Modifier
                                         .clip(dockCardShape)
-                                        .background(darkDockTint.copy(alpha = 0.88f))
-                                        .border(0.9.dp, adaptiveAccent.copy(alpha = 0.48f), dockCardShape)
+                                        .background(
+                                            Brush.verticalGradient(
+                                                listOf(
+                                                    darkDockTint.copy(alpha = 0.92f),
+                                                    Color(0xFF040D0C).copy(alpha = 0.95f),
+                                                ),
+                                            ),
+                                        )
+                                        .border(
+                                            width = 1.dp,
+                                            brush = Brush.verticalGradient(
+                                                listOf(
+                                                    adaptiveAccent.copy(alpha = 0.56f),
+                                                    Color.White.copy(alpha = 0.14f),
+                                                ),
+                                            ),
+                                            shape = dockCardShape,
+                                        )
                                         .padding(horizontal = 14.dp, vertical = 10.dp)
                                 } else {
                                     Modifier
