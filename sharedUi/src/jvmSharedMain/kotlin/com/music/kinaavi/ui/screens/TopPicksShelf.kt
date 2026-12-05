@@ -136,14 +136,14 @@ import kotlin.math.sin
  * card leaves composition.
  */
 
-/** Width over height: crisp square stage card so artwork and faces are never sliced off. */
-private const val TOP_PICK_RATIO = 1.0f
+/** Width over height: Kinaavi original Split Stage Card (uncropped 1:1 cover + editorial pane). */
+private const val TOP_PICK_RATIO = 2.15f
 
-/** Share of the row a card takes, keeping multiple compact cards visible cleanly. */
-private const val TOP_PICK_FRACTION = 0.56f
+/** Share of the row a card takes, keeping the next stage card peeking cleanly. */
+private const val TOP_PICK_FRACTION = 0.86f
 
-/** Held back on tablets so spotlight cards stay balanced and compact. */
-private val TOP_PICK_MAX_WIDTH = 220.dp
+/** Balanced stage width across phones & tablets. */
+private val TOP_PICK_MAX_WIDTH = 340.dp
 
 private val TopPickShape = RoundedCornerShape(
     topStart = 32.dp,
@@ -321,124 +321,152 @@ private fun TopPickCard(
 ) {
     val text = cardText(pick, listenerName)
     val longPress = onLongPress?.let { { it(pick) } }
-    Box(
+    val eyebrowColor: Color = when (pick.kind) {
+        TopPickKind.PERSONAL_STATION -> Color(0xFFFFD2DA)
+        TopPickKind.DISCOVERY_STATION -> Color(0xFFCDBDFF)
+        TopPickKind.MOOD -> (pick.mood ?: TopPickMood.FEEL_GOOD).style().eyebrow
+        TopPickKind.ARTIST_AND_SIMILAR -> collagePalette(pick.artistName.orEmpty()).eyebrow
+        else -> Color(0xFF38BDF8)
+    }
+    val artShape = RoundedCornerShape(20.dp)
+    Row(
         modifier = modifier
-            .aspectRatio(TOP_PICK_RATIO)
+            .height(152.dp)
             .clip(TopPickShape)
-            .thumbnailBorder(TopPickShape)
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .longPressMenuClickable(onClick = { onClick(pick, text.title) }, onLongClick = longPress)
-            .contextClick(longPress),
-    ) {
-        val eyebrowColor: Color
-        val branded: Boolean
-        when (pick.kind) {
-            TopPickKind.PERSONAL_STATION -> {
-                PersonalStationArt(Modifier.fillMaxSize())
-                eyebrowColor = Color(0xFFFFD2DA)
-                branded = true
-            }
-            TopPickKind.DISCOVERY_STATION -> {
-                DiscoveryStationArt(Modifier.fillMaxSize())
-                eyebrowColor = Color(0xFFCDBDFF)
-                branded = true
-            }
-            TopPickKind.MOOD -> {
-                val style = (pick.mood ?: TopPickMood.FEEL_GOOD).style()
-                MoodArt(pick.mood ?: TopPickMood.FEEL_GOOD, style, Modifier.fillMaxSize())
-                eyebrowColor = style.eyebrow
-                branded = true
-            }
-            TopPickKind.ARTIST_AND_SIMILAR -> {
-                val palette = collagePalette(pick.artistName.orEmpty())
-                ArtistCollageArt(pick.images, palette, Modifier.fillMaxSize())
-                eyebrowColor = palette.eyebrow
-                branded = true
-            }
-            TopPickKind.LATEST_RELEASE, TopPickKind.NEW_RELEASE_MIX -> {
-                ReleaseArt(
-                    pick.images.firstOrNull(),
-                    Modifier.fillMaxSize(),
-                    // A New Release Mix is a playlist; only a real release has a sleeve that moves.
-                    motion = pick.takeIf { it.kind == TopPickKind.LATEST_RELEASE }?.let { release ->
-                        CardMotionSource(release.browseId ?: release.title) {
-                            AppUi.host.releaseMotion(release.title, release.artistName.orEmpty())
-                        }
-                    },
-                )
-                eyebrowColor = PhotoEyebrow
-                branded = false
-            }
-            TopPickKind.FEATURED_ARTIST -> {
-                AsyncImage(
-                    model = pick.images.firstOrNull().artworkAt(CARD_ART_PX).whenArtworkReady(),
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize().background(Color.Black),
-                )
-                CardMotion(pick.artistMotion(), Modifier.fillMaxSize())
-                // The caption sits on the picture's own darkened foot, as on
-                // Apple's photo cards, rather than on a band of flat black.
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                0.45f to Color.Transparent,
-                                0.72f to Color.Black.copy(alpha = 0.45f),
-                                1f to Color.Black.copy(alpha = 0.82f),
-                            ),
-                        ),
-                )
-                eyebrowColor = PhotoEyebrow
-                branded = false
-            }
-        }
-        Box(
-            Modifier
-                .matchParentSize()
-                .border(
-                    width = 1.dp,
-                    brush = Brush.linearGradient(
-                        listOf(
-                            Color.White.copy(alpha = 0.34f),
-                            eyebrowColor.copy(alpha = 0.48f),
-                            Color.White.copy(alpha = 0.10f),
-                        ),
+            .background(
+                Brush.linearGradient(
+                    listOf(
+                        eyebrowColor.copy(alpha = 0.16f),
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+                        Color(0xFF0E1016),
                     ),
-                    shape = TopPickShape,
                 ),
-        )
-        // Top-left floating frosted eyebrow badge
-        Row(
+            )
+            .border(
+                width = 1.dp,
+                brush = Brush.linearGradient(
+                    listOf(
+                        eyebrowColor.copy(alpha = 0.52f),
+                        Color.White.copy(alpha = 0.14f),
+                    ),
+                ),
+                shape = TopPickShape,
+            )
+            .longPressMenuClickable(onClick = { onClick(pick, text.title) }, onLongClick = longPress)
+            .contextClick(longPress)
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Box(
             modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(14.dp)
-                .clip(CircleShape)
-                .background(Color.Black.copy(alpha = 0.46f))
-                .border(0.75.dp, Color.White.copy(alpha = 0.24f), CircleShape)
-                .padding(horizontal = 10.dp, vertical = 5.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                .size(128.dp)
+                .clip(artShape)
+                .background(Color.Black),
+            contentAlignment = Alignment.Center,
         ) {
-            Box(
-                Modifier
-                    .size(6.dp)
-                    .clip(CircleShape)
-                    .background(eyebrowColor),
-            )
-            Text(
-                text = text.eyebrow.uppercase(),
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.6.sp,
-                ),
-                color = Color.White.copy(alpha = 0.94f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            when (pick.kind) {
+                TopPickKind.PERSONAL_STATION -> PersonalStationArt(Modifier.fillMaxSize())
+                TopPickKind.DISCOVERY_STATION -> DiscoveryStationArt(Modifier.fillMaxSize())
+                TopPickKind.MOOD -> {
+                    val style = (pick.mood ?: TopPickMood.FEEL_GOOD).style()
+                    MoodArt(pick.mood ?: TopPickMood.FEEL_GOOD, style, Modifier.fillMaxSize())
+                }
+                TopPickKind.ARTIST_AND_SIMILAR -> {
+                    val palette = collagePalette(pick.artistName.orEmpty())
+                    ArtistCollageArt(pick.images, palette, Modifier.fillMaxSize())
+                }
+                TopPickKind.LATEST_RELEASE, TopPickKind.NEW_RELEASE_MIX -> {
+                    AsyncImage(
+                        model = pick.images.firstOrNull().artworkAt(CARD_ART_PX).whenArtworkReady(),
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+                TopPickKind.FEATURED_ARTIST -> {
+                    AsyncImage(
+                        model = pick.images.firstOrNull().artworkAt(CARD_ART_PX).whenArtworkReady(),
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
         }
-        CardCaption(text, eyebrowColor, Modifier.align(Alignment.BottomCenter))
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight(),
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(eyebrowColor.copy(alpha = 0.20f))
+                        .border(0.7.dp, eyebrowColor.copy(alpha = 0.45f), CircleShape)
+                        .padding(horizontal = 9.dp, vertical = 3.dp),
+                ) {
+                    Text(
+                        text = text.eyebrow.uppercase(),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.6.sp,
+                        ),
+                        color = eyebrowColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Text(
+                    text = text.title,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = 17.sp,
+                        lineHeight = 21.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                    ),
+                    color = Color.White,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (text.subtitle.isNotBlank()) {
+                    Text(
+                        text = text.subtitle,
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                        color = Color.White.copy(alpha = 0.72f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(eyebrowColor.copy(alpha = 0.28f))
+                        .border(0.75.dp, eyebrowColor.copy(alpha = 0.65f), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = KinaaviIcons.Play,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(15.dp),
+                    )
+                }
+                Text(
+                    text = "Play Now",
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = Color.White.copy(alpha = 0.9f),
+                )
+            }
+        }
     }
 }
 

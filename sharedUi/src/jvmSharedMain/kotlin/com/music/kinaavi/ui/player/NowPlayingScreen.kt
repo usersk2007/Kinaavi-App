@@ -3528,13 +3528,16 @@ fun NowPlayingScreen(
                         // below it not to move when it appears. Everything between the
                         // screen's top and this box's own top is fixed padding, so it
                         // can simply be added back up rather than measured.
-                        val bannerBottom = if (fullScreenStaticArt && playerBounds.height > 0) {
-                            with(density) { playerBounds.height.toDp() }
-                        } else if (fullScreenStaticArt && maxHeight > 0.dp) {
-                            maxHeight
-                        } else {
-                            statusBarTop + topStrip + ART_BOX_TOP_PAD +
-                                groupTop + fullArt + ART_TITLE_GAP / 2
+                        val bannerBottom = when {
+                            fullScreenStaticArt && coverArtMode == com.music.kinaavi.data.settings.CoverArtMode.FULL_SCREEN_FIT ->
+                                (maxHeight - HEADER_HEIGHT - 12.dp).coerceAtLeast(fullArt)
+                            fullScreenStaticArt && playerBounds.height > 0 ->
+                                with(density) { playerBounds.height.toDp() }
+                            fullScreenStaticArt && maxHeight > 0.dp ->
+                                maxHeight
+                            else ->
+                                statusBarTop + topStrip + ART_BOX_TOP_PAD +
+                                    groupTop + fullArt + ART_TITLE_GAP / 2
                         }
                         // Frozen while lyrics are up. The controls now retain their full
                         // footprint across the transition, so this answer is identical
@@ -3572,7 +3575,11 @@ fun NowPlayingScreen(
                         // fixed padding (see [bannerBottom]), and either side the
                         // gutter, which the two widths give back between them.
                         val bannerTopPx = with(density) {
-                            -(statusBarTop.roundToPx() + topStrip.roundToPx() + ART_BOX_TOP_PAD.roundToPx())
+                            if (fullScreenStaticArt && coverArtMode == com.music.kinaavi.data.settings.CoverArtMode.FULL_SCREEN_FIT) {
+                                -ART_BOX_TOP_PAD.roundToPx()
+                            } else {
+                                -(statusBarTop.roundToPx() + topStrip.roundToPx() + ART_BOX_TOP_PAD.roundToPx())
+                            }
                         }
                         val boxWidthPx = constraints.maxWidth
                         val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -3906,10 +3913,11 @@ fun NowPlayingScreen(
                                     )
                                 }
                             }
-                            val sleeveScale = if (fullScreenStaticArt && !collapsePastHalf) {
-                                ContentScale.Fit
-                            } else {
-                                ContentScale.Crop
+                            val sleeveScale = when {
+                                fullScreenStaticArt && !collapsePastHalf && coverArtMode == com.music.kinaavi.data.settings.CoverArtMode.FULL_SCREEN_VERTICAL ->
+                                    ContentScale.FillBounds
+                                fullScreenStaticArt && !collapsePastHalf -> ContentScale.Fit
+                                else -> ContentScale.Crop
                             }
                             if (gesturePair != null) {
                                 AutoMixGestureCover(art, autoMixFrames, gesturePair, contentScale = sleeveScale) {

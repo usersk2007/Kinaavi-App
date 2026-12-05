@@ -540,14 +540,16 @@ private fun HomeTitle(
             painter = painterResource(Res.drawable.ic_logo),
             contentDescription = "Kinaavi",
             modifier = Modifier
-                .size(44.dp)
+                .size(48.dp)
                 .padding(end = 12.dp),
         )
         Text(
             text = "Kinaavi",
-            style = MaterialTheme.typography.headlineMedium.copy(
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 0.8.sp,
+            style = MaterialTheme.typography.displaySmall.copy(
+                fontFamily = androidx.compose.ui.text.font.FontFamily.Serif,
+                fontWeight = FontWeight.Black,
+                fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+                letterSpacing = 1.2.sp,
             ),
             color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.weight(1f),

@@ -3,50 +3,32 @@
     android:height="36dp"
     android:viewportWidth="1024"
     android:viewportHeight="1024">
-  <!-- Kinaavi South Indian Cultural Veena / Yazh & Musical Note Emblem -->
+  <!-- Colorful Kinaavi Musical Disc & Beamed Eighth-Notes Emblem -->
   <group
       android:pivotX="512"
       android:pivotY="512"
-      android:scaleX="0.90"
-      android:scaleY="0.90">
-    <!-- Yazh / Veena resonator base curve -->
+      android:scaleX="0.92"
+      android:scaleY="0.92">
     <path
         android:fillColor="#00000000"
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="66"
+        android:strokeColor="#FF2AF598"
+        android:strokeWidth="62"
         android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:pathData="M236,690 C236,500 356,360 540,260 C650,200 760,210 810,275 C855,334 830,425 758,462 C686,498 604,458 588,390" />
-    <!-- Veena resonator bowl / Kudam -->
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M210,700 A140,140 0 1,0 490,700 A140,140 0 1,0 210,700 Z" />
-    <!-- Inner cultural star / swara dot inside Kudam -->
-    <path
-        android:fillColor="#FF111116"
-        android:pathData="M312,700 A38,38 0 1,0 388,700 A38,38 0 1,0 312,700 Z" />
-    <!-- Twin acoustic Tanpura / Yazh sound strings -->
+        android:pathData="M512,126 A386,386 0 1,0 898,512" />
     <path
         android:fillColor="#00000000"
-        android:strokeColor="#CCFFFFFF"
-        android:strokeWidth="30"
-        android:strokeLineCap="round"
-        android:pathData="M350,560 L670,295" />
-    <path
-        android:fillColor="#00000000"
-        android:strokeColor="#88FFFFFF"
-        android:strokeWidth="22"
-        android:strokeLineCap="round"
-        android:pathData="M420,610 L715,365" />
-    <!-- Floating Eighth-Note / Swara Flag accent -->
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M710,550 C765,550 810,585 810,635 C810,685 765,720 710,720 C655,720 618,685 618,635 C618,585 655,550 710,550 Z" />
-    <path
-        android:fillColor="#00000000"
-        android:strokeColor="#FFFFFFFF"
+        android:strokeColor="#FF38BDF8"
         android:strokeWidth="44"
         android:strokeLineCap="round"
-        android:pathData="M775,620 L775,440" />
+        android:pathData="M792,268 C860,340 898,422 898,512" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M430,300 L720,248 C744,244 766,262 766,286 L766,612 L706,612 L706,338 L472,380 L472,664 L412,664 L412,324 C412,312 420,302 430,300 Z" />
+    <path
+        android:fillColor="#FFFF5E7E"
+        android:pathData="M294,670 C294,618 344,580 400,590 C448,598 480,636 472,684 C464,732 414,764 362,756 C318,748 294,712 294,670 Z" />
+    <path
+        android:fillColor="#FF2AF598"
+        android:pathData="M588,616 C588,564 638,526 694,536 C742,544 774,582 766,630 C758,678 708,710 656,702 C612,694 588,658 588,616 Z" />
   </group>
 </vector>

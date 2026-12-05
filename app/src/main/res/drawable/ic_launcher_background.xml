@@ -7,13 +7,28 @@
     <path android:pathData="M0,0h1024v1024h-1024z">
         <aapt:attr name="android:fillColor">
             <gradient
+                android:type="linear"
+                android:startX="0"
+                android:startY="0"
+                android:endX="1024"
+                android:endY="1024">
+                <item android:color="#1A0B2E" android:offset="0.0" />
+                <item android:color="#0F2042" android:offset="0.48" />
+                <item android:color="#072B2E" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Soft radial aurora glow behind emblem -->
+    <path android:pathData="M162,480 A350,350 0 1,0 862,480 A350,350 0 1,0 162,480 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
                 android:type="radial"
                 android:centerX="512"
-                android:centerY="420"
-                android:gradientRadius="720">
-                <item android:color="#0C2A27" android:offset="0.0" />
-                <item android:color="#061416" android:offset="0.58" />
-                <item android:color="#03070A" android:offset="1.0" />
+                android:centerY="480"
+                android:gradientRadius="360">
+                <item android:color="#40FF4D94" android:offset="0.0" />
+                <item android:color="#2238BDF8" android:offset="0.6" />
+                <item android:color="#00000000" android:offset="1.0" />
             </gradient>
         </aapt:attr>
     </path>

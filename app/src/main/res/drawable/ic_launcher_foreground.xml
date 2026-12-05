@@ -4,67 +4,93 @@
     android:height="108dp"
     android:viewportWidth="1024"
     android:viewportHeight="1024">
+  <!-- Colorful Kinaavi Studio Vinyl & Beamed Eighth-Notes Emblem -->
   <group
       android:pivotX="512"
       android:pivotY="512"
-      android:scaleX="0.60"
-      android:scaleY="0.60">
-    <!-- Left Vertical Sonic Pillar -->
-    <path
-        android:pathData="M240,210 C240,188 258,170 280,170 C302,170 320,188 320,210 L320,814 C320,836 302,854 280,854 C258,854 240,836 240,814 Z">
-      <aapt:attr name="android:fillColor">
-        <gradient
-            android:startX="240"
-            android:startY="170"
-            android:endX="320"
-            android:endY="854"
-            android:type="linear">
-          <item android:color="#2AF598" android:offset="0.0" />
-          <item android:color="#00D9F5" android:offset="1.0" />
-        </gradient>
-      </aapt:attr>
-    </path>
-    <!-- Upper Sweeping Harmonic Wing -->
+      android:scaleX="0.66"
+      android:scaleY="0.66">
+    <!-- Outer Vibrant Prism Disc Ring -->
     <path
         android:fillColor="#00000000"
-        android:strokeWidth="76"
+        android:strokeWidth="56"
         android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:pathData="M372,512 C470,480 580,350 742,226">
+        android:pathData="M512,132 A380,380 0 1,0 892,512">
       <aapt:attr name="android:strokeColor">
         <gradient
-            android:startX="372"
-            android:startY="512"
-            android:endX="742"
-            android:endY="226"
+            android:startX="132"
+            android:startY="132"
+            android:endX="892"
+            android:endY="892"
             android:type="linear">
-          <item android:color="#38BDF8" android:offset="0.0" />
+          <item android:color="#FF5E7E" android:offset="0.0" />
+          <item android:color="#FFB86C" android:offset="0.45" />
           <item android:color="#2AF598" android:offset="1.0" />
         </gradient>
       </aapt:attr>
     </path>
-    <!-- Lower Kinetic Wing -->
+    <!-- Inner Soundwave Arc -->
     <path
         android:fillColor="#00000000"
-        android:strokeWidth="76"
+        android:strokeWidth="36"
         android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:pathData="M430,524 C540,564 646,668 758,808">
+        android:pathData="M792,268 C860,340 892,422 892,512">
       <aapt:attr name="android:strokeColor">
         <gradient
-            android:startX="430"
-            android:startY="524"
-            android:endX="758"
-            android:endY="808"
+            android:startX="792"
+            android:startY="268"
+            android:endX="892"
+            android:endY="512"
             android:type="linear">
-          <item android:color="#FFB86C" android:offset="0.0" />
-          <item android:color="#FF6B8B" android:offset="1.0" />
+          <item android:color="#38BDF8" android:offset="0.0" />
+          <item android:color="#A855F7" android:offset="1.0" />
         </gradient>
       </aapt:attr>
     </path>
-    <!-- Acoustic Pulse Node -->
+    <!-- Bold Beamed Double Musical Note -->
     <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M718,464 A48,48 0 1,0 814,464 A48,48 0 1,0 718,464 Z" />
+        android:pathData="M430,300 L720,248 C744,244 766,262 766,286 L766,612 L706,612 L706,338 L472,380 L472,664 L412,664 L412,324 C412,312 420,302 430,300 Z">
+      <aapt:attr name="android:fillColor">
+        <gradient
+            android:startX="412"
+            android:startY="248"
+            android:endX="766"
+            android:endY="664"
+            android:type="linear">
+          <item android:color="#FFFFFFFF" android:offset="0.0" />
+          <item android:color="#FF38BDF8" android:offset="1.0" />
+        </gradient>
+      </aapt:attr>
+    </path>
+    <!-- Left Note Head -->
+    <path
+        android:pathData="M294,670 C294,618 344,580 400,590 C448,598 480,636 472,684 C464,732 414,764 362,756 C318,748 294,712 294,670 Z">
+      <aapt:attr name="android:fillColor">
+        <gradient
+            android:startX="294"
+            android:startY="590"
+            android:endX="472"
+            android:endY="756"
+            android:type="linear">
+          <item android:color="#FF5E7E" android:offset="0.0" />
+          <item android:color="#FFB86C" android:offset="1.0" />
+        </gradient>
+      </aapt:attr>
+    </path>
+    <!-- Right Note Head -->
+    <path
+        android:pathData="M588,616 C588,564 638,526 694,536 C742,544 774,582 766,630 C758,678 708,710 656,702 C612,694 588,658 588,616 Z">
+      <aapt:attr name="android:fillColor">
+        <gradient
+            android:startX="588"
+            android:startY="536"
+            android:endX="766"
+            android:endY="702"
+            android:type="linear">
+          <item android:color="#2AF598" android:offset="0.0" />
+          <item android:color="#38BDF8" android:offset="1.0" />
+        </gradient>
+      </aapt:attr>
+    </path>
   </group>
 </vector>
