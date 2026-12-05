@@ -39,6 +39,42 @@ object PodcastClient {
     const val PODCAST_PAGE_PREFIX = "podcast:show:"
     const val PODCAST_EPISODE_PREFIX = "podcast:ep:"
 
+    val WORLD_LANGUAGES = listOf(
+        "All" to "IN",
+        "Tamil" to "IN",
+        "English" to "US",
+        "Hindi" to "IN",
+        "Telugu" to "IN",
+        "Malayalam" to "IN",
+        "Kannada" to "IN",
+        "Japanese" to "JP",
+        "Korean" to "KR",
+        "Spanish" to "ES",
+        "French" to "FR",
+        "German" to "DE",
+        "Arabic" to "AE",
+    )
+
+    suspend fun loadPodcastsByLanguage(language: String): List<HomeShelf> = withContext(Dispatchers.IO) {
+        if (language.equals("All", ignoreCase = true)) return@withContext loadPodcastShelves()
+        val country = WORLD_LANGUAGES.firstOrNull { it.first.equals(language, ignoreCase = true) }?.second ?: "US"
+        coroutineScope {
+            val queries = listOf(
+                "$language podcast",
+                "$language music stories",
+                "$language tech comedy culture",
+            )
+            val shows = queries.map { q ->
+                async {
+                    val encoded = URLEncoder.encode(q, "UTF-8")
+                    fetchItunesShows("https://itunes.apple.com/search?term=$encoded&country=$country&media=podcast&entity=podcast&limit=18")
+                }
+            }.awaitAll().flatten().distinctBy { it.id }.take(40)
+            if (shows.isEmpty()) emptyList()
+            else listOf(HomeShelf(title = "$language Podcasts", items = shows.map(::toShelfItem)))
+        }
+    }
+
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
     private val client by lazy {
         Http.client.newBuilder()

@@ -46,6 +46,13 @@ enum class LastPlayerScreen {
     QUEUE,
 }
 
+/** How the Now Playing cover artwork frames itself inside the player screen. */
+enum class CoverArtMode(val label: String, val subtitle: String) {
+    FULL_SCREEN_VERTICAL("Full Screen (Vertical Fill)", "Edge-to-edge top to bottom · Zero left/right crop & zero blur"),
+    FULL_SCREEN_FIT("Full Screen (Exact Ratio Fit)", "Full width uncropped · Zero distortion, zero pixel cut"),
+    CENTERED_SQUARE("Centered Square", "Classic framed square album cover"),
+}
+
 /** Explicit stream quality override chosen by the user on the Now Playing screen. */
 enum class StreamTierOverride {
     AUTO,

@@ -1,33 +1,52 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="28dp"
-    android:height="28dp"
+    android:width="36dp"
+    android:height="36dp"
     android:viewportWidth="1024"
     android:viewportHeight="1024">
-  <!-- Tintable Monochrome Kinaavi Kinetic Sonic Crest -->
+  <!-- Kinaavi South Indian Cultural Veena / Yazh & Musical Note Emblem -->
   <group
       android:pivotX="512"
       android:pivotY="512"
-      android:scaleX="0.88"
-      android:scaleY="0.88">
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M240,210 C240,188 258,170 280,170 C302,170 320,188 320,210 L320,814 C320,836 302,854 280,854 C258,854 240,836 240,814 Z" />
+      android:scaleX="0.90"
+      android:scaleY="0.90">
+    <!-- Yazh / Veena resonator base curve -->
     <path
         android:fillColor="#00000000"
         android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="78"
+        android:strokeWidth="66"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
-        android:pathData="M372,512 C470,480 580,350 742,226" />
-    <path
-        android:fillColor="#00000000"
-        android:strokeColor="#B8FFFFFF"
-        android:strokeWidth="78"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:pathData="M430,524 C540,564 646,668 758,808" />
+        android:pathData="M236,690 C236,500 356,360 540,260 C650,200 760,210 810,275 C855,334 830,425 758,462 C686,498 604,458 588,390" />
+    <!-- Veena resonator bowl / Kudam -->
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M718,464 A48,48 0 1,0 814,464 A48,48 0 1,0 718,464 Z" />
+        android:pathData="M210,700 A140,140 0 1,0 490,700 A140,140 0 1,0 210,700 Z" />
+    <!-- Inner cultural star / swara dot inside Kudam -->
+    <path
+        android:fillColor="#FF111116"
+        android:pathData="M312,700 A38,38 0 1,0 388,700 A38,38 0 1,0 312,700 Z" />
+    <!-- Twin acoustic Tanpura / Yazh sound strings -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#CCFFFFFF"
+        android:strokeWidth="30"
+        android:strokeLineCap="round"
+        android:pathData="M350,560 L670,295" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#88FFFFFF"
+        android:strokeWidth="22"
+        android:strokeLineCap="round"
+        android:pathData="M420,610 L715,365" />
+    <!-- Floating Eighth-Note / Swara Flag accent -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M710,550 C765,550 810,585 810,635 C810,685 765,720 710,720 C655,720 618,685 618,635 C618,585 655,550 710,550 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="44"
+        android:strokeLineCap="round"
+        android:pathData="M775,620 L775,440" />
   </group>
 </vector>

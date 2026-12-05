@@ -694,6 +694,7 @@ object AppSettings {
      * [NowPlayingScreen][com.music.kinaavi.ui.player.NowPlayingScreen].
      */
     val fullBleedArtwork = MutableStateFlow(true)
+    val coverArtMode = MutableStateFlow(CoverArtMode.FULL_SCREEN_VERTICAL)
 
     /**
      * The album and playlist page's answer to [fullBleedArtwork]: the sleeve
@@ -1256,6 +1257,9 @@ object AppSettings {
         signatureApiEnabled.value = prefs.getBoolean(KEY_SIGNATURE_API_ENABLED, false)
         signatureApiUrl.value = normalizeSignatureApiUrl(prefs.getString(KEY_SIGNATURE_API_URL, "").orEmpty())
         fullBleedArtwork.value = prefs.getBoolean(KEY_FULL_BLEED_ARTWORK, true)
+        coverArtMode.value = runCatching {
+            CoverArtMode.valueOf(prefs.getString(KEY_COVER_ART_MODE, CoverArtMode.FULL_SCREEN_VERTICAL.name)!!)
+        }.getOrDefault(CoverArtMode.FULL_SCREEN_VERTICAL)
         fullBleedDetailArtwork.value = prefs.getBoolean(KEY_FULL_BLEED_DETAIL_ARTWORK, false)
         showTotalDuration.value = prefs.getBoolean(KEY_SHOW_TOTAL_DURATION, false)
         // The old legacy mesh switch answers until a theme has been picked.
@@ -2163,6 +2167,16 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_FULL_BLEED_ARTWORK, value).apply()
     }
 
+    fun setCoverArtMode(mode: CoverArtMode) {
+        coverArtMode.value = mode
+        val bleed = mode != CoverArtMode.CENTERED_SQUARE
+        fullBleedArtwork.value = bleed
+        prefs.edit()
+            .putString(KEY_COVER_ART_MODE, mode.name)
+            .putBoolean(KEY_FULL_BLEED_ARTWORK, bleed)
+            .apply()
+    }
+
     fun setFullBleedDetailArtwork(value: Boolean) {
         fullBleedDetailArtwork.value = value
         prefs.edit().putBoolean(KEY_FULL_BLEED_DETAIL_ARTWORK, value).apply()
@@ -2802,6 +2816,7 @@ object AppSettings {
     private const val KEY_SIGNATURE_API_ENABLED = "signature_api_enabled"
     private const val KEY_SIGNATURE_API_URL = "signature_api_url"
     private const val KEY_FULL_BLEED_ARTWORK = "full_bleed_artwork"
+    private const val KEY_COVER_ART_MODE = "cover_art_mode"
     private const val KEY_FULL_BLEED_DETAIL_ARTWORK = "full_bleed_detail_artwork"
     private const val KEY_SHOW_TOTAL_DURATION = "show_total_duration"
     private const val KEY_PLAYER_THEME = "player_theme"

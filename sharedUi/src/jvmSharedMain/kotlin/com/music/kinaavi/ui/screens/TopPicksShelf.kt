@@ -136,14 +136,14 @@ import kotlin.math.sin
  * card leaves composition.
  */
 
-/** Width over height: Kinaavi wide Kinetic Panorama spotlight card. */
-private const val TOP_PICK_RATIO = 1.60f
+/** Width over height: crisp square stage card so artwork and faces are never sliced off. */
+private const val TOP_PICK_RATIO = 1.0f
 
-/** Share of the row a card takes, keeping the next prism stage peeking in. */
-private const val TOP_PICK_FRACTION = 0.88f
+/** Share of the row a card takes, keeping multiple compact cards visible cleanly. */
+private const val TOP_PICK_FRACTION = 0.56f
 
-/** Held back on a tablet so a hero card reads as a balanced stage card. */
-private val TOP_PICK_MAX_WIDTH = 400.dp
+/** Held back on tablets so spotlight cards stay balanced and compact. */
+private val TOP_PICK_MAX_WIDTH = 220.dp
 
 private val TopPickShape = RoundedCornerShape(
     topStart = 32.dp,
@@ -371,10 +371,10 @@ private fun TopPickCard(
             }
             TopPickKind.FEATURED_ARTIST -> {
                 AsyncImage(
-                    model = pick.images.firstOrNull().croppedAt(HEADER_ART_PX * 3 / 4, HEADER_ART_PX).whenArtworkReady(),
+                    model = pick.images.firstOrNull().artworkAt(CARD_ART_PX).whenArtworkReady(),
                     contentDescription = null,
                     contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().background(Color.Black),
                 )
                 CardMotion(pick.artistMotion(), Modifier.fillMaxSize())
                 // The caption sits on the picture's own darkened foot, as on
@@ -1671,7 +1671,7 @@ internal fun FindYourMoodShelf(onClick: (TopPickMood, String) -> Unit, onShowAll
     val rowState = rememberLazyListState()
     val moodPairs = remember { TopPickMood.entries.filter { it.isCoreMood }.chunked(2) }
     Column(Modifier.padding(bottom = 26.dp)) {
-        SectionHeader(stringResource(Res.string.find_your_mood), onShowAll = onShowAll)
+        SectionHeader("Soundscapes & Vibes", onShowAll = onShowAll)
         ShelfRow(
             contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
             horizontalArrangement = Arrangement.spacedBy(10.dp),

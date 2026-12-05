@@ -1046,6 +1046,7 @@ fun NowPlayingScreen(
     val squareVideo = videoMode && VideoThumbnails.square
     val fullCanvasWindow = playerFillsWindow(windowWidth)
     val fullBleedArt by PlayerSettings.fullBleedArtwork.collectAsStateWithLifecycle()
+    val coverArtMode by PlayerSettings.coverArtMode.collectAsStateWithLifecycle()
     val sessionCanvas = rememberCanvasArtwork(song)?.takeUnless { videoMode }
         ?.nowPlayingRendition(fullCanvasWindow)
     val coverEntry = remember(song.videoId, song.queueEntryId, queue, queueIndex) {
@@ -2869,7 +2870,12 @@ fun NowPlayingScreen(
                                     },
                                 )
                                 .hazeSource(playerHaze),
-                            contentScale = if (fullScreenStaticArt) ContentScale.Fit else ContentScale.Crop,
+                            contentScale = when {
+                                fullScreenStaticArt && coverArtMode == com.music.kinaavi.data.settings.CoverArtMode.FULL_SCREEN_VERTICAL ->
+                                    ContentScale.FillBounds
+                                fullScreenStaticArt -> ContentScale.Fit
+                                else -> ContentScale.Crop
+                            },
                         )
                     }
                     CanvasPresentationHost(heroClipMounted, standbyClip) { clip, standby ->
@@ -3522,8 +3528,10 @@ fun NowPlayingScreen(
                         // below it not to move when it appears. Everything between the
                         // screen's top and this box's own top is fixed padding, so it
                         // can simply be added back up rather than measured.
-                        val bannerBottom = if (fullScreenStaticArt && maxHeight > 0.dp) {
-                            (maxHeight - HEADER_HEIGHT - 8.dp).coerceAtLeast(fullArt)
+                        val bannerBottom = if (fullScreenStaticArt && playerBounds.height > 0) {
+                            with(density) { playerBounds.height.toDp() }
+                        } else if (fullScreenStaticArt && maxHeight > 0.dp) {
+                            maxHeight
                         } else {
                             statusBarTop + topStrip + ART_BOX_TOP_PAD +
                                 groupTop + fullArt + ART_TITLE_GAP / 2
@@ -3564,11 +3572,7 @@ fun NowPlayingScreen(
                         // fixed padding (see [bannerBottom]), and either side the
                         // gutter, which the two widths give back between them.
                         val bannerTopPx = with(density) {
-                            if (fullScreenStaticArt) {
-                                -ART_BOX_TOP_PAD.roundToPx()
-                            } else {
-                                -(statusBarTop.roundToPx() + topStrip.roundToPx() + ART_BOX_TOP_PAD.roundToPx())
-                            }
+                            -(statusBarTop.roundToPx() + topStrip.roundToPx() + ART_BOX_TOP_PAD.roundToPx())
                         }
                         val boxWidthPx = constraints.maxWidth
                         val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl

@@ -194,14 +194,6 @@ fun HomeScreen(
         ) {
             if (title != null) {
                 item { HomeTitle(title, replayYear) }
-                if (onMoodClick != null) {
-                    item(key = "studio-quick-moods") {
-                        StudioQuickMoodStrip(
-                            onMoodClick = onMoodClick,
-                            onShowAll = onMoodsShowAll,
-                        )
-                    }
-                }
             }
             if (!signedIn && onSignIn != null) {
                 item {
@@ -548,107 +540,21 @@ private fun HomeTitle(
             painter = painterResource(Res.drawable.ic_logo),
             contentDescription = "Kinaavi",
             modifier = Modifier
-                .size(logoHeight * 0.92f)
-                .padding(end = 10.dp),
+                .size(44.dp)
+                .padding(end = 12.dp),
         )
-        Column(modifier = Modifier.weight(1f)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    text = "KINAAVI",
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 1.6.sp,
-                    ),
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-                Box(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
-                        .border(0.7.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.42f), CircleShape)
-                        .padding(horizontal = 7.dp, vertical = 2.dp),
-                ) {
-                    Text(
-                        text = "24-BIT HI-RES",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.6.sp,
-                        ),
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-            }
-            Text(
-                text = "Kinetic Sonic Console · Spatial Studio",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        Text(
+            text = "Kinaavi",
+            style = MaterialTheme.typography.headlineMedium.copy(
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 0.8.sp,
+            ),
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.weight(1f),
+        )
         if (replayYear != null) {
             Spacer(Modifier.width(10.dp))
             ReplayYearButton(replayYear, height = logoHeight * 0.62f)
-        }
-    }
-}
-
-@Composable
-private fun StudioQuickMoodStrip(
-    onMoodClick: (TopPickMood, String) -> Unit,
-    onShowAll: () -> Unit,
-) {
-    val quickMoods = remember {
-        listOf(
-            TopPickMood.FEEL_GOOD,
-            TopPickMood.ENERGY,
-            TopPickMood.RELAX,
-            TopPickMood.LOVE,
-            TopPickMood.FOCUS,
-            TopPickMood.CHILL,
-        )
-    }
-    ShelfRow(
-        contentPadding = PaddingValues(horizontal = PAGE_GUTTER, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.padding(bottom = 12.dp),
-    ) {
-        items(quickMoods, key = { it.name }) { mood ->
-            val label = stringResource(mood.titleRes())
-            Box(
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f))
-                    .border(0.75.dp, Color.White.copy(alpha = 0.16f), CircleShape)
-                    .clickable { onMoodClick(mood, label) }
-                    .padding(horizontal = 14.dp, vertical = 7.dp),
-            ) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.onBackground,
-                    maxLines = 1,
-                )
-            }
-        }
-        item(key = "moods-all") {
-            Box(
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f))
-                    .border(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f), CircleShape)
-                    .clickable(onClick = onShowAll)
-                    .padding(horizontal = 14.dp, vertical = 7.dp),
-            ) {
-                Text(
-                    text = "All Vibes",
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.primary,
-                    maxLines = 1,
-                )
-            }
         }
     }
 }

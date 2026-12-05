@@ -40,16 +40,22 @@ object RadioBrowserClient {
 
     const val RADIO_PREFIX = "radio:"
 
-    val TAMIL_DISTRICTS = listOf(
-        "All Districts",
-        "Chennai",
-        "Coimbatore",
-        "Madurai",
-        "Trichy",
-        "Tirunelveli",
-        "Puducherry",
-        "Global Hits",
+    val RADIO_REGIONS = listOf(
+        "All Radio",
+        "Tamil Nadu",
+        "India",
+        "World",
+        "FLAC Radio",
     )
+
+    fun matchesRegion(shelfTitle: String, region: String): Boolean = when (region) {
+        "All Radio" -> true
+        "Tamil Nadu" -> "tamil" in shelfTitle.lowercase()
+        "India" -> "india" in shelfTitle.lowercase() || "tamil" in shelfTitle.lowercase()
+        "World" -> "world" in shelfTitle.lowercase() || "global" in shelfTitle.lowercase()
+        "FLAC Radio" -> "flac" in shelfTitle.lowercase()
+        else -> true
+    }
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
     private val client by lazy {

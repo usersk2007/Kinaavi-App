@@ -14,8 +14,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.runtime.LaunchedEffect
+import com.music.kinaavi.data.model.CARD_ART_PX
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
@@ -101,32 +105,23 @@ fun MixesScreen(
     radioShelves: List<HomeShelf> = emptyList(),
 ) {
     val sections = remember(state) { (state as? UiState.Success)?.data?.let(::groupMixes) }
-    var selectedDistrict by rememberSaveable { mutableStateOf("All Districts") }
-    val filteredRadioShelves = remember(radioShelves, selectedDistrict) {
-        if (selectedDistrict == "All Districts") {
-            radioShelves
+    var selectedRegion by rememberSaveable { mutableStateOf("All Radio") }
+    var selectedPodcastLang by rememberSaveable { mutableStateOf("All") }
+    var langPodcastShelves by remember(selectedPodcastLang) { mutableStateOf<List<HomeShelf>>(emptyList()) }
+    LaunchedEffect(selectedPodcastLang) {
+        if (selectedPodcastLang != "All") {
+            langPodcastShelves = com.music.kinaavi.data.radio.PodcastClient.loadPodcastsByLanguage(selectedPodcastLang)
         } else {
-            radioShelves.mapNotNull { shelf ->
-                if (shelf.title.contains("Tamil", ignoreCase = true) ||
-                    shelf.title.contains("Popular", ignoreCase = true) ||
-                    shelf.title.contains("District", ignoreCase = true)
-                ) {
-                    val items = shelf.items.filter {
-                        com.music.kinaavi.data.radio.RadioBrowserClient.matchesDistrict(it, selectedDistrict)
-                    }
-                    if (items.isEmpty()) null else shelf.copy(
-                        title = if (shelf.title.contains("Popular", ignoreCase = true)) {
-                            "$selectedDistrict · Featured FM"
-                        } else {
-                            "$selectedDistrict FM & AIR"
-                        },
-                        items = items,
-                    )
-                } else {
-                    shelf
-                }
-            }
+            langPodcastShelves = emptyList()
         }
+    }
+    val filteredRadioShelves = remember(radioShelves, selectedRegion, selectedPodcastLang, langPodcastShelves) {
+        val base = radioShelves.filter { shelf ->
+            val isPodcast = shelf.title.contains("Podcast", ignoreCase = true)
+            if (isPodcast) selectedPodcastLang == "All" && selectedRegion == "All Radio"
+            else com.music.kinaavi.data.radio.RadioBrowserClient.matchesRegion(shelf.title, selectedRegion)
+        }
+        if (selectedPodcastLang != "All") langPodcastShelves + base else base
     }
     PullToRefresh(
         refreshing = refreshing,
@@ -156,14 +151,13 @@ fun MixesScreen(
                     )
                 }
             }
-            item(key = "tn_districts") {
+            item(key = "radio_regions") {
                 LazyRow(
-                    contentPadding = PaddingValues(horizontal = PAGE_GUTTER, vertical = 6.dp),
+                    contentPadding = PaddingValues(horizontal = PAGE_GUTTER, vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(bottom = 10.dp),
                 ) {
-                    items(com.music.kinaavi.data.radio.RadioBrowserClient.TAMIL_DISTRICTS, key = { it }) { district ->
-                        val active = district == selectedDistrict
+                    items(com.music.kinaavi.data.radio.RadioBrowserClient.RADIO_REGIONS, key = { it }) { region ->
+                        val active = region == selectedRegion
                         Box(
                             modifier = Modifier
                                 .clip(CircleShape)
@@ -176,11 +170,11 @@ fun MixesScreen(
                                     color = if (active) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.14f),
                                     shape = CircleShape,
                                 )
-                                .clickable { selectedDistrict = district }
+                                .clickable { selectedRegion = region }
                                 .padding(horizontal = 14.dp, vertical = 7.dp),
                         ) {
                             Text(
-                                text = district,
+                                text = region,
                                 style = MaterialTheme.typography.labelMedium.copy(
                                     fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                                 ),
@@ -190,8 +184,42 @@ fun MixesScreen(
                     }
                 }
             }
+            item(key = "podcast_languages") {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = PAGE_GUTTER, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(bottom = 10.dp),
+                ) {
+                    items(com.music.kinaavi.data.radio.PodcastClient.WORLD_LANGUAGES, key = { it.first }) { (lang, _) ->
+                        val active = lang == selectedPodcastLang
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(
+                                    if (active) MaterialTheme.colorScheme.tertiary
+                                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                                )
+                                .border(
+                                    width = 0.8.dp,
+                                    color = if (active) MaterialTheme.colorScheme.tertiary else Color.White.copy(alpha = 0.12f),
+                                    shape = CircleShape,
+                                )
+                                .clickable { selectedPodcastLang = lang }
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                        ) {
+                            Text(
+                                text = if (lang == "All") "All Podcasts" else "$lang Podcasts",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                ),
+                                color = if (active) MaterialTheme.colorScheme.onTertiary else MaterialTheme.colorScheme.onBackground,
+                            )
+                        }
+                    }
+                }
+            }
             filteredRadioShelves.forEachIndexed { index, radioShelf ->
-                item(key = "radio_shelf_${selectedDistrict}_${radioShelf.title}_$index") {
+                item(key = "radio_shelf_${selectedRegion}_${selectedPodcastLang}_${radioShelf.title}_$index") {
                     Shelf(
                         shelf = radioShelf,
                         onItemClick = onItemClick,
@@ -306,46 +334,41 @@ private fun StationTile(
             .aspectRatio(1f)
             .clip(shape)
             .thumbnailBorder(shape)
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .background(Color.Black)
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .contextClick(onLongPress),
     ) {
         AsyncImage(
-            model = item.thumbnailUrl.artworkAt(TILE_BLUR_ART_PX),
+            model = item.thumbnailUrl.artworkAt(CARD_ART_PX),
             contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    scaleX = TILE_BLUR_OVERSCAN
-                    scaleY = TILE_BLUR_OVERSCAN
-                }
-                .blur(TILE_BLUR_RADIUS),
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.fillMaxSize(),
         )
-        // A light veil, so a pale wash still carries the white mark and name.
         Box(
             Modifier
-                .fillMaxSize()
-                .background(Color.Black.copy(alpha = TILE_VEIL_ALPHA)),
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(38.dp)
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color.Transparent,
+                        1f to Color.Black.copy(alpha = 0.78f),
+                    ),
+                ),
         )
-        // The mark is centred in the room the name leaves above it, not in the
-        // whole tile, so it sits in the middle of what is actually empty.
-        Column(Modifier.fillMaxSize()) {
-            Spacer(modifier = Modifier.weight(1f))
-            Text(
-                text = item.title,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = Color.White,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp)
-                    .padding(bottom = 9.dp),
-            )
-        }
+        Text(
+            text = item.title,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = Color.White,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 7.dp),
+        )
     }
 }
 

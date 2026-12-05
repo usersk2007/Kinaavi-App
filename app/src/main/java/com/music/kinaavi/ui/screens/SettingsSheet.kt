@@ -292,15 +292,17 @@ fun SettingsScreen(
     val preloadTrackCount by AppSettings.preloadTrackCount.collectAsStateWithLifecycle()
     val waveformSeekbar by AppSettings.waveformSeekbar.collectAsStateWithLifecycle()
     val bgPhotoPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.GetContent(),
+        ActivityResultContracts.OpenDocument(),
     ) { uri ->
         if (uri != null) {
             runCatching {
-                val dest = java.io.File(context.filesDir, "kinaavi_custom_bg.jpg")
+                context.filesDir.listFiles { f -> f.name.startsWith("kinaavi_custom_bg") }?.forEach { it.delete() }
+                val dest = java.io.File(context.filesDir, "kinaavi_custom_bg_${System.currentTimeMillis()}.jpg")
                 context.contentResolver.openInputStream(uri)?.use { input ->
                     dest.outputStream().use { output -> input.copyTo(output) }
                 }
                 AppSettings.setCustomBackgroundUri(dest.toURI().toString())
+                AppSettings.setAppBackgroundStyle(AppBackgroundStyle.CUSTOM_PHOTO)
             }
         }
     }
@@ -1299,7 +1301,7 @@ fun SettingsScreen(
                     } else {
                         "Pick any photo from your phone gallery"
                     },
-                    onClick = { bgPhotoPicker.launch("image/*") },
+                    onClick = { bgPhotoPicker.launch(arrayOf("image/*")) },
                 )
             }
             val bgDimTitle = "Background Darkness"
@@ -1313,21 +1315,6 @@ fun SettingsScreen(
                     onSliderValue = { AppSettings.setBackgroundDimPercent(it.roundToInt()) },
                     valueRange = 15f..90f,
                     steps = 14,
-                )
-            }
-            val reduceAnimationTitle = stringResource(R.string.reduce_animation)
-            row(reduceAnimationTitle, "motion") {
-                SettingsRow(
-                    icon = SfIcons.MotionPhotosOff,
-                    title = reduceAnimationTitle,
-                    subtitle = stringResource(R.string.reduce_animation_subtitle),
-                    trailing = {
-                        IosSwitch(
-                            checked = reduceAnimation,
-                            onCheckedChange = AppSettings::setReduceAnimation,
-                        )
-                    },
-                    onClick = { AppSettings.setReduceAnimation(!reduceAnimation) },
                 )
             }
             val liquidGlassTitle = stringResource(R.string.liquid_glass)
@@ -1354,61 +1341,23 @@ fun SettingsScreen(
                 )
             }
             if (fullBleedArtworkAvailable(windowWidth)) {
-                val fullScreenCoverArtTitle = stringResource(R.string.full_screen_cover_art)
-                row(fullScreenCoverArtTitle, "artwork", "player") {
+                val coverArtMode by AppSettings.coverArtMode.collectAsStateWithLifecycle()
+                val fullScreenCoverArtTitle = "Cover Art Display Mode"
+                row(fullScreenCoverArtTitle, "artwork", "player", "full screen", "cover art") {
                     SettingsRow(
                         icon = SfIcons.Fullscreen,
                         title = fullScreenCoverArtTitle,
-                        subtitle = stringResource(R.string.full_screen_cover_art_subtitle),
-                        trailing = {
-                            IosSwitch(
-                                checked = fullBleedArtwork,
-                                onCheckedChange = AppSettings::setFullBleedArtwork,
-                            )
+                        subtitle = coverArtMode.subtitle,
+                    )
+                    SegmentedControl(
+                        options = listOf("Full Extend", "Exact Fit", "Square"),
+                        selectedIndex = com.music.kinaavi.data.settings.CoverArtMode.entries.indexOf(coverArtMode).coerceAtLeast(0),
+                        onSelect = { idx ->
+                            AppSettings.setCoverArtMode(com.music.kinaavi.data.settings.CoverArtMode.entries[idx])
                         },
-                        onClick = { AppSettings.setFullBleedArtwork(!fullBleedArtwork) },
+                        modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
                     )
                 }
-            }
-            val showTotalDurationTitle = stringResource(R.string.show_total_duration)
-            row(showTotalDurationTitle, "seek bar", "remaining time", "duration", "song length") {
-                SettingsRow(
-                    icon = SfIcons.Clock,
-                    title = showTotalDurationTitle,
-                    subtitle = stringResource(R.string.show_total_duration_subtitle),
-                    trailing = {
-                        IosSwitch(
-                            checked = showTotalDuration,
-                            onCheckedChange = AppSettings::setShowTotalDuration,
-                        )
-                    },
-                    onClick = { AppSettings.setShowTotalDuration(!showTotalDuration) },
-                )
-            }
-            // This row replaced the old "Synced lyrics" switch, which is still
-            // the setting that turns the lookup itself off. Someone who switched
-            // that off before the change would be left without lyrics and no
-            // row to bring them back, so the line counts as hidden while
-            // either is set, and showing it turns lyrics back on too.
-            val lyricsHidden = hideLyricsPreview || !syncedLyrics
-            val setLyricsHidden: (Boolean) -> Unit = { hide ->
-                AppSettings.setHideLyricsPreview(hide)
-                if (!hide && !syncedLyrics) AppSettings.setSyncedLyrics(true)
-            }
-            val hideLyricsTitle = stringResource(R.string.hide_lyrics_preview)
-            row(hideLyricsTitle, "lyrics", "hide", "synced", "translation", "lrclib", "musixmatch") {
-                SettingsRow(
-                    icon = SfIcons.VisibilityOff,
-                    title = hideLyricsTitle,
-                    subtitle = stringResource(R.string.hide_lyrics_preview_subtitle),
-                    trailing = {
-                        IosSwitch(
-                            checked = lyricsHidden,
-                            onCheckedChange = setLyricsHidden,
-                        )
-                    },
-                    onClick = { setLyricsHidden(!lyricsHidden) },
-                )
             }
             // Nothing to choose between while the feature is off, and the
             // sources are third-party services being reached on the user's

@@ -6,6 +6,14 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
+import kotlin.math.roundToInt
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -92,6 +100,21 @@ internal fun FullscreenVideoPlayer(
     var controlsShown by remember { mutableStateOf(true) }
     // Bumped by every touch on the controls, so the idle timer starts over.
     var touches by remember { mutableIntStateOf(0) }
+    var brightnessFraction by remember { mutableFloatStateOf(-1f) }
+    var volumeLevel by remember { mutableFloatStateOf(PlayerPlatform.host.volume.level.value) }
+    var videoZoomScale by remember { mutableFloatStateOf(1f) }
+    var zoomModeIndex by remember { mutableIntStateOf(0) } // 0=Fit, 1=Fill, 2=1.5x, 3=2.0x
+    var activeHudLabel by remember { mutableStateOf<String?>(null) }
+    var containerSize by remember { mutableStateOf(IntSize.Zero) }
+
+    PlayerPlatform.host.ApplyScreenBrightness(if (brightnessFraction >= 0f) brightnessFraction else null)
+
+    LaunchedEffect(activeHudLabel) {
+        if (activeHudLabel != null) {
+            delay(1_100L)
+            activeHudLabel = null
+        }
+    }
     LaunchedEffect(controlsShown, isPlaying, touches) {
         if (controlsShown && isPlaying) {
             delay(VIDEO_CONTROLS_IDLE_MS)
@@ -99,23 +122,78 @@ internal fun FullscreenVideoPlayer(
         }
     }
 
+    val zoomModes = listOf("Fit", "Fill", "1.5x", "2.0x")
+    val effectiveScale = when (zoomModeIndex) {
+        2 -> 1.5f
+        3 -> 2.0f
+        else -> videoZoomScale
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(Color.Black)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-            ) { controlsShown = !controlsShown },
+            .onSizeChanged { containerSize = it }
+            .pointerInput(Unit) {
+                detectTapGestures(onTap = { controlsShown = !controlsShown })
+            }
+            .pointerInput(Unit) {
+                detectTransformGestures { _, _, zoom, _ ->
+                    if (zoom != 1f) {
+                        zoomModeIndex = 0
+                        videoZoomScale = (videoZoomScale * zoom).coerceIn(1f, 3f)
+                        activeHudLabel = "Zoom ${"%.1f".format(videoZoomScale)}x"
+                    }
+                }
+            }
+            .pointerInput(containerSize) {
+                detectVerticalDragGestures { change, dragAmount ->
+                    val w = containerSize.width.coerceAtLeast(1)
+                    val h = containerSize.height.coerceAtLeast(1)
+                    val delta = -dragAmount / (h * 0.65f)
+                    if (change.position.x < w / 2f) {
+                        val cur = if (brightnessFraction >= 0f) brightnessFraction else 0.5f
+                        val next = (cur + delta).coerceIn(0.05f, 1.0f)
+                        brightnessFraction = next
+                        activeHudLabel = "Brightness ${(next * 100).roundToInt()}%"
+                    } else {
+                        val next = (volumeLevel + delta).coerceIn(0f, 1f)
+                        volumeLevel = next
+                        PlayerPlatform.host.volume.set(next)
+                        activeHudLabel = "Volume ${(next * 100).roundToInt()}%"
+                    }
+                }
+            },
     ) {
         // Black with a spinner until the picture's first frame lands.
         if (!rendered) VideoLoadingBackdrop(Modifier.fillMaxSize())
         MusicVideoSurface(
             videoId = song.videoId,
-            fit = true,
+            fit = zoomModeIndex != 1,
             onRenderedChanged = onRenderedChanged,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    scaleX = effectiveScale
+                    scaleY = effectiveScale
+                },
         )
+        activeHudLabel?.let { hud ->
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color.Black.copy(alpha = 0.68f))
+                    .padding(horizontal = 18.dp, vertical = 10.dp),
+            ) {
+                Text(
+                    text = hud,
+                    color = Color.White,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
 
         AnimatedVisibility(
             visible = controlsShown,
@@ -169,7 +247,33 @@ internal fun FullscreenVideoPlayer(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    VideoCornerControls(fullscreen = true, onToggleFullscreen = onExitFullscreen, onOpenQuality = onOpenQuality)
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .height(30.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(Color.Black.copy(alpha = 0.38f))
+                                .clickable {
+                                    zoomModeIndex = (zoomModeIndex + 1) % zoomModes.size
+                                    videoZoomScale = 1f
+                                    activeHudLabel = "Zoom: ${zoomModes[zoomModeIndex]}"
+                                    touches++
+                                }
+                                .padding(horizontal = 10.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = zoomModes[zoomModeIndex],
+                                color = Color.White,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                        VideoCornerControls(fullscreen = true, onToggleFullscreen = onExitFullscreen, onOpenQuality = onOpenQuality)
+                    }
                 }
                 Box(
                     Modifier

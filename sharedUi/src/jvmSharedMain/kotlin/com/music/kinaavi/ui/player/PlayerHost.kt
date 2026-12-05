@@ -138,6 +138,10 @@ interface PlayerHost {
         targetLanguageTag: String,
     ): LyricsRomanizationResult
 
+    /** Applies an explicit window brightness (0.05..1f) or null to restore system default during fullscreen video. */
+    @Composable
+    fun ApplyScreenBrightness(fraction: Float?) = Unit
+
     /** A short, non-blocking notice — a Toast on the phone. */
     fun showMessage(message: String)
 
@@ -267,6 +271,8 @@ interface PlayerSettingsSource {
     val audioQualityWifi: StateFlow<AudioQuality>
     val canvasOverCellular: StateFlow<Boolean>
     val fullBleedArtwork: StateFlow<Boolean>
+    val coverArtMode: StateFlow<com.music.kinaavi.data.settings.CoverArtMode>
+        get() = defaultCoverArtMode
     val showTotalDuration: StateFlow<Boolean>
     val hideSongStatus: StateFlow<Boolean>
     /** Hides the lyrics preview strip on the main and mini player screens. */
@@ -356,6 +362,8 @@ data class AvailableAudioFormat(
 internal val PlayerSettings: PlayerSettingsSource
     get() = PlayerPlatform.host.settings
 
+private val defaultCoverArtMode: StateFlow<com.music.kinaavi.data.settings.CoverArtMode> =
+    MutableStateFlow(com.music.kinaavi.data.settings.CoverArtMode.FULL_SCREEN_VERTICAL)
 private val defaultAutoMixArtwork: StateFlow<AutoMixArtworkPreferences> = MutableStateFlow(AutoMixArtworkPreferences())
 private val defaultWaveformSeekbar: StateFlow<Boolean> = MutableStateFlow(false)
 private val defaultPreferredStreamTier: StateFlow<com.music.kinaavi.data.settings.StreamTierOverride> =
