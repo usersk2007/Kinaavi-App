@@ -1457,14 +1457,14 @@ private fun KinaaviApp(
     val queueLabel = stringResource(R.string.queue)
     val sharedLinkLabel = stringResource(R.string.shared_link)
     val openedFileLabel = stringResource(R.string.opened_file)
-    val tabs = remember(homeLabel, exploreLabel, radioLabel) {
+    val tabs = remember(homeLabel, exploreLabel, radioLabel, libraryLabel) {
         listOf(
             BottomTab(homeLabel, KinaaviIcons.Home),
             BottomTab(exploreLabel, KinaaviIcons.TabExplore),
-            BottomTab("Mixes", KinaaviIcons.TabLibrary),
             BottomTab(radioLabel, KinaaviIcons.TabRadio),
             BottomTab("Podcast", Icons.Rounded.Mic),
             BottomTab("TV", KinaaviIcons.TabExplore),
+            BottomTab(libraryLabel, KinaaviIcons.TabLibrary),
         )
     }
 
@@ -6981,12 +6981,12 @@ private object PlayerSheetShape : Shape {
 
 private const val TAB_HOME = 0
 private const val TAB_EXPLORE = 1
-private const val TAB_MIXES = 2
-private const val TAB_RADIO = 3
-private const val TAB_PODCAST = 4
-private const val TAB_TV = 5
-private const val TAB_LIBRARY = 6
-private const val TAB_SEARCH = 7
+private const val TAB_RADIO = 2
+private const val TAB_PODCAST = 3
+private const val TAB_TV = 4
+private const val TAB_LIBRARY = 5
+private const val TAB_SEARCH = 6
+private const val TAB_MIXES = 7
 
 /**
  * Smoothly scroll a LazyList back to the top with eased deceleration.

@@ -332,7 +332,7 @@ fun MixesScreen(
                                 StationGrid(sections.stations, onItemClick, onItemLongPress)
                             }
                         }
-                        if (sections.yours.isNotEmpty()) {
+                        if ((fixedSection == null || fixedSection == "Mixes") && sections.yours.isNotEmpty()) {
                             item(key = "yours") {
                                 FeatureCarousel(
                                     title = stringResource(Res.string.mixes_yours),
@@ -344,13 +344,15 @@ fun MixesScreen(
                         }
                         // A shelf per mood, its Supermix first — Home's own shelf,
                         // so these rows read exactly like the feed's.
-                        sections.moods.forEach { mood ->
-                            item(key = "mood:${mood.key}") {
-                                Shelf(
-                                    shelf = HomeShelf(title = mood.name, items = mood.items),
-                                    onItemClick = onItemClick,
-                                    onItemLongPress = onItemLongPress,
-                                )
+                        if (fixedSection == null || fixedSection == "Mixes") {
+                            sections.moods.forEach { mood ->
+                                item(key = "mood:${mood.key}") {
+                                    Shelf(
+                                        shelf = HomeShelf(title = mood.name, items = mood.items),
+                                        onItemClick = onItemClick,
+                                        onItemLongPress = onItemLongPress,
+                                    )
+                                }
                             }
                         }
                     }

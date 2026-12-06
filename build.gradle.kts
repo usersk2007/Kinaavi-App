@@ -41,8 +41,8 @@ buildscript {
  * No "v" in the name — the in-app updater reads it as a number; the "v" is the
  * release tag's alone.
  */
-extra["kinaaviVersionCode"] = 67
-extra["kinaaviVersionName"] = "0.7.1"
+extra["kinaaviVersionCode"] = 68
+extra["kinaaviVersionName"] = "0.7.2"
 
 /*
  * Bump this by hand before cutting each sideloaded test build ("beta2",
