@@ -1631,8 +1631,10 @@ class PlaybackService : MediaLibraryService() {
                 val iptvUrl = com.music.kinaavi.data.radio.IptvClient.streamUrlFor(videoId)
                     ?: throw java.io.IOException("Live TV IPTV stream unavailable for $videoId")
                 NerdStats.recordSource(videoId, "Live TV IPTV")
+                val iptvHeaders = com.music.kinaavi.data.radio.IptvClient.headersFor(videoId)
                 return@Resolver dataSpec.buildUpon()
                     .setUri(Uri.parse(iptvUrl))
+                    .apply { if (iptvHeaders.isNotEmpty()) setHttpRequestHeaders(iptvHeaders) }
                     .build()
             }
             // Direct Source Stream holds every playback open of a track that
@@ -4340,14 +4342,43 @@ class PlaybackService : MediaLibraryService() {
      * to go is skipped and only the plain shade notification survives. Same
      * reason the notification itself was previously un-tappable.
      */
-    private fun centerCropFullSquare(src: android.graphics.Bitmap): android.graphics.Bitmap {
-        val side = minOf(src.width, src.height)
-        if (side <= 0) return src
-        val x = (src.width - side) / 2
-        val y = (src.height - side) / 2
-        val cropped = android.graphics.Bitmap.createBitmap(src, x, y, side, side)
-        return if (side >= NOTIFICATION_ART_PX) cropped
-        else android.graphics.Bitmap.createScaledBitmap(cropped, NOTIFICATION_ART_PX, NOTIFICATION_ART_PX, true)
+    private fun trimDarkBarsAndCenterCropSquare(src: android.graphics.Bitmap): android.graphics.Bitmap {
+        val w = src.width
+        val h = src.height
+        if (w <= 4 || h <= 4) return src
+        // Detect & strip solid black letterbox bars on top/bottom/left/right (common on 4:3 YouTube hqdefault)
+        fun isDarkRow(y: Int): Boolean {
+            var bright = 0
+            val step = maxOf(1, w / 16)
+            var x = 0
+            while (x < w) {
+                val p = src.getPixel(x, y)
+                val lum = (android.graphics.Color.red(p) + android.graphics.Color.green(p) + android.graphics.Color.blue(p)) / 3
+                if (lum > 18) bright++
+                x += step
+            }
+            return bright == 0
+        }
+        var top = 0
+        while (top < h / 4 && isDarkRow(top)) top++
+        var bottom = h - 1
+        while (bottom > (h * 3) / 4 && isDarkRow(bottom)) bottom--
+        val contentH = (bottom - top + 1).coerceAtLeast(1)
+        val side = minOf(w, contentH)
+        val x = (w - side) / 2
+        val y = top + (contentH - side) / 2
+        val square = android.graphics.Bitmap.createBitmap(src, x, y, side, side)
+        val outSize = NOTIFICATION_ART_PX
+        val opaque = android.graphics.Bitmap.createBitmap(outSize, outSize, android.graphics.Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(opaque)
+        canvas.drawColor(android.graphics.Color.BLACK)
+        canvas.drawBitmap(
+            square,
+            android.graphics.Rect(0, 0, side, side),
+            android.graphics.Rect(0, 0, outSize, outSize),
+            android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG),
+        )
+        return opaque
     }
 
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
@@ -4359,9 +4390,20 @@ class PlaybackService : MediaLibraryService() {
         return object : androidx.media3.common.util.BitmapLoader {
             override fun supportsMimeType(mimeType: String): Boolean = delegate.supportsMimeType(mimeType)
             override fun decodeBitmap(data: ByteArray): ListenableFuture<android.graphics.Bitmap> =
-                Futures.transform(delegate.decodeBitmap(data), ::centerCropFullSquare, exec)
-            override fun loadBitmap(uri: Uri): ListenableFuture<android.graphics.Bitmap> =
-                Futures.transform(delegate.loadBitmap(uri), ::centerCropFullSquare, exec)
+                Futures.transform(delegate.decodeBitmap(data), ::trimDarkBarsAndCenterCropSquare, exec)
+            override fun loadBitmap(uri: Uri): ListenableFuture<android.graphics.Bitmap> {
+                val primary = delegate.loadBitmap(uri)
+                val fallbackUri = com.music.kinaavi.data.model.youTubeThumbnailFallback(uri.toString())
+                val recovered = if (fallbackUri != null) {
+                    Futures.catchingAsync(
+                        primary,
+                        Throwable::class.java,
+                        { delegate.loadBitmap(Uri.parse(fallbackUri)) },
+                        exec,
+                    )
+                } else primary
+                return Futures.transform(recovered, ::trimDarkBarsAndCenterCropSquare, exec)
+            }
         }
     }
 

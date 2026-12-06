@@ -57,15 +57,49 @@
     private java.nio.ByteBuffer growOutputBuffer(androidx.media3.decoder.SimpleDecoderOutputBuffer, int);
 }
 
-# ---- Serialization --------------------------------------------------------------
+# ---- Media3 / ExoPlayer & HLS playback ------------------------------------------
+# DefaultMediaSourceFactory, DefaultDownloaderFactory, and DefaultRenderersFactory
+# instantiate HLS, DASH, and extension factories/renderers reflectively. Keep those
+# entry points, HLS playback classes, OkHttp DataSource, and vendored FFmpeg intact.
+-keepclassmembers class androidx.media3.exoplayer.hls.HlsMediaSource$Factory {
+    <init>(androidx.media3.datasource.DataSource$Factory);
+}
+-keepclassmembers class androidx.media3.exoplayer.hls.offline.HlsDownloader$Factory {
+    <init>(androidx.media3.datasource.cache.CacheDataSource$Factory);
+}
+-keepclassmembers class androidx.media3.exoplayer.dash.DashMediaSource$Factory {
+    <init>(androidx.media3.datasource.DataSource$Factory);
+}
+-keepclassmembers class androidx.media3.exoplayer.dash.offline.DashDownloader$Factory {
+    <init>(androidx.media3.datasource.cache.CacheDataSource$Factory);
+}
+-keep class androidx.media3.exoplayer.hls.** { *; }
+-keep class androidx.media3.datasource.okhttp.** { *; }
+-keep class androidx.media3.decoder.ffmpeg.FfmpegAudioRenderer { *; }
+-keep class androidx.media3.decoder.ffmpeg.FfmpegLibrary { *; }
+
+# ---- Serialization & Networking -------------------------------------------------
 # protobuf-lite reads its generated messages' fields reflectively.
 -keep class * extends com.google.protobuf.GeneratedMessageLite { *; }
 # Ktor resolves serializers and engine pieces by type at runtime.
 -keep class io.ktor.** { *; }
-# Our own @Serializable models, whole: kotlinx.serialization's bundled rules
-# cover the generated serializers, and keeping the classes too costs little.
+# OkHttp & Okio runtime networking classes and warnings.
+-keep class okhttp3.** { *; }
+-keep interface okhttp3.** { *; }
+-dontwarn okhttp3.**
+-dontwarn okio.**
+# Our own @Serializable models, whole: keep app, shared, and LastWave models plus
+# their generated Companion/$$serializer entry points intact for release R8.
 -keep @kotlinx.serialization.Serializable class com.music.kinaavi.** { *; }
+-keep @kotlinx.serialization.Serializable class com.lastwave.** { *; }
 -keep @kotlinx.serialization.Serializable class com.my.kizzy.** { *; }
+-keepclassmembers class com.music.kinaavi.**$Companion, com.lastwave.**$Companion, com.my.kizzy.**$Companion {
+    *** serializer();
+}
+-keepclassmembers class com.music.kinaavi.**$$serializer, com.lastwave.**$$serializer, com.my.kizzy.**$$serializer {
+    *** INSTANCE;
+}
+-keep class kotlinx.serialization.json.** { *; }
 
 # ---- WebView bridges ------------------------------------------------------------
 # PoToken minting and the Spotify token page call back into these from JavaScript.

@@ -116,15 +116,21 @@ fun MixesScreen(
     var customM3uUrlToLoad by remember(selectedSection) { mutableStateOf<String?>(null) }
 
     LaunchedEffect(selectedSection, searchOrM3uInput, customM3uUrlToLoad) {
+        val q = searchOrM3uInput.trim()
         if (selectedSection == "Podcasts") {
-            val q = searchOrM3uInput.trim()
             searchResults = if (q.length >= 2) {
                 com.music.kinaavi.data.radio.PodcastClient.searchPodcasts(q)
             } else emptyList()
-        } else if (selectedSection == "Live TV" && !customM3uUrlToLoad.isNullOrBlank()) {
-            boxLoading = true
-            boxShelves = com.music.kinaavi.data.radio.IptvClient.loadIptvCategory("Custom IPTV", customM3uUrlToLoad!!)
-            boxLoading = false
+        } else if (selectedSection == "Live TV") {
+            if (!customM3uUrlToLoad.isNullOrBlank()) {
+                boxLoading = true
+                boxShelves = com.music.kinaavi.data.radio.IptvClient.loadIptvCategory("Custom IPTV", customM3uUrlToLoad!!)
+                boxLoading = false
+            } else {
+                searchResults = if (q.length >= 2 && !q.startsWith("http")) {
+                    com.music.kinaavi.data.radio.IptvClient.searchIptv(q)
+                } else emptyList()
+            }
         }
     }
 
@@ -241,8 +247,8 @@ fun MixesScreen(
                             onValueChange = { searchOrM3uInput = it },
                             placeholder = {
                                 Text(
-                                    if (selectedSection == "Podcasts") "Search global podcasts..."
-                                    else "Paste custom IPTV M3U / M3U8 link...",
+                                    if (selectedSection == "Podcasts") "Search podcasts, audiobooks, Spotify/RSS URL..."
+                                    else "Search world TV channels or paste M3U link...",
                                 )
                             },
                             singleLine = true,
@@ -262,10 +268,13 @@ fun MixesScreen(
                     }
                 }
             }
-            if (selectedSection == "Podcasts" && searchResults.isNotEmpty()) {
-                item(key = "podcast_search_results") {
+            if ((selectedSection == "Podcasts" || selectedSection == "Live TV") && searchResults.isNotEmpty()) {
+                item(key = "section_search_results_$selectedSection") {
                     Shelf(
-                        shelf = HomeShelf(title = "Podcast Search Results", items = searchResults),
+                        shelf = HomeShelf(
+                            title = if (selectedSection == "Podcasts") "Podcast & Audiobook Results" else "Live TV Search Results",
+                            items = searchResults,
+                        ),
                         onItemClick = onItemClick,
                         onItemLongPress = onItemLongPress,
                     )

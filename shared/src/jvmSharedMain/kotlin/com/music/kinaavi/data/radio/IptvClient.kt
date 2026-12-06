@@ -17,11 +17,14 @@ data class IptvChannel(
     val group: String,
     val streamUrl: String,
     val logoUrl: String?,
+    val headers: Map<String, String> = emptyMap(),
 )
 
 /**
- * Fetches live public IPTV streams from iptv-org's open M3U playlists
- * (languages, countries, categories) plus Free-TV and custom user M3U URLs.
+ * Fetches and segregates global live TV channels across ALL 212+ languages,
+ * 150+ countries, and categories from iptv-org (`index.language.m3u`,
+ * `index.country.m3u`, `index.category.m3u`, `languages/tam.m3u`, etc.)
+ * plus Free-TV/IPTV and custom user M3U playlists.
  */
 object IptvClient {
 
@@ -29,33 +32,69 @@ object IptvClient {
 
     private val client by lazy {
         Http.client.newBuilder()
-            .callTimeout(8, TimeUnit.SECONDS)
-            .connectTimeout(4, TimeUnit.SECONDS)
-            .readTimeout(8, TimeUnit.SECONDS)
+            .callTimeout(15, TimeUnit.SECONDS)
+            .connectTimeout(5, TimeUnit.SECONDS)
+            .readTimeout(15, TimeUnit.SECONDS)
             .build()
     }
 
     private val channelRegistry = ConcurrentHashMap<String, IptvChannel>()
     private val playlistCache = ConcurrentHashMap<String, List<IptvChannel>>()
+    private val backupStreams = ConcurrentHashMap<String, List<String>>()
+
+    @Volatile private var cachedLanguageGroups: Map<String, List<IptvChannel>>? = null
+    @Volatile private var cachedCountryGroups: Map<String, List<IptvChannel>>? = null
+    @Volatile private var cachedCategoryGroups: Map<String, List<IptvChannel>>? = null
 
     fun isIptvId(videoId: String?): Boolean = videoId?.startsWith(IPTV_PREFIX) == true
 
     fun streamUrlFor(videoId: String): String? = channelRegistry[videoId]?.streamUrl
 
+    fun headersFor(videoId: String): Map<String, String> = channelRegistry[videoId]?.headers.orEmpty()
+
     fun channelFor(videoId: String): IptvChannel? = channelRegistry[videoId]
 
+    fun registerBackupStreams(videoId: String, urls: List<String>) {
+        if (urls.isNotEmpty()) backupStreams[videoId] = urls
+    }
+
+    fun backupStreamsFor(videoId: String): List<String> = backupStreams[videoId].orEmpty()
+
+    /**
+     * Featured Indian & Global TV boxes shown on the main Live TV tab,
+     * plus dynamic "All World Languages", "All Countries", and "All Categories"
+     * explorers backed by `index.language.m3u`, `index.country.m3u`, and `index.category.m3u`.
+     */
     val IPTV_CATEGORIES = listOf(
-        // Indian & Regional Languages first
-        Triple("Tamil TV", "https://iptv-org.github.io/iptv/languages/ta.m3u", "#2AF598"),
-        Triple("Telugu TV", "https://iptv-org.github.io/iptv/languages/te.m3u", "#FF5E7E"),
-        Triple("Malayalam TV", "https://iptv-org.github.io/iptv/languages/ml.m3u", "#A855F7"),
-        Triple("Kannada TV", "https://iptv-org.github.io/iptv/languages/kn.m3u", "#10B981"),
-        Triple("Hindi TV", "https://iptv-org.github.io/iptv/languages/hi.m3u", "#38BDF8"),
-        Triple("English TV", "https://iptv-org.github.io/iptv/languages/en.m3u", "#8B5CF6"),
-        Triple("Bengali TV", "https://iptv-org.github.io/iptv/languages/bn.m3u", "#FFB86C"),
-        Triple("Urdu TV", "https://iptv-org.github.io/iptv/languages/ur.m3u", "#0EA5E9"),
-        // Categories
+        // Indian Languages (exact iptv-org ISO 639-2/B codes + language index)
+        Triple("Tamil TV", "https://iptv-org.github.io/iptv/languages/tam.m3u", "#2AF598"),
+        Triple("Telugu TV", "https://iptv-org.github.io/iptv/languages/tel.m3u", "#FF5E7E"),
+        Triple("Malayalam TV", "https://iptv-org.github.io/iptv/languages/mal.m3u", "#A855F7"),
+        Triple("Kannada TV", "https://iptv-org.github.io/iptv/languages/kan.m3u", "#10B981"),
+        Triple("Hindi TV", "https://iptv-org.github.io/iptv/languages/hin.m3u", "#38BDF8"),
+        Triple("English TV", "https://iptv-org.github.io/iptv/languages/eng.m3u", "#8B5CF6"),
+        Triple("Bengali TV", "https://iptv-org.github.io/iptv/languages/ben.m3u", "#FFB86C"),
+        Triple("Punjabi TV", "https://iptv-org.github.io/iptv/languages/pan.m3u", "#F59E0B"),
+        Triple("Marathi TV", "https://iptv-org.github.io/iptv/languages/mar.m3u", "#14B8A6"),
+        Triple("Gujarati TV", "https://iptv-org.github.io/iptv/languages/guj.m3u", "#EC4899"),
+        Triple("Odia TV", "https://iptv-org.github.io/iptv/languages/ori.m3u", "#F43F5E"),
+        Triple("Assamese TV", "https://iptv-org.github.io/iptv/languages/asm.m3u", "#0EA5E9"),
+        Triple("Urdu TV", "https://iptv-org.github.io/iptv/languages/urd.m3u", "#0284C7"),
+        Triple("Tulu & Regional", "index_lang:Tulu", "#2AF598"),
+        // Countries & Regions (India, SE Asia, Americas, Africa, Europe)
         Triple("India TV", "https://iptv-org.github.io/iptv/countries/in.m3u", "#FFB86C"),
+        Triple("Free-TV India", "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_india.m3u8", "#2AF598"),
+        Triple("Malaysia TV", "https://iptv-org.github.io/iptv/countries/my.m3u", "#0D9488"),
+        Triple("Indonesia TV", "https://iptv-org.github.io/iptv/countries/id.m3u", "#E11D48"),
+        Triple("Singapore TV", "https://iptv-org.github.io/iptv/countries/sg.m3u", "#F43F5E"),
+        Triple("Sri Lanka TV", "https://iptv-org.github.io/iptv/countries/lk.m3u", "#D97706"),
+        Triple("USA TV", "https://iptv-org.github.io/iptv/countries/us.m3u", "#2563EB"),
+        Triple("UK TV", "https://iptv-org.github.io/iptv/countries/uk.m3u", "#1D4ED8"),
+        Triple("South America TV", "https://iptv-org.github.io/iptv/regions/south-america.m3u", "#10B981"),
+        Triple("Africa TV", "https://iptv-org.github.io/iptv/regions/africa.m3u", "#F59E0B"),
+        Triple("All Countries", "index_all_countries", "#0EA5E9"),
+        Triple("All Languages", "index_all_languages", "#38BDF8"),
+        // Categories
         Triple("Sports", "https://iptv-org.github.io/iptv/categories/sport.m3u", "#10B981"),
         Triple("Movies", "https://iptv-org.github.io/iptv/categories/movies.m3u", "#F43F5E"),
         Triple("News", "https://iptv-org.github.io/iptv/categories/news.m3u", "#0EA5E9"),
@@ -63,64 +102,133 @@ object IptvClient {
         Triple("Entertainment", "https://iptv-org.github.io/iptv/categories/entertainment.m3u", "#EC4899"),
         Triple("Kids", "https://iptv-org.github.io/iptv/categories/kids.m3u", "#F59E0B"),
         Triple("Documentary", "https://iptv-org.github.io/iptv/categories/documentary.m3u", "#14B8A6"),
-        // Major World Languages & Countries
-        Triple("Arabic TV", "https://iptv-org.github.io/iptv/languages/ar.m3u", "#0EA5E9"),
-        Triple("Spanish TV", "https://iptv-org.github.io/iptv/languages/es.m3u", "#F43F5E"),
-        Triple("Chinese TV", "https://iptv-org.github.io/iptv/languages/zh.m3u", "#EF4444"),
-        Triple("Japanese TV", "https://iptv-org.github.io/iptv/languages/ja.m3u", "#EC4899"),
-        Triple("Korean TV", "https://iptv-org.github.io/iptv/languages/ko.m3u", "#6366F1"),
-        Triple("French TV", "https://iptv-org.github.io/iptv/languages/fr.m3u", "#3B82F6"),
-        Triple("German TV", "https://iptv-org.github.io/iptv/languages/de.m3u", "#EAB308"),
-        Triple("Russian TV", "https://iptv-org.github.io/iptv/languages/ru.m3u", "#0284C7"),
-        Triple("Turkish TV", "https://iptv-org.github.io/iptv/languages/tr.m3u", "#DC2626"),
-        Triple("Indonesian TV", "https://iptv-org.github.io/iptv/languages/id.m3u", "#E11D48"),
-        Triple("Thai TV", "https://iptv-org.github.io/iptv/languages/th.m3u", "#7C3AED"),
-        Triple("USA TV", "https://iptv-org.github.io/iptv/countries/us.m3u", "#2563EB"),
-        Triple("UK TV", "https://iptv-org.github.io/iptv/countries/uk.m3u", "#1D4ED8"),
-        Triple("Malaysia TV", "https://iptv-org.github.io/iptv/countries/my.m3u", "#0D9488"),
-        Triple("Singapore TV", "https://iptv-org.github.io/iptv/countries/sg.m3u", "#E11D48"),
-        Triple("Sri Lanka TV", "https://iptv-org.github.io/iptv/countries/lk.m3u", "#D97706"),
+        // Major World Languages
+        Triple("Arabic TV", "https://iptv-org.github.io/iptv/languages/ara.m3u", "#0EA5E9"),
+        Triple("Spanish TV", "https://iptv-org.github.io/iptv/languages/spa.m3u", "#F43F5E"),
+        Triple("Chinese TV", "https://iptv-org.github.io/iptv/languages/zho.m3u", "#EF4444"),
+        Triple("Japanese TV", "https://iptv-org.github.io/iptv/languages/jpn.m3u", "#EC4899"),
+        Triple("Korean TV", "https://iptv-org.github.io/iptv/languages/kor.m3u", "#6366F1"),
+        Triple("French TV", "https://iptv-org.github.io/iptv/languages/fra.m3u", "#3B82F6"),
+        Triple("German TV", "https://iptv-org.github.io/iptv/languages/deu.m3u", "#EAB308"),
+        Triple("Russian TV", "https://iptv-org.github.io/iptv/languages/rus.m3u", "#0284C7"),
+        Triple("Turkish TV", "https://iptv-org.github.io/iptv/languages/tur.m3u", "#DC2626"),
+        Triple("Thai TV", "https://iptv-org.github.io/iptv/languages/tha.m3u", "#7C3AED"),
         Triple("Free-TV World", "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8", "#8B5CF6"),
-        Triple("All World TV", "https://iptv-org.github.io/iptv/index.m3u", "#38BDF8"),
     )
 
     suspend fun loadIptvCategory(label: String, m3uUrl: String): List<HomeShelf> = withContext(Dispatchers.IO) {
-        val channels = fetchM3u(m3uUrl, label, limit = 120)
-        if (channels.isEmpty()) emptyList()
+        when {
+            m3uUrl == "index_all_languages" -> {
+                val map = loadGroupedIndex("https://iptv-org.github.io/iptv/index.language.m3u", cachedLanguageGroups)
+                    .also { cachedLanguageGroups = it }
+                return@withContext map.entries
+                    .sortedByDescending { it.value.size }
+                    .take(40)
+                    .map { (lang, list) ->
+                        HomeShelf(title = "$lang (${list.size})", items = list.take(30).map(::toShelfItem))
+                    }
+            }
+            m3uUrl == "index_all_countries" -> {
+                val map = loadGroupedIndex("https://iptv-org.github.io/iptv/index.country.m3u", cachedCountryGroups)
+                    .also { cachedCountryGroups = it }
+                return@withContext map.entries
+                    .sortedByDescending { it.value.size }
+                    .take(50)
+                    .map { (country, list) ->
+                        HomeShelf(title = "$country (${list.size})", items = list.take(30).map(::toShelfItem))
+                    }
+            }
+            m3uUrl.startsWith("index_lang:") -> {
+                val targetLang = m3uUrl.removePrefix("index_lang:")
+                val map = loadGroupedIndex("https://iptv-org.github.io/iptv/index.language.m3u", cachedLanguageGroups)
+                    .also { cachedLanguageGroups = it }
+                val matched = map.entries
+                    .filter { (k, _) ->
+                        k.contains(targetLang, ignoreCase = true) ||
+                            k.equals("Kannada", ignoreCase = true) ||
+                            k.equals("Konkani", ignoreCase = true)
+                    }
+                    .map { (k, list) -> HomeShelf(title = "$k TV", items = list.take(40).map(::toShelfItem)) }
+                if (matched.isNotEmpty()) return@withContext matched
+                return@withContext emptyList()
+            }
+        }
+
+        val primary = fetchM3u(m3uUrl, label, limit = 150)
+        // If a specific regional language M3U has few or 0 items, also merge from index.language.m3u / Free-TV India
+        val merged = if (primary.isEmpty() && m3uUrl.contains("/languages/")) {
+            val langName = label.removeSuffix(" TV").trim()
+            val langMap = loadGroupedIndex("https://iptv-org.github.io/iptv/index.language.m3u", cachedLanguageGroups)
+                .also { cachedLanguageGroups = it }
+            langMap.entries.firstOrNull { it.key.equals(langName, ignoreCase = true) }?.value.orEmpty()
+        } else {
+            primary
+        }
+
+        if (merged.isEmpty()) emptyList()
         else {
-            val grouped = channels.groupBy { it.group.ifBlank { label } }
-            if (grouped.size > 1 && grouped.size <= 8) {
+            val grouped = merged.groupBy { it.group.ifBlank { label } }
+            if (grouped.size > 1 && grouped.size <= 10) {
                 grouped.map { (groupName, list) ->
-                    HomeShelf(title = "$groupName ($label)", items = list.map(::toShelfItem))
+                    HomeShelf(title = "$groupName · $label (${list.size})", items = list.map(::toShelfItem))
                 }
             } else {
-                listOf(HomeShelf(title = "$label (IPTV)", items = channels.map(::toShelfItem)))
+                listOf(HomeShelf(title = "$label (${merged.size} Channels)", items = merged.map(::toShelfItem)))
             }
         }
     }
 
+    suspend fun searchIptv(query: String): List<ShelfItem> = withContext(Dispatchers.IO) {
+        val q = query.trim()
+        if (q.length < 2) return@withContext emptyList()
+        val langMap = loadGroupedIndex("https://iptv-org.github.io/iptv/index.language.m3u", cachedLanguageGroups)
+            .also { cachedLanguageGroups = it }
+        langMap.values.asSequence().flatten()
+            .filter { ch ->
+                ch.name.contains(q, ignoreCase = true) || ch.group.contains(q, ignoreCase = true)
+            }
+            .distinctBy { it.name }
+            .take(50)
+            .map(::toShelfItem)
+            .toList()
+    }
+
     suspend fun loadTvShelves(): List<HomeShelf> = withContext(Dispatchers.IO) {
         coroutineScope {
-            val tamilDef = async { fetchM3u("https://iptv-org.github.io/iptv/languages/ta.m3u", "Tamil TV", limit = 40) }
-            val indiaDef = async { fetchM3u("https://iptv-org.github.io/iptv/countries/in.m3u", "India Live TV", limit = 40) }
+            val tamilDef = async { fetchM3u("https://iptv-org.github.io/iptv/languages/tam.m3u", "Tamil TV", limit = 60) }
+            val freeIndiaDef = async { fetchM3u("https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_india.m3u8", "India TV", limit = 40) }
             val musicDef = async { fetchM3u("https://iptv-org.github.io/iptv/categories/music.m3u", "Music TV", limit = 40) }
 
             val tamilChannels = tamilDef.await()
-            val indiaChannels = indiaDef.await()
+            val indiaChannels = freeIndiaDef.await()
             val musicChannels = musicDef.await()
 
             buildList {
                 if (tamilChannels.isNotEmpty()) {
-                    add(HomeShelf(title = "Tamil Live TV (IPTV)", items = tamilChannels.map(::toShelfItem)))
+                    add(HomeShelf(title = "Tamil Live TV (${tamilChannels.size})", items = tamilChannels.map(::toShelfItem)))
                 }
                 if (indiaChannels.isNotEmpty()) {
-                    add(HomeShelf(title = "India Live TV (IPTV)", items = indiaChannels.map(::toShelfItem)))
+                    add(HomeShelf(title = "India Live TV (Free-TV)", items = indiaChannels.map(::toShelfItem)))
                 }
                 if (musicChannels.isNotEmpty()) {
                     add(HomeShelf(title = "Live Music TV Channels", items = musicChannels.map(::toShelfItem)))
                 }
             }
         }
+    }
+
+    private fun loadGroupedIndex(url: String, existing: Map<String, List<IptvChannel>>?): Map<String, List<IptvChannel>> {
+        if (existing != null && existing.isNotEmpty()) return existing
+        val channels = fetchM3u(url, "World", limit = 12000)
+        if (channels.isEmpty()) return emptyMap()
+        val grouped = LinkedHashMap<String, MutableList<IptvChannel>>()
+        for (ch in channels) {
+            val groups = ch.group.split(';').map { it.trim() }.filter { it.isNotEmpty() }
+            for (g in groups) {
+                grouped.getOrPut(g) { mutableListOf() }.add(ch)
+            }
+        }
+        return grouped
     }
 
     private fun fetchM3u(url: String, defaultGroup: String, limit: Int): List<IptvChannel> {
@@ -141,10 +249,12 @@ object IptvClient {
         var pendingName: String? = null
         var pendingLogo: String? = null
         var pendingGroup: String = defaultGroup
+        val pendingHeaders = mutableMapOf<String, String>()
 
         while (lines.hasNext() && out.size < limit) {
             val line = lines.next().trim()
             if (line.startsWith("#EXTINF:", ignoreCase = true)) {
+                pendingHeaders.clear()
                 pendingName = line.substringAfterLast(',').trim()
                 pendingLogo = Regex("""tvg-logo="([^"]+)"""").find(line)?.groupValues?.getOrNull(1)
                     ?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
@@ -153,6 +263,19 @@ object IptvClient {
                     ?: Regex("""tvg-language="([^"]+)"""").find(line)?.groupValues?.getOrNull(1)
                         ?.takeIf { it.isNotBlank() }
                     ?: defaultGroup
+                Regex("""http-referrer="([^"]+)"""").find(line)?.groupValues?.getOrNull(1)?.let {
+                    pendingHeaders["Referer"] = it
+                }
+                Regex("""http-user-agent="([^"]+)"""").find(line)?.groupValues?.getOrNull(1)?.let {
+                    pendingHeaders["User-Agent"] = it
+                }
+            } else if (line.startsWith("#EXTVLCOPT:", ignoreCase = true)) {
+                val opt = line.substringAfter(':', "").trim()
+                if (opt.startsWith("http-user-agent=", ignoreCase = true)) {
+                    pendingHeaders["User-Agent"] = opt.substringAfter('=')
+                } else if (opt.startsWith("http-referrer=", ignoreCase = true)) {
+                    pendingHeaders["Referer"] = opt.substringAfter('=')
+                }
             } else if ((line.startsWith("https://") || line.startsWith("http://")) && !pendingName.isNullOrBlank()) {
                 val id = "$IPTV_PREFIX${(pendingName + "|" + line).hashCode().toUInt()}"
                 val ch = IptvChannel(
@@ -161,24 +284,18 @@ object IptvClient {
                     group = pendingGroup,
                     streamUrl = line,
                     logoUrl = pendingLogo,
+                    headers = pendingHeaders.toMap(),
                 )
                 channelRegistry[id] = ch
                 out += ch
                 pendingName = null
                 pendingLogo = null
+                pendingHeaders.clear()
             }
         }
         if (out.isNotEmpty()) playlistCache[url] = out
         return out
     }
-
-    private val backupStreams = ConcurrentHashMap<String, List<String>>()
-
-    fun registerBackupStreams(videoId: String, urls: List<String>) {
-        if (urls.isNotEmpty()) backupStreams[videoId] = urls
-    }
-
-    fun backupStreamsFor(videoId: String): List<String> = backupStreams[videoId].orEmpty()
 
     data class EpgProgram(val title: String, val startTime: String, val endTime: String)
 
@@ -189,7 +306,7 @@ object IptvClient {
         channelId: String,
         epgXmlUrl: String = "https://iptv-org.github.io/epg/guides/in.xml",
     ): List<EpgProgram> = withContext(Dispatchers.IO) {
-        val req = Request.Builder().url(epgXmlUrl).header("User-Agent", "Kinaavi/0.7.2").get().build()
+        val req = Request.Builder().url(epgXmlUrl).header("User-Agent", "Kinaavi/0.7.4").get().build()
         val body = runCatching {
             client.newCall(req).execute().use { res -> if (res.isSuccessful) res.body?.string() else null }
         }.getOrNull() ?: return@withContext emptyList()

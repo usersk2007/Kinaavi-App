@@ -47,6 +47,8 @@ object PodcastClient {
         "Telugu" to "IN",
         "Malayalam" to "IN",
         "Kannada" to "IN",
+        "Audiobooks" to "US",
+        "Stories & Kuku" to "IN",
         "Japanese" to "JP",
         "Korean" to "KR",
         "Spanish" to "ES",
@@ -57,21 +59,52 @@ object PodcastClient {
 
     suspend fun loadPodcastsByLanguage(language: String): List<HomeShelf> = withContext(Dispatchers.IO) {
         if (language.equals("All", ignoreCase = true)) return@withContext loadPodcastShelves()
+        if (language.equals("Audiobooks", ignoreCase = true)) {
+            return@withContext coroutineScope {
+                val lvDef = async { fetchLibriVoxAudiobooks(query = null, limit = 35) }
+                val itDef = async { fetchItunesShows("https://itunes.apple.com/search?term=audiobook+stories&media=podcast&entity=podcast&limit=40") }
+                val lv = lvDef.await()
+                val itShows = itDef.await()
+                buildList {
+                    if (lv.isNotEmpty()) add(HomeShelf(title = "Free Full Audiobooks (LibriVox)", items = lv.map(::toShelfItem)))
+                    if (itShows.isNotEmpty()) add(HomeShelf(title = "Audiobook Podcasts", items = itShows.map(::toShelfItem)))
+                }
+            }
+        }
         val country = WORLD_LANGUAGES.firstOrNull { it.first.equals(language, ignoreCase = true) }?.second ?: "US"
+        val effectiveLang = if (language.startsWith("Stories")) "hindi stories kuku audio" else language
         coroutineScope {
             val queries = listOf(
-                "$language podcast",
-                "$language music stories",
-                "$language tech comedy culture",
+                effectiveLang,
+                "$effectiveLang podcast",
+                "$effectiveLang stories audiobook",
+                "$effectiveLang music talk",
+                "$effectiveLang tech comedy news",
             )
             val shows = queries.map { q ->
                 async {
                     val encoded = URLEncoder.encode(q, "UTF-8")
-                    fetchItunesShows("https://itunes.apple.com/search?term=$encoded&country=$country&media=podcast&entity=podcast&limit=18")
+                    val c = fetchItunesShows("https://itunes.apple.com/search?term=$encoded&country=$country&media=podcast&entity=podcast&limit=35")
+                    val u = if (country != "US") {
+                        fetchItunesShows("https://itunes.apple.com/search?term=$encoded&country=US&media=podcast&entity=podcast&limit=25")
+                    } else emptyList()
+                    c + u
                 }
-            }.awaitAll().flatten().distinctBy { it.id }.take(40)
-            if (shows.isEmpty()) emptyList()
-            else listOf(HomeShelf(title = "$language Podcasts", items = shows.map(::toShelfItem)))
+            }.awaitAll().flatten().distinctBy { it.id }
+
+            val audiobooks = async { fetchLibriVoxAudiobooks(query = effectiveLang, limit = 15) }.await()
+
+            buildList {
+                if (shows.isNotEmpty()) {
+                    add(HomeShelf(title = "$language Podcasts (${shows.size})", items = shows.take(60).map(::toShelfItem)))
+                }
+                if (shows.size > 15) {
+                    add(HomeShelf(title = "$language More Shows", items = shows.drop(15).take(45).map(::toShelfItem)))
+                }
+                if (audiobooks.isNotEmpty()) {
+                    add(HomeShelf(title = "$language & Classic Audiobooks", items = audiobooks.map(::toShelfItem)))
+                }
+            }
         }
     }
 
@@ -260,33 +293,88 @@ object PodcastClient {
     }
 
     suspend fun searchPodcasts(query: String, language: String = "All"): List<ShelfItem> = withContext(Dispatchers.IO) {
-        val clean = query.trim()
-        if (clean.isBlank()) return@withContext emptyList()
-        if (clean.startsWith("http://", ignoreCase = true) || clean.startsWith("https://", ignoreCase = true)) {
-            val id = "rss_${clean.hashCode()}"
+        val raw = query.trim()
+        if (raw.isBlank()) return@withContext emptyList()
+        if (raw.contains("open.spotify.com/", ignoreCase = true)) {
+            val resolvedTitle = resolveSpotifyOembedTitle(raw)
+            if (!resolvedTitle.isNullOrBlank()) {
+                return@withContext searchPodcasts(resolvedTitle, language)
+            }
+        }
+        if (raw.startsWith("http://", ignoreCase = true) || raw.startsWith("https://", ignoreCase = true)) {
+            val id = "rss_${raw.hashCode()}"
             val show = PodcastShow(
                 id = id,
-                title = clean.substringAfter("://").substringBefore("/").ifBlank { "RSS Podcast" },
+                title = raw.substringAfter("://").substringBefore("/").ifBlank { "RSS Podcast" },
                 author = "Direct RSS Feed",
-                feedUrl = clean,
+                feedUrl = raw,
                 artworkUrl = null,
             )
             showRegistry[id] = show
             return@withContext listOf(toShelfItem(show))
         }
-        val country = WORLD_LANGUAGES.firstOrNull { it.first.equals(language, ignoreCase = true) }?.second ?: "US"
+        val country = WORLD_LANGUAGES.firstOrNull { it.first.equals(language, ignoreCase = true) }?.second ?: "IN"
         val effectiveQuery = if (!language.equals("All", ignoreCase = true) &&
-            !clean.contains(language, ignoreCase = true)
+            !raw.contains(language, ignoreCase = true)
         ) {
-            "$clean $language"
+            "$raw $language"
         } else {
-            clean
+            raw
         }
         val encoded = URLEncoder.encode(effectiveQuery, "UTF-8")
-        val shows = fetchItunesShows(
-            "https://itunes.apple.com/search?term=$encoded&country=$country&media=podcast&entity=podcast&limit=25"
-        )
-        shows.map(::toShelfItem)
+        coroutineScope {
+            val localDef = async { fetchItunesShows("https://itunes.apple.com/search?term=$encoded&country=$country&media=podcast&entity=podcast&limit=35") }
+            val globalDef = async { fetchItunesShows("https://itunes.apple.com/search?term=$encoded&country=US&media=podcast&entity=podcast&limit=35") }
+            val booksDef = async { fetchLibriVoxAudiobooks(query = raw, limit = 15) }
+            val combined = (localDef.await() + globalDef.await() + booksDef.await()).distinctBy { it.id }
+            combined.map(::toShelfItem)
+        }
+    }
+
+    private fun resolveSpotifyOembedTitle(spotifyUrl: String): String? = runCatching {
+        val encoded = URLEncoder.encode(spotifyUrl, "UTF-8")
+        val req = Request.Builder()
+            .url("https://open.spotify.com/oembed?url=$encoded")
+            .header("User-Agent", "Kinaavi/0.7.4")
+            .get()
+            .build()
+        val body = client.newCall(req).execute().use { res -> if (res.isSuccessful) res.body?.string() else null }
+            ?: return null
+        json.parseToJsonElement(body).jsonObject["title"]?.jsonPrimitive?.contentOrNull?.trim()
+    }.getOrNull()
+
+    private fun fetchLibriVoxAudiobooks(query: String?, limit: Int): List<PodcastShow> {
+        val baseUrl = if (query.isNullOrBlank()) {
+            "https://librivox.org/api/feed/audiobooks?format=json&limit=$limit"
+        } else {
+            val encoded = URLEncoder.encode(query.trim(), "UTF-8")
+            "https://librivox.org/api/feed/audiobooks?title=^$encoded&format=json&limit=$limit"
+        }
+        val req = Request.Builder().url(baseUrl).header("User-Agent", "Kinaavi/0.7.4").get().build()
+        val body = runCatching {
+            client.newCall(req).execute().use { res -> if (res.isSuccessful) res.body?.string() else null }
+        }.getOrNull() ?: return emptyList()
+        val books = runCatching { json.parseToJsonElement(body).jsonObject["books"]?.jsonArray }.getOrNull()
+            ?: return emptyList()
+        val out = mutableListOf<PodcastShow>()
+        for (elem in books) {
+            val obj = runCatching { elem.jsonObject }.getOrNull() ?: continue
+            val rssUrl = obj["url_rss"]?.jsonPrimitive?.contentOrNull?.trim()
+                ?.takeIf { it.startsWith("http") } ?: continue
+            val id = "lv_${obj["id"]?.jsonPrimitive?.contentOrNull ?: rssUrl.hashCode().toUInt()}"
+            val title = obj["title"]?.jsonPrimitive?.contentOrNull?.trim()?.takeIf { it.isNotBlank() } ?: continue
+            val lang = obj["language"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+            val show = PodcastShow(
+                id = id,
+                title = title,
+                author = if (lang.isNotBlank()) "Audiobook · $lang" else "Audiobook (LibriVox)",
+                feedUrl = rssUrl,
+                artworkUrl = null,
+            )
+            showRegistry[id] = show
+            out += show
+        }
+        return out
     }
 
     fun suggestPodcastQueries(query: String): List<String> {
