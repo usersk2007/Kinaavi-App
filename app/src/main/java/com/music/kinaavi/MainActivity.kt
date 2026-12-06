@@ -1461,6 +1461,7 @@ private fun KinaaviApp(
         listOf(
             BottomTab(homeLabel, KinaaviIcons.Home),
             BottomTab(exploreLabel, KinaaviIcons.TabExplore),
+            BottomTab("Mixes", KinaaviIcons.TabLibrary),
             BottomTab(radioLabel, KinaaviIcons.TabRadio),
             BottomTab("Podcast", Icons.Rounded.Mic),
             BottomTab("TV", KinaaviIcons.TabExplore),
@@ -3969,6 +3970,33 @@ private fun KinaaviApp(
                                     )
                                 },
                             )
+                            TAB_MIXES -> MixesScreen(
+                                title = "Mixes",
+                                state = mixesState,
+                                signedIn = signedIn,
+                                listState = mixesListState,
+                                radioShelves = radioShelves,
+                                fixedSection = "Mixes",
+                                onItemClick = { item ->
+                                    val browseId = item.browseId
+                                    if (browseId != null) {
+                                        viewModel.openDetail(
+                                            browseId = browseId,
+                                            title = item.title,
+                                            subtitle = item.subtitle,
+                                            thumbnailUrl = item.thumbnailUrl,
+                                        )
+                                    }
+                                },
+                                onItemLongPress = onShelfLongPress,
+                                onRetry = viewModel::loadMixes,
+                                onSignIn = { webSession = WebSessionMode.SIGN_IN },
+                                refreshing = MainViewModel.Feed.MIXES in refreshing,
+                                onRefresh = { viewModel.refresh(MainViewModel.Feed.MIXES) },
+                                pullState = mixesPull,
+                                contentPadding = listPadding,
+                            )
+
                             TAB_RADIO -> MixesScreen(
                                 title = radioLabel,
                                 state = mixesState,
@@ -6953,11 +6981,12 @@ private object PlayerSheetShape : Shape {
 
 private const val TAB_HOME = 0
 private const val TAB_EXPLORE = 1
-private const val TAB_RADIO = 2
-private const val TAB_PODCAST = 3
-private const val TAB_TV = 4
-private const val TAB_LIBRARY = 5
-private const val TAB_SEARCH = 6
+private const val TAB_MIXES = 2
+private const val TAB_RADIO = 3
+private const val TAB_PODCAST = 4
+private const val TAB_TV = 5
+private const val TAB_LIBRARY = 6
+private const val TAB_SEARCH = 7
 
 /**
  * Smoothly scroll a LazyList back to the top with eased deceleration.
