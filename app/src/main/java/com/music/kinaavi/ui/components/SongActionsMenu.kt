@@ -193,6 +193,7 @@ fun SongActionsMenu(
 ) {
     var showingSongInfo by remember(song.videoId) { mutableStateOf(false) }
     var pickingSleepTimer by remember { mutableStateOf(false) }
+    var pickingCoverArtMode by remember { mutableStateOf(false) }
     // A menu has no pages to swap, so Song Info opens as a dialog.
     if (showingSongInfo) SongInfoDialog(song) { showingSongInfo = false }
     // Neutral rather than the sleeve's colours: the panel floats over the page
@@ -392,6 +393,13 @@ fun SongActionsMenu(
         if (showSleepTimer || onLyricsOffset != null || onAutomixOverview != null || onCopyLog != null) {
             if (startsGroup()) IosMenuSeparator()
             if (showSleepTimer) {
+                val activeArtMode by com.music.kinaavi.data.settings.AppSettings.coverArtMode.collectAsStateWithLifecycle()
+                ActionRow(
+                    icon = SfIcons.Fullscreen,
+                    label = "Cover Art Display",
+                    value = activeArtMode.label.substringBefore(" ("),
+                    accent = palette.accent,
+                ) { pickingCoverArtMode = true }
                 ActionRow(
                     icon = SfIcons.SleepTimer,
                     label = stringResource(R.string.sleep_timer),
@@ -441,6 +449,24 @@ fun SongActionsMenu(
             // the picker in place.
             if (pickingSleepTimer) {
                 SleepTimerPicker(palette = palette, onBack = { pickingSleepTimer = false })
+            } else if (pickingCoverArtMode) {
+                Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                    ActionRow(icon = SfIcons.Close, label = "Back", accent = palette.accent) {
+                        pickingCoverArtMode = false
+                    }
+                    com.music.kinaavi.data.settings.CoverArtMode.entries.forEach { mode ->
+                        val active = com.music.kinaavi.data.settings.AppSettings.coverArtMode.collectAsStateWithLifecycle().value == mode
+                        ActionRow(
+                            icon = if (active) SfIcons.Check else SfIcons.Fullscreen,
+                            label = mode.label,
+                            tint = if (active) palette.accent else null,
+                            accent = palette.accent,
+                        ) {
+                            com.music.kinaavi.data.settings.AppSettings.setCoverArtMode(mode)
+                            pickingCoverArtMode = false
+                        }
+                    }
+                }
             } else {
                 rows()
             }

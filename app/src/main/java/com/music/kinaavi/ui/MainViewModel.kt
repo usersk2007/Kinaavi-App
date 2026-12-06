@@ -1806,7 +1806,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val podcastsDeferred = async(Dispatchers.IO) {
                 runCatching { com.music.kinaavi.data.radio.PodcastClient.loadPodcastShelves() }.getOrDefault(emptyList())
             }
-            val combined = stationsDeferred.await() + podcastsDeferred.await()
+            val tvDeferred = async(Dispatchers.IO) {
+                runCatching { com.music.kinaavi.data.radio.IptvClient.loadTvShelves() }.getOrDefault(emptyList())
+            }
+            val combined = stationsDeferred.await() + podcastsDeferred.await() + tvDeferred.await()
             if (combined.isNotEmpty()) _radioShelves.value = combined
         }
     }

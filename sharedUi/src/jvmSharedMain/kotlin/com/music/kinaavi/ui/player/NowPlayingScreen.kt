@@ -4660,19 +4660,19 @@ fun NowPlayingScreen(
                             ),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                    // Dedicated non-overlapping pill row for Hi-Res / Dolby Atmos quality badge.
+                    // Dedicated well-spaced pill row for Hi-Res / Quality badge away from seekbar.
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(bottom = 2.dp),
+                            .padding(bottom = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(
                             modifier = Modifier
                                 .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.10f))
-                                .border(0.7.dp, adaptiveAccent.copy(alpha = 0.45f), CircleShape)
-                                .padding(horizontal = 10.dp, vertical = 3.dp),
+                                .background(Color.White.copy(alpha = 0.12f))
+                                .border(0.75.dp, adaptiveAccent.copy(alpha = 0.52f), CircleShape)
+                                .padding(horizontal = 12.dp, vertical = 4.dp),
                         ) {
                             PlaybackQualityLabel(
                                 song = song,
@@ -4685,6 +4685,7 @@ fun NowPlayingScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .padding(bottom = 8.dp)
                             .height(lyricSlotHeight),
                         contentAlignment = Alignment.CenterStart,
                     ) {
@@ -4756,21 +4757,21 @@ fun NowPlayingScreen(
                                 (!spotifyCanvasPresentation || spotifyCanvasControlsOpen || mixing),
                         )
                     }
-                    val deckSpread = if (fullScreenStaticArt) (controlSpread / 5).coerceAtMost(6.dp) else controlSpread
+                    val deckSpread = if (fullScreenStaticArt) (controlSpread / 4).coerceAtLeast(4.dp) else controlSpread
                     if (!hideVolumeBar && !fullScreenStaticArt) {
-                        Spacer(Modifier.height((if (tightDeck) 2.dp else 6.dp) + deckSpread / 2))
+                        Spacer(Modifier.height((if (tightDeck) 8.dp else 12.dp) + deckSpread / 2))
                         transport()
-                        Spacer(Modifier.height((if (tightDeck) 4.dp else 10.dp) + deckSpread / 2))
+                        Spacer(Modifier.height((if (tightDeck) 10.dp else 14.dp) + deckSpread / 2))
                         VolumeRow(
                             value = { volume.level.value },
                             onValueChange = onVolumeChange,
                             onValueChangeFinished = onVolumeChangeFinished,
                         )
-                        Spacer(Modifier.height(2.dp))
+                        Spacer(Modifier.height(6.dp))
                     } else {
-                        Spacer(Modifier.height(if (fullScreenStaticArt) 4.dp else (8.dp + deckSpread / 2)))
+                        Spacer(Modifier.height(if (fullScreenStaticArt) 10.dp else (12.dp + deckSpread / 2)))
                         transport()
-                        Spacer(Modifier.height(if (fullScreenStaticArt) 6.dp else (10.dp + deckSpread / 2)))
+                        Spacer(Modifier.height(if (fullScreenStaticArt) 12.dp else (14.dp + deckSpread / 2)))
                     }
 
                     playerActions()

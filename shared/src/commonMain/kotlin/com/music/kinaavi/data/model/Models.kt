@@ -405,7 +405,7 @@ const val HEADER_ART_PX = 720
  * Android Auto. Generous because those surfaces draw it large and take one
  * copy: unlike a list row, nothing goes back for a better one later.
  */
-const val NOTIFICATION_ART_PX = 544
+const val NOTIFICATION_ART_PX = 1080
 
 /**
  * Artwork for the full player — the sleeve and the full-bleed banner both, and

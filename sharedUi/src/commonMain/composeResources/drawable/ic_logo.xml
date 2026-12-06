@@ -3,32 +3,23 @@
     android:height="36dp"
     android:viewportWidth="1024"
     android:viewportHeight="1024">
-  <!-- Colorful Kinaavi Musical Disc & Beamed Eighth-Notes Emblem -->
+  <!-- Kinaavi Vibrant Soundwave Pulse Crest -->
   <group
       android:pivotX="512"
       android:pivotY="512"
-      android:scaleX="0.92"
-      android:scaleY="0.92">
-    <path
-        android:fillColor="#00000000"
-        android:strokeColor="#FF2AF598"
-        android:strokeWidth="62"
-        android:strokeLineCap="round"
-        android:pathData="M512,126 A386,386 0 1,0 898,512" />
-    <path
-        android:fillColor="#00000000"
-        android:strokeColor="#FF38BDF8"
-        android:strokeWidth="44"
-        android:strokeLineCap="round"
-        android:pathData="M792,268 C860,340 898,422 898,512" />
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M430,300 L720,248 C744,244 766,262 766,286 L766,612 L706,612 L706,338 L472,380 L472,664 L412,664 L412,324 C412,312 420,302 430,300 Z" />
+      android:scaleX="0.88"
+      android:scaleY="0.88">
     <path
         android:fillColor="#FFFF5E7E"
-        android:pathData="M294,670 C294,618 344,580 400,590 C448,598 480,636 472,684 C464,732 414,764 362,756 C318,748 294,712 294,670 Z" />
+        android:pathData="M150,432 C150,396 178,368 214,368 C250,368 278,396 278,432 L278,592 C278,628 250,656 214,656 C178,656 150,628 150,592 Z" />
+    <path
+        android:fillColor="#FFFFB86C"
+        android:pathData="M332,272 C332,236 360,208 396,208 C432,208 460,236 460,272 L460,752 C460,788 432,816 396,816 C360,816 332,788 332,752 Z" />
     <path
         android:fillColor="#FF2AF598"
-        android:pathData="M588,616 C588,564 638,526 694,536 C742,544 774,582 766,630 C758,678 708,710 656,702 C612,694 588,658 588,616 Z" />
+        android:pathData="M514,176 C514,140 542,112 578,112 C614,112 642,140 642,176 L642,848 C642,884 614,912 578,912 C542,912 514,884 514,848 Z" />
+    <path
+        android:fillColor="#FF38BDF8"
+        android:pathData="M696,342 C696,306 724,278 760,278 C796,278 824,306 824,342 L824,682 C824,718 796,746 760,746 C724,746 696,718 696,682 Z" />
   </group>
 </vector>

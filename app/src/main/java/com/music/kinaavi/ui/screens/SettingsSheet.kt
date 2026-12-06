@@ -511,45 +511,6 @@ fun SettingsScreen(
                 modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
             )
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(start = 20.dp, end = 20.dp, bottom = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                FilterChip(
-                    selected = searchQuery.isBlank(),
-                    onClick = { searchQuery = "" },
-                    label = { Text("All", maxLines = 1, softWrap = false) },
-                )
-                FilterChip(
-                    selected = false,
-                    onClick = onSources,
-                    label = { Text("Add-ons", maxLines = 1, softWrap = false) },
-                )
-                FilterChip(
-                    selected = false,
-                    onClick = { onOpenSection(SettingsCategory.PLAYBACK) },
-                    label = { Text("Audio", maxLines = 1, softWrap = false) },
-                )
-                FilterChip(
-                    selected = false,
-                    onClick = { onOpenSection(SettingsCategory.APPEARANCE) },
-                    label = { Text("Appearance", maxLines = 1, softWrap = false) },
-                )
-                FilterChip(
-                    selected = false,
-                    onClick = { onOpenSection(SettingsCategory.VOICE_AI) },
-                    label = { Text("Voice AI", maxLines = 1, softWrap = false) },
-                )
-                FilterChip(
-                    selected = false,
-                    onClick = { onOpenSection(SettingsCategory.DOWNLOADS) },
-                    label = { Text("Downloads", maxLines = 1, softWrap = false) },
-                )
-            }
-
             SearchableSettingsGroup(search) {
                 val addonCount = com.music.kinaavi.data.sources.SourceRegistry.configs.collectAsStateWithLifecycle()
                     .value.count { it.kind.isUserAdded && it.enabled && it.isComplete }

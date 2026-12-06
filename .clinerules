@@ -1,0 +1,101 @@
+# Kinaavi — Project Rules
+
+> These rules are binding for every task. Read them before writing or changing code.
+> Do not change existing design or working features unless explicitly asked.
+
+## 1. What the app is
+
+Kinaavi ("Listen beyond limits.") is a high-fidelity **Android music streaming client for
+YouTube Music**, built as a Kotlin + Jetpack Compose (Material 3) multi-module project
+(Android phone, Android TV, Wear OS target currently disabled).
+
+Core capabilities:
+- Bit-perfect / native audio core (C++ `kinaavi_audio`, USB DAC driver, optional spatializer/Dolby Atmos).
+- Lossless & Hi-Res, headphone spatializer, audio normalization, crossfade.
+- Live FM radio & podcasts (Radio Browser API), Prism Voice AI (8 voices, 16+ languages).
+- Ringtone & Alarm Maker with waveform range trimmer, merged MP3 export.
+- Replay (year in music), animated Canvas artwork, synced lyrics, Listen Together,
+  Discord RPC, Last.fm scrobbling, WebDAV, local library, downloads, Spotify import,
+  queue, AutoMix, sleep timer, equalizer, and deep visual personalization.
+
+## 2. Folder structure
+
+- `app/` — Android application module.
+  - `app/src/main/java/com/music/kinaavi/` — `MainActivity`, `ui/theme/Theme.kt` (Material 3 theme, colors, typography, fonts, background presets).
+- `shared/` — Kotlin Multiplatform **data/domain** module.
+  - `shared/src/commonMain/kotlin/com/music/kinaavi/` — `data/{model,settings,listentogether}`, `playback/smart`.
+  - `shared/src/jvmSharedMain/kotlin/com/music/kinaavi/` — `auth`, `data/{audio,canvas,discord,innertube,lyrics,presence,radio,sources,spotify,webdav}`, `playback/smart`, `utils`, `my/kizzy` (Discord RPC).
+  - Tests: `shared/src/commonTest`, `shared/src/jvmTest`.
+- `sharedUi/` — Kotlin Multiplatform **Compose UI** module (Android + Desktop/JVM).
+  - `sharedUi/src/jvmSharedMain/kotlin/com/music/kinaavi/ui/` —
+    - `screens/` — `HomeScreen`, `LibraryScreen`, `ExploreScreen`, `SearchScreen`, `MixesScreen`, `TopPicksShelf`, `ReplayYearButton`, etc.
+    - `components/` — shared widgets (`Common.kt` holds layout constants, `SongRow`, `ShelfRow`, `Skeletons`, `SearchField`, `PillSegmentedControl`, etc.).
+    - `player/` — Now Playing, queue, lyrics, mesh backdrops, AutoMix, audio sheets.
+    - `theme/` — `ArtworkPalette.kt`, `StatusBarIcons.kt`, `ScreenOrientation.kt`.
+    - `replay/` — `ReplayCard.kt`, etc.
+    - `icons/KinaaviIcons.kt` — custom icon family.
+    - `graphics/`, `haptics/`, `utils/`.
+  - `sharedUi/src/androidMain`, `sharedUi/src/jvmMain` — platform actuals.
+  - `sharedUi/src/commonMain/composeResources/` — `drawable/`, `font/`, `values/`, `values-<lang>/` (translations).
+- `tv/` — Android TV module. `wearos/` — Wear OS (disabled). `audio/decent-usb-audio-driver/` — USB audio.
+- `native/` — native sources. `docs/` — documentation.
+
+## 3. Design system
+
+**Theme:** Material 3 via `KinaaviTheme` (`app/.../ui/theme/Theme.kt`). Always use
+`MaterialTheme.colorScheme` / `MaterialTheme.typography` — never hardcode colors or text styles.
+
+**Colors (dark / light):**
+| Token | Dark | Light |
+|---|---|---|
+| primary | #2AF598 | #008A5B |
+| onPrimary | #04140D | #FFFFFF |
+| secondary | #FFB86C | #C86416 |
+| tertiary | #38BDF8 | #0284C7 |
+| background | #050D0D | #F4FBF8 |
+| onBackground | #F0FAF6 | #091A17 |
+| surface | #0B1717 | #FFFFFF |
+| surfaceVariant | #122323 | #E3F2EC |
+| onSurfaceVariant | #98B5AD | #47645D |
+| outline | #213A38 | #C2DDD3 |
+
+Accent red: `#FA2D48`. A dynamic `accentSeed` may override primary/tertiary at runtime.
+
+**Typography:** SF Pro Display (Apple Music face), one weight lighter than requested.
+Type scale: displayLarge 34sp/W800, headlineLarge 30sp/W800, headlineMedium 22sp/W700,
+titleLarge 20sp/W700, titleMedium 16sp/W600, bodyLarge 16sp/W400, bodyMedium 14sp/W400,
+labelMedium 12sp/W600, labelSmall 11sp/W600. 10 font presets exist
+(DEFAULT, LEGACY, EDITORIAL_SERIF, GEOMETRIC_SANS, ROUNDED_SOFT, STUDIO_MONO,
+CONDENSED_DISPLAY, LIGHT_AIRY, CLASSIC_BOLD, ARTISTIC_SCRIPT) — select via `AppFont`.
+
+**Backgrounds:** 8 mesh-gradient presets + custom photo, via `backgroundPaletteFor(style, dark)`.
+
+**Artwork-derived color:** release/artist pages derive an `ArtworkPalette`
+(background, wash, elevated, accent, onBackground, onBackgroundVariant, divider) from the
+cover via `rememberArtworkPalette(...)`. Reuse it; do not invent page tints.
+
+**Icons:** `KinaaviIcons` — thick-stroke (2.2px), round-capped/joined, glassmorphic;
+tab icons are solid. Tint is applied by `Icon`.
+
+**Layout constants (`components/Common.kt`):** PAGE_GUTTER = 16dp, BAR_GUTTER = 16dp,
+SHELF_CARD_WIDTH = 150dp, ROW_DIVIDER_INSET = gutter + 68dp, TRACK_NUMBER_WIDTH = 24dp,
+FLOATING_BAR_MAX_WIDTH = 440dp, library grid min card 140dp / spacing 12dp, track column
+88% (max 400dp). Reuse these; do not introduce ad-hoc spacing.
+
+**Shapes & motion:** rounded/capsule corners (often asymmetric). Respect the
+"Reduce animation" setting; decorative loops are capped ~30fps (MOTION_FRAME_GAP_MS = 25ms)
+and paused while scrolling or backgrounded.
+
+## 4. Coding rules
+
+- Language/UI: Kotlin + Jetpack Compose (Material 3); shared UI is Compose Multiplatform.
+- Package root: `com.music.kinaavi`. Match existing naming/layout conventions.
+- Write KDoc that explains *why*, matching the codebase's voice.
+- Do not add third-party dependencies unless required; prefer what's already in use
+  (Coil3, kotlinx, Material, etc.).
+- Keep the data (shared) / UI (sharedUi) / app split; put logic in the right module.
+- All user-facing strings go through `Res.string` / compose resources (localized).
+- Tests: JUnit under `commonTest` / `jvmTest`; run `./gradlew test` (or `gradlew.bat test`).
+- Build: Gradle Kotlin DSL, AGP 8.10.x, Kotlin 2.3.20, JDK 17, compileSdk 36, minSdk 23,
+  targetSdk 36, enableEdgeToEdge, no R-class namespacing, non-transitive R classes.
+- License: GNU GPL v3. Contributions require maintainer review; keep PRs focused.

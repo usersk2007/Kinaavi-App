@@ -12,23 +12,9 @@
                 android:startY="0"
                 android:endX="1024"
                 android:endY="1024">
-                <item android:color="#1A0B2E" android:offset="0.0" />
-                <item android:color="#0F2042" android:offset="0.48" />
-                <item android:color="#072B2E" android:offset="1.0" />
-            </gradient>
-        </aapt:attr>
-    </path>
-    <!-- Soft radial aurora glow behind emblem -->
-    <path android:pathData="M162,480 A350,350 0 1,0 862,480 A350,350 0 1,0 162,480 Z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:type="radial"
-                android:centerX="512"
-                android:centerY="480"
-                android:gradientRadius="360">
-                <item android:color="#40FF4D94" android:offset="0.0" />
-                <item android:color="#2238BDF8" android:offset="0.6" />
-                <item android:color="#00000000" android:offset="1.0" />
+                <item android:color="#120924" android:offset="0.0" />
+                <item android:color="#19163B" android:offset="0.50" />
+                <item android:color="#08242C" android:offset="1.0" />
             </gradient>
         </aapt:attr>
     </path>

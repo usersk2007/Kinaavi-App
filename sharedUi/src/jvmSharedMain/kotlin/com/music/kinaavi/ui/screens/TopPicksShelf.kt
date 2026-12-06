@@ -183,7 +183,7 @@ internal fun TopPicksShelf(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.weight(1f)) {
-                    SectionHeader(stringResource(Res.string.top_picks_for_you))
+                    SectionHeader("Picked From Your Listening")
                 }
                 Box(
                     modifier = Modifier
@@ -204,7 +204,7 @@ internal fun TopPicksShelf(
                 }
             }
         } else {
-            SectionHeader(stringResource(Res.string.top_picks_for_you))
+            SectionHeader("Picked From Your Listening")
         }
         BoxWithConstraints {
             val cardWidth = topPickWidth(maxWidth)
@@ -268,44 +268,44 @@ private fun cardText(pick: TopPick, listenerName: String?): CardText {
     val artist = pick.artistName.orEmpty()
     return when (pick.kind) {
         TopPickKind.LATEST_RELEASE -> CardText(
-            eyebrow = stringResource(Res.string.top_pick_new_from, artist),
+            eyebrow = "New Release · $artist",
             title = pick.title,
             subtitle = localizeCardSubtitle(pick.subtitle),
         )
         TopPickKind.PERSONAL_STATION -> CardText(
-            eyebrow = stringResource(Res.string.top_pick_made_for_you),
+            eyebrow = "Your Mix",
             title = listenerName?.substringBefore(' ')?.takeIf { it.isNotBlank() }
-                ?.let { stringResource(Res.string.top_pick_named_station, it) }
-                ?: stringResource(Res.string.top_pick_your_station),
-            subtitle = "",
+                ?.let { "$it's Daily Rotation" }
+                ?: "Daily Rotation",
+            subtitle = "Tailored from your plays",
         )
         TopPickKind.MOOD -> {
             val mood = pick.mood ?: TopPickMood.FEEL_GOOD
             CardText(
-                eyebrow = stringResource(Res.string.top_pick_mood_for_you),
+                eyebrow = "Listening Session",
                 title = stringResource(mood.titleRes()),
                 subtitle = stringResource(mood.lineRes()),
             )
         }
         TopPickKind.ARTIST_AND_SIMILAR -> CardText(
-            eyebrow = stringResource(Res.string.top_pick_featuring, artist),
-            title = stringResource(Res.string.top_pick_and_similar, artist),
-            subtitle = "",
+            eyebrow = "Artist Blend",
+            title = "$artist & Similar",
+            subtitle = "Recommended from your history",
         )
         TopPickKind.FEATURED_ARTIST -> CardText(
-            eyebrow = stringResource(Res.string.top_pick_featuring, artist),
+            eyebrow = "Featured · $artist",
             title = pick.title,
             subtitle = pick.subtitle,
         )
         TopPickKind.NEW_RELEASE_MIX -> CardText(
-            eyebrow = stringResource(Res.string.top_pick_made_for_you),
+            eyebrow = "Fresh Drops",
             title = pick.title,
             subtitle = pick.subtitle,
         )
         TopPickKind.DISCOVERY_STATION -> CardText(
-            eyebrow = stringResource(Res.string.top_pick_made_for_you),
-            title = stringResource(Res.string.top_pick_discovery_station),
-            subtitle = "",
+            eyebrow = "Explore Next",
+            title = "Fresh Discovery Mix",
+            subtitle = "New sounds matched to your taste",
         )
     }
 }
@@ -365,33 +365,21 @@ private fun TopPickCard(
                 .background(Color.Black),
             contentAlignment = Alignment.Center,
         ) {
-            when (pick.kind) {
-                TopPickKind.PERSONAL_STATION -> PersonalStationArt(Modifier.fillMaxSize())
-                TopPickKind.DISCOVERY_STATION -> DiscoveryStationArt(Modifier.fillMaxSize())
-                TopPickKind.MOOD -> {
-                    val style = (pick.mood ?: TopPickMood.FEEL_GOOD).style()
-                    MoodArt(pick.mood ?: TopPickMood.FEEL_GOOD, style, Modifier.fillMaxSize())
-                }
-                TopPickKind.ARTIST_AND_SIMILAR -> {
-                    val palette = collagePalette(pick.artistName.orEmpty())
-                    ArtistCollageArt(pick.images, palette, Modifier.fillMaxSize())
-                }
-                TopPickKind.LATEST_RELEASE, TopPickKind.NEW_RELEASE_MIX -> {
-                    AsyncImage(
-                        model = pick.images.firstOrNull().artworkAt(CARD_ART_PX).whenArtworkReady(),
-                        contentDescription = null,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-                TopPickKind.FEATURED_ARTIST -> {
-                    AsyncImage(
-                        model = pick.images.firstOrNull().artworkAt(CARD_ART_PX).whenArtworkReady(),
-                        contentDescription = null,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
+            val leadThumb = pick.images.firstOrNull().artworkAt(CARD_ART_PX)
+            if (!leadThumb.isNullOrBlank()) {
+                AsyncImage(
+                    model = leadThumb.whenArtworkReady(),
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Icon(
+                    imageVector = KinaaviIcons.Play,
+                    contentDescription = null,
+                    tint = eyebrowColor,
+                    modifier = Modifier.size(44.dp),
+                )
             }
         }
         Column(

@@ -283,10 +283,6 @@ private fun androidx.compose.foundation.lazy.LazyListScope.itemsIndexedShelves(
     onMoodsShowAll: () -> Unit = {},
 ) {
     shelves.forEachIndexed { index, shelf ->
-        // Find Your Mood follows the lead shelf, as on Apple Music's Home.
-        if (index == 1 && onMoodClick != null) {
-            item(key = "find-your-mood") { FindYourMoodShelf(onMoodClick, onMoodsShowAll) }
-        }
         item(key = shelf.title + index) {
             val openItem: (ShelfItem) -> Unit = { item -> onItemClick(item, shelf.title) }
             // Listen again and Quick picks are lists on the web player, as
@@ -501,62 +497,31 @@ private fun HomeTitle(
     replayYear: ReplayYearBadge? = null,
     modifier: Modifier = Modifier,
 ) {
-    val style = MaterialTheme.typography.displayLarge
-    val logoHeight = with(LocalDensity.current) { (style.fontSize * LOGO_TO_FONT).toDp() }
-    val bannerShape = RoundedCornerShape(
-        topStart = 26.dp,
-        topEnd = 12.dp,
-        bottomStart = 12.dp,
-        bottomEnd = 26.dp,
-    )
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = PAGE_GUTTER, vertical = 8.dp)
-            .clip(bannerShape)
-            .background(
-                Brush.horizontalGradient(
-                    listOf(
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
-                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.56f),
-                        MaterialTheme.colorScheme.secondary.copy(alpha = 0.12f),
-                    ),
-                ),
-            )
-            .border(
-                width = 0.9.dp,
-                brush = Brush.linearGradient(
-                    listOf(
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
-                        Color.White.copy(alpha = 0.16f),
-                    ),
-                ),
-                shape = bannerShape,
-            )
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = PAGE_GUTTER, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         androidx.compose.foundation.Image(
             painter = painterResource(Res.drawable.ic_logo),
             contentDescription = "Kinaavi",
             modifier = Modifier
-                .size(48.dp)
-                .padding(end = 12.dp),
+                .size(38.dp)
+                .padding(end = 10.dp),
         )
         Text(
             text = "Kinaavi",
-            style = MaterialTheme.typography.displaySmall.copy(
-                fontFamily = androidx.compose.ui.text.font.FontFamily.Serif,
-                fontWeight = FontWeight.Black,
-                fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
-                letterSpacing = 1.2.sp,
+            style = MaterialTheme.typography.headlineLarge.copy(
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.5).sp,
             ),
             color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.weight(1f),
         )
         if (replayYear != null) {
             Spacer(Modifier.width(10.dp))
-            ReplayYearButton(replayYear, height = logoHeight * 0.62f)
+            ReplayYearButton(replayYear, height = 34.dp)
         }
     }
 }

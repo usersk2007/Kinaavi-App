@@ -1627,6 +1627,14 @@ class PlaybackService : MediaLibraryService() {
                     .setUri(Uri.parse(podcastUrl))
                     .build()
             }
+            if (com.music.kinaavi.data.radio.IptvClient.isIptvId(videoId)) {
+                val iptvUrl = com.music.kinaavi.data.radio.IptvClient.streamUrlFor(videoId)
+                    ?: throw java.io.IOException("Live TV IPTV stream unavailable for $videoId")
+                NerdStats.recordSource(videoId, "Live TV IPTV")
+                return@Resolver dataSpec.buildUpon()
+                    .setUri(Uri.parse(iptvUrl))
+                    .build()
+            }
             // Direct Source Stream holds every playback open of a track that
             // is neither playing nor next inside the window: read-ahead and
             // ExoPlayer's own early preparation of the next item alike. Not

@@ -105,7 +105,7 @@ fun MixesScreen(
     radioShelves: List<HomeShelf> = emptyList(),
 ) {
     val sections = remember(state) { (state as? UiState.Success)?.data?.let(::groupMixes) }
-    var selectedRegion by rememberSaveable { mutableStateOf("All Radio") }
+    var selectedSection by rememberSaveable { mutableStateOf("All") } // "All", "Radio", "Podcasts", "Live TV"
     var selectedPodcastLang by rememberSaveable { mutableStateOf("All") }
     var langPodcastShelves by remember(selectedPodcastLang) { mutableStateOf<List<HomeShelf>>(emptyList()) }
     LaunchedEffect(selectedPodcastLang) {
@@ -115,13 +115,21 @@ fun MixesScreen(
             langPodcastShelves = emptyList()
         }
     }
-    val filteredRadioShelves = remember(radioShelves, selectedRegion, selectedPodcastLang, langPodcastShelves) {
+    val filteredRadioShelves = remember(radioShelves, selectedSection, selectedPodcastLang, langPodcastShelves) {
         val base = radioShelves.filter { shelf ->
-            val isPodcast = shelf.title.contains("Podcast", ignoreCase = true)
-            if (isPodcast) selectedPodcastLang == "All" && selectedRegion == "All Radio"
-            else com.music.kinaavi.data.radio.RadioBrowserClient.matchesRegion(shelf.title, selectedRegion)
+            val lower = shelf.title.lowercase()
+            when (selectedSection) {
+                "Radio" -> "podcast" !in lower && "tv" !in lower && "iptv" !in lower
+                "Podcasts" -> "podcast" in lower
+                "Live TV" -> "tv" in lower || "iptv" in lower
+                else -> true
+            }
         }
-        if (selectedPodcastLang != "All") langPodcastShelves + base else base
+        if (selectedSection == "Podcasts" && selectedPodcastLang != "All" && langPodcastShelves.isNotEmpty()) {
+            langPodcastShelves
+        } else {
+            base
+        }
     }
     PullToRefresh(
         refreshing = refreshing,
@@ -140,86 +148,101 @@ fun MixesScreen(
                         text = title,
                         style = MaterialTheme.typography.displayLarge,
                         color = MaterialTheme.colorScheme.onBackground,
-                        // Explore's exact spacing, so the heading stays put when
-                        // switching between the tabs that carry one.
                         modifier = Modifier.padding(
                             start = PAGE_GUTTER,
                             end = PAGE_GUTTER,
                             top = 8.dp,
-                            bottom = 10.dp,
+                            bottom = 12.dp,
                         ),
                     )
                 }
             }
-            item(key = "radio_regions") {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = PAGE_GUTTER, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+            item(key = "live_hub_boxes") {
+                val hubBoxes = listOf(
+                    Triple("All", "All Live", Color(0xFF2AF598)),
+                    Triple("Radio", "Live Radio", Color(0xFF38BDF8)),
+                    Triple("Podcasts", "Podcasts", Color(0xFFFFB86C)),
+                    Triple("Live TV", "Live TV", Color(0xFFFF5E7E)),
+                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = PAGE_GUTTER)
+                        .padding(bottom = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    items(com.music.kinaavi.data.radio.RadioBrowserClient.RADIO_REGIONS, key = { it }) { region ->
-                        val active = region == selectedRegion
-                        Box(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(
-                                    if (active) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                                )
-                                .border(
-                                    width = 0.8.dp,
-                                    color = if (active) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.14f),
-                                    shape = CircleShape,
-                                )
-                                .clickable { selectedRegion = region }
-                                .padding(horizontal = 14.dp, vertical = 7.dp),
+                    hubBoxes.chunked(2).forEach { pair ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            Text(
-                                text = region,
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                ),
-                                color = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onBackground,
-                            )
+                            pair.forEach { (key, label, accent) ->
+                                val active = selectedSection == key
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(60.dp)
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(
+                                            if (active) accent.copy(alpha = 0.24f)
+                                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.52f),
+                                        )
+                                        .border(
+                                            width = if (active) 1.2.dp else 0.75.dp,
+                                            color = if (active) accent else Color.White.copy(alpha = 0.14f),
+                                            shape = RoundedCornerShape(16.dp),
+                                        )
+                                        .clickable { selectedSection = key }
+                                        .padding(horizontal = 14.dp),
+                                    contentAlignment = Alignment.CenterStart,
+                                ) {
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.titleSmall.copy(
+                                            fontWeight = FontWeight.Bold,
+                                        ),
+                                        color = if (active) accent else Color.White,
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
                         }
                     }
                 }
             }
-            item(key = "podcast_languages") {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = PAGE_GUTTER, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(bottom = 10.dp),
-                ) {
-                    items(com.music.kinaavi.data.radio.PodcastClient.WORLD_LANGUAGES, key = { it.first }) { (lang, _) ->
-                        val active = lang == selectedPodcastLang
-                        Box(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(
-                                    if (active) MaterialTheme.colorScheme.tertiary
-                                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+            if (selectedSection == "Podcasts") {
+                item(key = "podcast_languages") {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = PAGE_GUTTER, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(bottom = 12.dp),
+                    ) {
+                        items(com.music.kinaavi.data.radio.PodcastClient.WORLD_LANGUAGES, key = { it.first }) { (lang, _) ->
+                            val active = lang == selectedPodcastLang
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(
+                                        if (active) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                    )
+                                    .clickable { selectedPodcastLang = lang }
+                                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                            ) {
+                                Text(
+                                    text = if (lang == "All") "All Languages" else lang,
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                    ),
+                                    color = if (active) MaterialTheme.colorScheme.onPrimary else Color.White,
                                 )
-                                .border(
-                                    width = 0.8.dp,
-                                    color = if (active) MaterialTheme.colorScheme.tertiary else Color.White.copy(alpha = 0.12f),
-                                    shape = CircleShape,
-                                )
-                                .clickable { selectedPodcastLang = lang }
-                                .padding(horizontal = 12.dp, vertical = 6.dp),
-                        ) {
-                            Text(
-                                text = if (lang == "All") "All Podcasts" else "$lang Podcasts",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                ),
-                                color = if (active) MaterialTheme.colorScheme.onTertiary else MaterialTheme.colorScheme.onBackground,
-                            )
+                            }
                         }
                     }
                 }
             }
             filteredRadioShelves.forEachIndexed { index, radioShelf ->
-                item(key = "radio_shelf_${selectedRegion}_${selectedPodcastLang}_${radioShelf.title}_$index") {
+                item(key = "radio_shelf_${selectedSection}_${selectedPodcastLang}_${radioShelf.title}_$index") {
                     Shelf(
                         shelf = radioShelf,
                         onItemClick = onItemClick,

@@ -663,9 +663,9 @@ internal fun TransportRow(
     animationsActive: Boolean = true,
     accentColor: Color? = null,
 ) {
-    val playSize = if (compact) 38.dp else 52.dp
-    val playTouch = if (compact) 54.dp else 68.dp
-    val skipSize = if (compact) 28.dp else 36.dp
+    val playSize = if (compact) 34.dp else 44.dp
+    val playTouch = if (compact) 48.dp else 60.dp
+    val skipSize = if (compact) 25.dp else 32.dp
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     val previousMotion = rememberPlayerSkipMotion(active = animationsActive, reduceMotion = reduceAnimation)
     val nextMotion = rememberPlayerSkipMotion(active = animationsActive, reduceMotion = reduceAnimation)
