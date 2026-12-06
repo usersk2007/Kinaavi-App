@@ -1165,6 +1165,7 @@ class PlaybackService : MediaLibraryService() {
             // Prune consumed USER_QUEUE entries when playback enters CONTEXT,
             // keeping the timeline clean and ensuring REPEAT_MODE_ALL loops only CONTEXT items.
             if (!isQueueUndoRestoring(exoPlayer)) QueueCoordinator.consumePlayedUserQueue(exoPlayer)
+            pushControlCenterArtworkData(exoPlayer, mediaItem)
 
             // The queue moving on by itself. Nobody pressed anything, but it
             // is still this device deciding what the party plays next, and no
@@ -4342,6 +4343,30 @@ class PlaybackService : MediaLibraryService() {
      * to go is skipped and only the plain shade notification survives. Same
      * reason the notification itself was previously un-tappable.
      */
+    private var controlCenterArtworkJob: Job? = null
+
+    private fun pushControlCenterArtworkData(exoPlayer: ExoPlayer, mediaItem: MediaItem?) {
+        val targetId = mediaItem?.mediaId ?: return
+        val artUri = mediaItem.mediaMetadata.artworkUri ?: return
+        controlCenterArtworkJob?.cancel()
+        controlCenterArtworkJob = scope.launch(Dispatchers.IO) {
+            val bmp = runCatching { fullBleedBitmapLoader().loadBitmap(artUri).get() }.getOrNull() ?: return@launch
+            val stream = java.io.ByteArrayOutputStream()
+            bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, stream)
+            val jpegBytes = stream.toByteArray()
+            if (jpegBytes.isEmpty()) return@launch
+            withContext(Dispatchers.Main) {
+                val live = this@PlaybackService.player ?: return@withContext
+                if (live != exoPlayer || live.currentMediaItem?.mediaId != targetId) return@withContext
+                live.playlistMetadata = live.mediaMetadata
+                    .buildUpon()
+                    .setArtworkUri(artUri)
+                    .setArtworkData(jpegBytes, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
+                    .build()
+            }
+        }
+    }
+
     private fun trimDarkBarsAndCenterCropSquare(src: android.graphics.Bitmap): android.graphics.Bitmap {
         val w = src.width
         val h = src.height
@@ -4368,8 +4393,9 @@ class PlaybackService : MediaLibraryService() {
         val x = (w - side) / 2
         val y = top + (contentH - side) / 2
         val square = android.graphics.Bitmap.createBitmap(src, x, y, side, side)
-        val outSize = NOTIFICATION_ART_PX
-        val opaque = android.graphics.Bitmap.createBitmap(outSize, outSize, android.graphics.Bitmap.Config.ARGB_8888)
+        // Keep bitmap at 512x512 RGB_565 (512 KB) so Android Binder IPC never drops it for HyperOS / Notification Shade
+        val outSize = 512
+        val opaque = android.graphics.Bitmap.createBitmap(outSize, outSize, android.graphics.Bitmap.Config.RGB_565)
         val canvas = android.graphics.Canvas(opaque)
         canvas.drawColor(android.graphics.Color.BLACK)
         canvas.drawBitmap(

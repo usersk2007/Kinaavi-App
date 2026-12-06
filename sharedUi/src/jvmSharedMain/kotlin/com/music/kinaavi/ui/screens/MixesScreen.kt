@@ -113,23 +113,34 @@ fun MixesScreen(
     var boxLoading by remember(selectedSection, activeBoxTitle) { mutableStateOf(false) }
     var searchOrM3uInput by rememberSaveable(selectedSection) { mutableStateOf("") }
     var searchResults by remember(selectedSection) { mutableStateOf<List<ShelfItem>>(emptyList()) }
+    var searchLoading by remember(selectedSection) { mutableStateOf(false) }
     var customM3uUrlToLoad by remember(selectedSection) { mutableStateOf<String?>(null) }
 
     LaunchedEffect(selectedSection, searchOrM3uInput, customM3uUrlToLoad) {
         val q = searchOrM3uInput.trim()
         if (selectedSection == "Podcasts") {
-            searchResults = if (q.length >= 2) {
-                com.music.kinaavi.data.radio.PodcastClient.searchPodcasts(q)
-            } else emptyList()
+            if (q.length >= 2) {
+                kotlinx.coroutines.delay(250)
+                searchLoading = true
+                searchResults = com.music.kinaavi.data.radio.PodcastClient.searchPodcasts(q)
+                searchLoading = false
+            } else {
+                searchResults = emptyList()
+                searchLoading = false
+            }
         } else if (selectedSection == "Live TV") {
             if (!customM3uUrlToLoad.isNullOrBlank()) {
                 boxLoading = true
                 boxShelves = com.music.kinaavi.data.radio.IptvClient.loadIptvCategory("Custom IPTV", customM3uUrlToLoad!!)
                 boxLoading = false
+            } else if (q.length >= 2 && !q.startsWith("http")) {
+                kotlinx.coroutines.delay(250)
+                searchLoading = true
+                searchResults = com.music.kinaavi.data.radio.IptvClient.searchIptv(q)
+                searchLoading = false
             } else {
-                searchResults = if (q.length >= 2 && !q.startsWith("http")) {
-                    com.music.kinaavi.data.radio.IptvClient.searchIptv(q)
-                } else emptyList()
+                searchResults = emptyList()
+                searchLoading = false
             }
         }
     }
@@ -265,6 +276,13 @@ fun MixesScreen(
                                 },
                             ) { Text("Load") }
                         }
+                    }
+                }
+            }
+            if ((selectedSection == "Podcasts" || selectedSection == "Live TV") && searchLoading) {
+                item(key = "section_search_loading_$selectedSection") {
+                    Box(modifier = Modifier.fillMaxWidth().padding(18.dp), contentAlignment = Alignment.Center) {
+                        androidx.compose.material3.CircularProgressIndicator()
                     }
                 }
             }

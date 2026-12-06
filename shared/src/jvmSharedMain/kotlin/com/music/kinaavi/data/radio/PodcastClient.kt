@@ -1,7 +1,9 @@
 package com.music.kinaavi.data.radio
 
 import com.music.kinaavi.data.Http
+import com.music.kinaavi.data.YtMusicRepository
 import com.music.kinaavi.data.model.HomeShelf
+import com.music.kinaavi.data.model.SearchFilter
 import com.music.kinaavi.data.model.ShelfItem
 import com.music.kinaavi.data.model.Song
 import kotlinx.coroutines.Dispatchers
@@ -92,11 +94,23 @@ object PodcastClient {
                 }
             }.awaitAll().flatten().distinctBy { it.id }
 
-            val audiobooks = async { fetchLibriVoxAudiobooks(query = effectiveLang, limit = 15) }.await()
+            val audiobooksDef = async { fetchLibriVoxAudiobooks(query = effectiveLang, limit = 15) }
+            val ytShowsDef = async {
+                runCatching {
+                    YtMusicRepository.search("$effectiveLang podcast", SearchFilter.ALL).getOrDefault(emptyList())
+                        .take(25)
+                        .map { it.toShelfItem("$language Podcast") }
+                }.getOrDefault(emptyList())
+            }
+            val audiobooks = audiobooksDef.await()
+            val ytShows = ytShowsDef.await()
 
             buildList {
                 if (shows.isNotEmpty()) {
                     add(HomeShelf(title = "$language Podcasts (${shows.size})", items = shows.take(60).map(::toShelfItem)))
+                }
+                if (ytShows.isNotEmpty()) {
+                    add(HomeShelf(title = "$language Spotify-Style Shows & Episodes", items = ytShows))
                 }
                 if (shows.size > 15) {
                     add(HomeShelf(title = "$language More Shows", items = shows.drop(15).take(45).map(::toShelfItem)))
@@ -325,10 +339,86 @@ object PodcastClient {
         coroutineScope {
             val localDef = async { fetchItunesShows("https://itunes.apple.com/search?term=$encoded&country=$country&media=podcast&entity=podcast&limit=35") }
             val globalDef = async { fetchItunesShows("https://itunes.apple.com/search?term=$encoded&country=US&media=podcast&entity=podcast&limit=35") }
+            val fyydDef = async { fetchFyydPodcasts(effectiveQuery) }
             val booksDef = async { fetchLibriVoxAudiobooks(query = raw, limit = 15) }
-            val combined = (localDef.await() + globalDef.await() + booksDef.await()).distinctBy { it.id }
-            combined.map(::toShelfItem)
+            val ytPodDef = async {
+                runCatching {
+                    YtMusicRepository.search("$raw podcast", SearchFilter.ALL).getOrDefault(emptyList())
+                        .take(25)
+                        .map { it.toShelfItem("Podcast / Show") }
+                }.getOrDefault(emptyList())
+            }
+            val ytPlDef = async {
+                runCatching {
+                    YtMusicRepository.search(raw, SearchFilter.PLAYLISTS).getOrDefault(emptyList())
+                        .take(15)
+                        .map { it.toShelfItem("Playlist / Audiobook") }
+                }.getOrDefault(emptyList())
+            }
+            val rssItems = (localDef.await() + globalDef.await() + fyydDef.await() + booksDef.await())
+                .distinctBy { it.id }
+                .map(::toShelfItem)
+            val ytItems = (ytPodDef.await() + ytPlDef.await())
+                .distinctBy { it.videoId ?: it.browseId ?: it.title }
+            (rssItems + ytItems).distinctBy { it.title.lowercase() }
         }
+    }
+
+    private fun com.music.kinaavi.data.model.SearchResult.toShelfItem(fallbackSub: String): ShelfItem = when (this) {
+        is com.music.kinaavi.data.model.SearchResult.TopTrack -> ShelfItem(
+            title = song.title,
+            subtitle = song.artist.ifBlank { fallbackSub },
+            thumbnailUrl = song.thumbnailUrl,
+            videoId = song.videoId,
+            browseId = null,
+        )
+        is com.music.kinaavi.data.model.SearchResult.Track -> ShelfItem(
+            title = song.title,
+            subtitle = song.artist.ifBlank { fallbackSub },
+            thumbnailUrl = song.thumbnailUrl,
+            videoId = song.videoId,
+            browseId = null,
+        )
+        is com.music.kinaavi.data.model.SearchResult.Browse -> ShelfItem(
+            title = item.title,
+            subtitle = item.subtitle.ifBlank { fallbackSub },
+            thumbnailUrl = item.thumbnailUrl,
+            videoId = null,
+            browseId = item.browseId,
+        )
+    }
+
+    private fun fetchFyydPodcasts(query: String): List<PodcastShow> {
+        val encoded = URLEncoder.encode(query.trim(), "UTF-8")
+        val req = Request.Builder()
+            .url("https://api.fyyd.de/0.2/search/podcast?term=$encoded&count=18")
+            .header("User-Agent", "Kinaavi/0.7.4")
+            .get()
+            .build()
+        val body = runCatching {
+            client.newCall(req).execute().use { res -> if (res.isSuccessful) res.body?.string() else null }
+        }.getOrNull() ?: return emptyList()
+        val data = runCatching { json.parseToJsonElement(body).jsonObject["data"]?.jsonArray }.getOrNull()
+            ?: return emptyList()
+        val out = mutableListOf<PodcastShow>()
+        for (elem in data) {
+            val obj = runCatching { elem.jsonObject }.getOrNull() ?: continue
+            val xmlUrl = obj["xmlURL"]?.jsonPrimitive?.contentOrNull?.trim()
+                ?.takeIf { it.startsWith("http") } ?: continue
+            val id = "fyyd_${obj["id"]?.jsonPrimitive?.contentOrNull ?: xmlUrl.hashCode().toUInt()}"
+            val title = obj["title"]?.jsonPrimitive?.contentOrNull?.trim()?.takeIf { it.isNotBlank() } ?: continue
+            val art = obj["imgURL"]?.jsonPrimitive?.contentOrNull?.trim()?.takeIf { it.startsWith("http") }
+            val show = PodcastShow(
+                id = id,
+                title = title,
+                author = obj["subtitle"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty(),
+                feedUrl = xmlUrl,
+                artworkUrl = art,
+            )
+            showRegistry[id] = show
+            out += show
+        }
+        return out
     }
 
     private fun resolveSpotifyOembedTitle(spotifyUrl: String): String? = runCatching {

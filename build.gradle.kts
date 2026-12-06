@@ -44,8 +44,15 @@ plugins {
 }
 
 subprojects {
-    tasks.matching { it.name.contains("AarMetadata") }.configureEach {
-        enabled = false
+    // InnerTubeX's AAR targets compileSdk 37 while this project compiles against 36.
+    // AGP 8.13+ requires CheckAarMetadataTask's output directory to exist for library
+    // BundleAar tasks, so clear the check actions and materialize the output directory
+    // instead of disabling the task outright.
+    tasks.matching { it.name.startsWith("check") && it.name.endsWith("AarMetadata") }.configureEach {
+        actions.clear()
+        doLast {
+            outputs.files.forEach { it.mkdirs() }
+        }
     }
 }
 
