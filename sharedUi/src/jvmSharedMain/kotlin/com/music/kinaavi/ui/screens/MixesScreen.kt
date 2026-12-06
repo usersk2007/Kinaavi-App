@@ -110,13 +110,32 @@ fun MixesScreen(
     var selectedSection by rememberSaveable(fixedSection) { mutableStateOf(fixedSection ?: "Radio") }
     var activeBoxTitle by rememberSaveable { mutableStateOf<String?>(null) }
     var boxShelves by remember(selectedSection, activeBoxTitle) { mutableStateOf<List<HomeShelf>>(emptyList()) }
+    var boxLoading by remember(selectedSection, activeBoxTitle) { mutableStateOf(false) }
+    var searchOrM3uInput by rememberSaveable(selectedSection) { mutableStateOf("") }
+    var searchResults by remember(selectedSection) { mutableStateOf<List<ShelfItem>>(emptyList()) }
+    var customM3uUrlToLoad by remember(selectedSection) { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(selectedSection, searchOrM3uInput, customM3uUrlToLoad) {
+        if (selectedSection == "Podcasts") {
+            val q = searchOrM3uInput.trim()
+            searchResults = if (q.length >= 2) {
+                com.music.kinaavi.data.radio.PodcastClient.searchPodcasts(q)
+            } else emptyList()
+        } else if (selectedSection == "Live TV" && !customM3uUrlToLoad.isNullOrBlank()) {
+            boxLoading = true
+            boxShelves = com.music.kinaavi.data.radio.IptvClient.loadIptvCategory("Custom IPTV", customM3uUrlToLoad!!)
+            boxLoading = false
+        }
+    }
 
     LaunchedEffect(selectedSection, activeBoxTitle, radioShelves) {
         val box = activeBoxTitle
         if (box == null) {
-            boxShelves = emptyList()
+            if (customM3uUrlToLoad.isNullOrBlank()) boxShelves = emptyList()
+            boxLoading = false
             return@LaunchedEffect
         }
+        boxLoading = true
         boxShelves = when (selectedSection) {
             "Radio" -> radioShelves.filter { shelf ->
                 val lower = shelf.title.lowercase()
@@ -131,6 +150,7 @@ fun MixesScreen(
             }
             else -> emptyList()
         }
+        boxLoading = false
     }
     PullToRefresh(
         refreshing = refreshing,
@@ -203,6 +223,52 @@ fun MixesScreen(
                             }
                         }
                     }
+                }
+            }
+
+            if (selectedSection == "Podcasts" || selectedSection == "Live TV") {
+                item(key = "section_bar_$selectedSection") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = PAGE_GUTTER)
+                            .padding(bottom = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        androidx.compose.material3.OutlinedTextField(
+                            value = searchOrM3uInput,
+                            onValueChange = { searchOrM3uInput = it },
+                            placeholder = {
+                                Text(
+                                    if (selectedSection == "Podcasts") "Search global podcasts..."
+                                    else "Paste custom IPTV M3U / M3U8 link...",
+                                )
+                            },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (selectedSection == "Live TV") {
+                            androidx.compose.material3.TextButton(
+                                onClick = {
+                                    val clean = searchOrM3uInput.trim()
+                                    if (clean.startsWith("http")) {
+                                        customM3uUrlToLoad = clean
+                                        activeBoxTitle = "Custom IPTV"
+                                    }
+                                },
+                            ) { Text("Load") }
+                        }
+                    }
+                }
+            }
+            if (selectedSection == "Podcasts" && searchResults.isNotEmpty()) {
+                item(key = "podcast_search_results") {
+                    Shelf(
+                        shelf = HomeShelf(title = "Podcast Search Results", items = searchResults),
+                        onItemClick = onItemClick,
+                        onItemLongPress = onItemLongPress,
+                    )
                 }
             }
 
@@ -303,55 +369,74 @@ fun MixesScreen(
                         )
                     }
                 }
-                boxShelves.forEachIndexed { index, radioShelf ->
-                    item(key = "box_shelf_${selectedSection}_${activeBoxTitle}_${radioShelf.title}_$index") {
-                    Shelf(
-                        shelf = radioShelf,
-                        onItemClick = onItemClick,
-                        onItemLongPress = onItemLongPress,
-                    )
+                if (boxLoading) {
+                    item(key = "box_loading") {
+                        Box(
+                            modifier = Modifier.fillMaxWidth().padding(32.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            androidx.compose.material3.CircularProgressIndicator()
+                        }
+                    }
+                } else if (boxShelves.isEmpty()) {
+                    item(key = "box_empty") {
+                        MessageState(
+                            "No playable streams loaded for $activeBoxTitle",
+                            actionLabel = "Back",
+                            onAction = { activeBoxTitle = null },
+                        )
+                    }
+                } else {
+                    boxShelves.forEachIndexed { index, radioShelf ->
+                        item(key = "box_shelf_${selectedSection}_${activeBoxTitle}_${radioShelf.title}_$index") {
+                            Shelf(
+                                shelf = radioShelf,
+                                onItemClick = onItemClick,
+                                onItemLongPress = onItemLongPress,
+                            )
+                        }
+                    }
                 }
             }
-            }
-            // Personalized YouTube Music mixes require account authentication.
-            if (!signedIn) {
-                item(key = "sign-in") { SignInBanner(onSignIn = onSignIn) }
-                return@LazyColumn
-            }
-            when (state) {
-                is UiState.Loading -> feedSkeleton()
-                is UiState.Error -> item(key = "error") {
-                    MessageState(state.message, actionLabel = stringResource(Res.string.retry), onAction = onRetry)
-                }
-                is UiState.Success -> {
-                    if (sections == null || sections.isEmpty) {
-                        item(key = "empty") { MessageState(stringResource(Res.string.mixes_none)) }
-                    } else {
-                        if (sections.stations.isNotEmpty()) {
-                            item(key = "stations") {
-                                StationGrid(sections.stations, onItemClick, onItemLongPress)
-                            }
+            if (fixedSection == null || fixedSection == "Mixes") {
+                // Personalized YouTube Music mixes require account authentication.
+                if (!signedIn) {
+                    item(key = "sign-in") { SignInBanner(onSignIn = onSignIn) }
+                } else {
+                    when (state) {
+                        is UiState.Loading -> feedSkeleton()
+                        is UiState.Error -> item(key = "error") {
+                            MessageState(state.message, actionLabel = stringResource(Res.string.retry), onAction = onRetry)
                         }
-                        if ((fixedSection == null || fixedSection == "Mixes") && sections.yours.isNotEmpty()) {
-                            item(key = "yours") {
-                                FeatureCarousel(
-                                    title = stringResource(Res.string.mixes_yours),
-                                    items = sections.yours,
-                                    onItemClick = onItemClick,
-                                    onItemLongPress = onItemLongPress,
-                                )
-                            }
-                        }
-                        // A shelf per mood, its Supermix first — Home's own shelf,
-                        // so these rows read exactly like the feed's.
-                        if (fixedSection == null || fixedSection == "Mixes") {
-                            sections.moods.forEach { mood ->
-                                item(key = "mood:${mood.key}") {
-                                    Shelf(
-                                        shelf = HomeShelf(title = mood.name, items = mood.items),
-                                        onItemClick = onItemClick,
-                                        onItemLongPress = onItemLongPress,
-                                    )
+                        is UiState.Success -> {
+                            if (sections == null || sections.isEmpty) {
+                                item(key = "empty") { MessageState(stringResource(Res.string.mixes_none)) }
+                            } else {
+                                if (sections.stations.isNotEmpty()) {
+                                    item(key = "stations") {
+                                        StationGrid(sections.stations, onItemClick, onItemLongPress)
+                                    }
+                                }
+                                if (sections.yours.isNotEmpty()) {
+                                    item(key = "yours") {
+                                        FeatureCarousel(
+                                            title = stringResource(Res.string.mixes_yours),
+                                            items = sections.yours,
+                                            onItemClick = onItemClick,
+                                            onItemLongPress = onItemLongPress,
+                                        )
+                                    }
+                                }
+                                // A shelf per mood, its Supermix first — Home's own shelf,
+                                // so these rows read exactly like the feed's.
+                                sections.moods.forEach { mood ->
+                                    item(key = "mood:${mood.key}") {
+                                        Shelf(
+                                            shelf = HomeShelf(title = mood.name, items = mood.items),
+                                            onItemClick = onItemClick,
+                                            onItemLongPress = onItemLongPress,
+                                        )
+                                    }
                                 }
                             }
                         }

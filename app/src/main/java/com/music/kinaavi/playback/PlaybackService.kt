@@ -2045,6 +2045,7 @@ class PlaybackService : MediaLibraryService() {
         )
             .setId(SESSION_ID)
             .setSessionActivity(sessionActivity())
+            .setBitmapLoader(fullBleedBitmapLoader())
             .setSessionExtras(transportSlotReservations())
             .build()
         refreshCustomLayouts()
@@ -4205,6 +4206,7 @@ class PlaybackService : MediaLibraryService() {
     ): ExoPlayer = ExoPlayer.Builder(this)
         .setRenderersFactory(silenceSkippingRenderers(spatial, equalizer, filter, loudness))
         .setMediaSourceFactory(requireNotNull(mediaSourceFactory))
+        .setTrackSelector(androidx.media3.exoplayer.trackselection.DefaultTrackSelector(this).apply { setParameters(buildUponParameters().setForceHighestSupportedBitrate(true)) })
         .setLoadControl(farBufferingLoadControl())
         .setAudioAttributes(AUDIO_ATTRIBUTES, /* handleAudioFocus = */ ownsSession)
         .setHandleAudioBecomingNoisy(ownsSession)
@@ -4338,6 +4340,31 @@ class PlaybackService : MediaLibraryService() {
      * to go is skipped and only the plain shade notification survives. Same
      * reason the notification itself was previously un-tappable.
      */
+    private fun centerCropFullSquare(src: android.graphics.Bitmap): android.graphics.Bitmap {
+        val side = minOf(src.width, src.height)
+        if (side <= 0) return src
+        val x = (src.width - side) / 2
+        val y = (src.height - side) / 2
+        val cropped = android.graphics.Bitmap.createBitmap(src, x, y, side, side)
+        return if (side >= NOTIFICATION_ART_PX) cropped
+        else android.graphics.Bitmap.createScaledBitmap(cropped, NOTIFICATION_ART_PX, NOTIFICATION_ART_PX, true)
+    }
+
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    private fun fullBleedBitmapLoader(): androidx.media3.common.util.BitmapLoader {
+        val delegate = androidx.media3.session.CacheBitmapLoader(
+            androidx.media3.datasource.DataSourceBitmapLoader(this),
+        )
+        val exec = com.google.common.util.concurrent.MoreExecutors.directExecutor()
+        return object : androidx.media3.common.util.BitmapLoader {
+            override fun supportsMimeType(mimeType: String): Boolean = delegate.supportsMimeType(mimeType)
+            override fun decodeBitmap(data: ByteArray): ListenableFuture<android.graphics.Bitmap> =
+                Futures.transform(delegate.decodeBitmap(data), ::centerCropFullSquare, exec)
+            override fun loadBitmap(uri: Uri): ListenableFuture<android.graphics.Bitmap> =
+                Futures.transform(delegate.loadBitmap(uri), ::centerCropFullSquare, exec)
+        }
+    }
+
     private fun sessionActivity(): PendingIntent = PendingIntent.getActivity(
         this,
         0,

@@ -828,9 +828,14 @@ fun Song.toMediaItem(): MediaItem {
         // reach.
         else -> "kinaavi://watch?v=$videoId${matchQuery()}"
     }
-    return MediaItem.Builder()
+    val directIptvUrl = com.music.kinaavi.data.radio.IptvClient.streamUrlFor(videoId)
+    val builder = MediaItem.Builder()
         .setMediaId(videoId)
-        .setUri(resolvePlaybackUri(uriString, localPath))
+        .setUri(directIptvUrl ?: resolvePlaybackUri(uriString, localPath))
+    if (directIptvUrl != null && !directIptvUrl.contains(".mp4", ignoreCase = true) && !directIptvUrl.contains(".mpd", ignoreCase = true)) {
+        builder.setMimeType(androidx.media3.common.MimeTypes.APPLICATION_M3U8)
+    }
+    return builder
     .setMediaMetadata(
         MediaMetadata.Builder()
             .setTitle(title)
