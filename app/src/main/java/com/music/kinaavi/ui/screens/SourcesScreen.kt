@@ -200,20 +200,10 @@ fun SourcesScreen(
             .verticalScroll(rememberScrollState())
             .padding(contentPadding),
     ) {
-        SettingsPageTitle("Add-ons & Servers")
+        SettingsPageTitle("Add-ons")
 
         SettingsGroup(
-            header = stringResource(R.string.sources_order_header),
-            footer = buildString {
-                append(stringResource(R.string.sources_order_footer))
-                if (cappedByQuality) {
-                    append("\n\n")
-                    append(stringResource(R.string.sources_quality_capped))
-                } else if (!anyLosslessSource) {
-                    append("\n\n")
-                    append(stringResource(R.string.sources_no_lossless))
-                }
-            },
+            header = "Active Add-ons",
         ) {
             // The addons are split out from the rest because they are the only
             // rows whose order is the *user's*. Everything else ranks by kind,
@@ -295,73 +285,22 @@ fun SourcesScreen(
             AddSourceRow(
                 onClick = { onEditSource(SourceConfig(kind = SourceKind.ADDON)) },
             )
-            RowDivider()
-            SettingsRow(
-                icon = SfIcons.Extension,
-                title = "Add Custom Add-on URL",
-                subtitle = "Music Assistant / Mopidy / Lyrion LMS / Stash / Freedify / ClashFLAC / LastWave URL",
-                onClick = { onEditSource(SourceConfig(kind = SourceKind.ADDON)) },
-            )
-        }
-
-        // One-tap verified community Hi-Res add-on (Qobuz).
-        SettingsGroup(
-            header = "Add-ons (Community)",
-            footer = "Verified working add-on for Kinaavi. Qobuz streams up to 24-bit/48kHz FLAC & 320kbps MP3.",
-        ) {
-            val communityPresets = listOf(
-                Triple(SourceRegistry.QOBUZ_COMMUNITY_ID, "Qobuz Hi-Res (Community)", "https://qbz-api.fly.dev"),
-            )
-            communityPresets.forEachIndexed { index, (presetId, presetLabel, presetUrl) ->
-                if (index > 0) RowDivider()
-                val existing = configs.firstOrNull {
-                    it.id == presetId || it.baseUrl.equals(presetUrl, ignoreCase = true)
-                }
-                SettingsRow(
-                    icon = SfIcons.Extension,
-                    title = presetLabel,
-                    subtitle = presetUrl,
-                    badge = when {
-                        existing?.enabled == true -> "Active"
-                        existing != null -> "Disabled"
-                        else -> "Tap to add"
-                    },
-                    onClick = {
-                        if (existing == null) {
-                            SourceRegistry.add(
-                                SourceConfig(
-                                    id = presetId,
-                                    kind = SourceKind.ADDON,
-                                    baseUrl = presetUrl,
-                                    label = presetLabel,
-                                    enabled = true,
-                                ),
-                            )
-                        } else if (!existing.enabled) {
-                            SourceRegistry.setEnabled(existing.id, true)
-                        } else {
-                            onEditSource(existing)
-                        }
-                    },
-                )
-            }
         }
 
         SettingsGroup(
-            header = "Personal Media Servers & Free Guide",
-            footer = "Host Navidrome, Jellyfin, Plex, or Google Drive audio with $0 paid subscriptions or cards: run Docker locally or on Oracle Always-Free + Tailscale HTTPS and paste URL as an Add-on or WebDAV.",
+            header = "Media Servers",
         ) {
             SettingsRow(
                 icon = SfIcons.Dns,
-                title = "Navidrome / Subsonic (Free Self-Hosted)",
-                subtitle = "Zero-cost open-source server for your FLAC collection · Tap to add server URL",
+                title = "Navidrome / Subsonic",
+                subtitle = "Self-hosted FLAC",
                 onClick = { onEditSource(SourceConfig(kind = SourceKind.ADDON)) },
             )
             RowDivider()
             SettingsRow(
                 icon = SfIcons.Cloud,
-                title = "Jellyfin / Plex / Google Drive WebDAV",
-                subtitle = "Mount Google Drive via rclone WebDAV or connect Jellyfin/Plex over HTTPS",
+                title = "WebDAV / Jellyfin",
+                subtitle = "Remote library",
                 onClick = onEditWebDav,
             )
         }

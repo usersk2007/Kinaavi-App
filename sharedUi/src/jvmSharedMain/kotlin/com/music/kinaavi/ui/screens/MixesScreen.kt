@@ -103,32 +103,33 @@ fun MixesScreen(
     onItemLongPress: ((ShelfItem) -> Unit)? = null,
     /** Live FM radio & podcast shelves displayed cleanly above personalized mixes. */
     radioShelves: List<HomeShelf> = emptyList(),
+    /** When set ("Radio", "Podcasts", or "Live TV"), locks this screen to that dedicated Explore-style grid. */
+    fixedSection: String? = null,
 ) {
     val sections = remember(state) { (state as? UiState.Success)?.data?.let(::groupMixes) }
-    var selectedSection by rememberSaveable { mutableStateOf("All") } // "All", "Radio", "Podcasts", "Live TV"
-    var selectedPodcastLang by rememberSaveable { mutableStateOf("All") }
-    var langPodcastShelves by remember(selectedPodcastLang) { mutableStateOf<List<HomeShelf>>(emptyList()) }
-    LaunchedEffect(selectedPodcastLang) {
-        if (selectedPodcastLang != "All") {
-            langPodcastShelves = com.music.kinaavi.data.radio.PodcastClient.loadPodcastsByLanguage(selectedPodcastLang)
-        } else {
-            langPodcastShelves = emptyList()
+    var selectedSection by rememberSaveable(fixedSection) { mutableStateOf(fixedSection ?: "Radio") }
+    var activeBoxTitle by rememberSaveable { mutableStateOf<String?>(null) }
+    var boxShelves by remember(selectedSection, activeBoxTitle) { mutableStateOf<List<HomeShelf>>(emptyList()) }
+
+    LaunchedEffect(selectedSection, activeBoxTitle, radioShelves) {
+        val box = activeBoxTitle
+        if (box == null) {
+            boxShelves = emptyList()
+            return@LaunchedEffect
         }
-    }
-    val filteredRadioShelves = remember(radioShelves, selectedSection, selectedPodcastLang, langPodcastShelves) {
-        val base = radioShelves.filter { shelf ->
-            val lower = shelf.title.lowercase()
-            when (selectedSection) {
-                "Radio" -> "podcast" !in lower && "tv" !in lower && "iptv" !in lower
-                "Podcasts" -> "podcast" in lower
-                "Live TV" -> "tv" in lower || "iptv" in lower
-                else -> true
+        boxShelves = when (selectedSection) {
+            "Radio" -> radioShelves.filter { shelf ->
+                val lower = shelf.title.lowercase()
+                "podcast" !in lower && "tv" !in lower && "iptv" !in lower &&
+                    com.music.kinaavi.data.radio.RadioBrowserClient.matchesRegion(shelf.title, box)
             }
-        }
-        if (selectedSection == "Podcasts" && selectedPodcastLang != "All" && langPodcastShelves.isNotEmpty()) {
-            langPodcastShelves
-        } else {
-            base
+            "Podcasts" -> com.music.kinaavi.data.radio.PodcastClient.loadPodcastsByLanguage(box)
+            "Live TV" -> {
+                val url = com.music.kinaavi.data.radio.IptvClient.IPTV_CATEGORIES
+                    .firstOrNull { it.first == box }?.second
+                if (url != null) com.music.kinaavi.data.radio.IptvClient.loadIptvCategory(box, url) else emptyList()
+            }
+            else -> emptyList()
         }
     }
     PullToRefresh(
@@ -157,98 +158,160 @@ fun MixesScreen(
                     )
                 }
             }
-            item(key = "live_hub_boxes") {
-                val hubBoxes = listOf(
-                    Triple("All", "All Live", Color(0xFF2AF598)),
-                    Triple("Radio", "Live Radio", Color(0xFF38BDF8)),
-                    Triple("Podcasts", "Podcasts", Color(0xFFFFB86C)),
-                    Triple("Live TV", "Live TV", Color(0xFFFF5E7E)),
-                )
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = PAGE_GUTTER)
-                        .padding(bottom = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    hubBoxes.chunked(2).forEach { pair ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            pair.forEach { (key, label, accent) ->
-                                val active = selectedSection == key
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(60.dp)
-                                        .clip(RoundedCornerShape(16.dp))
-                                        .background(
-                                            if (active) accent.copy(alpha = 0.24f)
-                                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.52f),
-                                        )
-                                        .border(
-                                            width = if (active) 1.2.dp else 0.75.dp,
-                                            color = if (active) accent else Color.White.copy(alpha = 0.14f),
-                                            shape = RoundedCornerShape(16.dp),
-                                        )
-                                        .clickable { selectedSection = key }
-                                        .padding(horizontal = 14.dp),
-                                    contentAlignment = Alignment.CenterStart,
-                                ) {
-                                    Text(
-                                        text = label,
-                                        style = MaterialTheme.typography.titleSmall.copy(
-                                            fontWeight = FontWeight.Bold,
-                                        ),
-                                        color = if (active) accent else Color.White,
-                                        maxLines = 1,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            if (selectedSection == "Podcasts") {
-                item(key = "podcast_languages") {
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = PAGE_GUTTER, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.padding(bottom = 12.dp),
+            if (fixedSection == null) {
+                item(key = "live_hub_tabs") {
+                    val hubTabs = listOf(
+                        Triple("Radio", "Radio", Color(0xFF38BDF8)),
+                        Triple("Podcasts", "Podcasts", Color(0xFFFFB86C)),
+                        Triple("Live TV", "Live TV", Color(0xFFFF5E7E)),
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = PAGE_GUTTER)
+                            .padding(bottom = 14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        items(com.music.kinaavi.data.radio.PodcastClient.WORLD_LANGUAGES, key = { it.first }) { (lang, _) ->
-                            val active = lang == selectedPodcastLang
+                        hubTabs.forEach { (key, label, accent) ->
+                            val active = selectedSection == key
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .weight(1f)
+                                    .height(46.dp)
+                                    .clip(RoundedCornerShape(14.dp))
                                     .background(
-                                        if (active) MaterialTheme.colorScheme.primary
-                                        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                        if (active) accent.copy(alpha = 0.24f)
+                                        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.52f),
                                     )
-                                    .clickable { selectedPodcastLang = lang }
-                                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                                    .border(
+                                        width = if (active) 1.2.dp else 0.75.dp,
+                                        color = if (active) accent else Color.White.copy(alpha = 0.14f),
+                                        shape = RoundedCornerShape(14.dp),
+                                    )
+                                    .clickable {
+                                        selectedSection = key
+                                        activeBoxTitle = null
+                                    },
+                                contentAlignment = Alignment.Center,
                             ) {
                                 Text(
-                                    text = if (lang == "All") "All Languages" else lang,
-                                    style = MaterialTheme.typography.labelMedium.copy(
-                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                    ),
-                                    color = if (active) MaterialTheme.colorScheme.onPrimary else Color.White,
+                                    text = label,
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = if (active) accent else Color.White,
+                                    maxLines = 1,
                                 )
                             }
                         }
                     }
                 }
             }
-            filteredRadioShelves.forEachIndexed { index, radioShelf ->
-                item(key = "radio_shelf_${selectedSection}_${selectedPodcastLang}_${radioShelf.title}_$index") {
+
+            if (activeBoxTitle == null) {
+                val boxes: List<Pair<String, Color>> = when (selectedSection) {
+                    "Radio" -> listOf(
+                        "Tamil" to Color(0xFF2AF598),
+                        "English" to Color(0xFF38BDF8),
+                        "Hindi" to Color(0xFFFFB86C),
+                        "Telugu" to Color(0xFFFF5E7E),
+                        "Malayalam" to Color(0xFFA855F7),
+                        "Kannada" to Color(0xFF10B981),
+                        "Spanish" to Color(0xFFF43F5E),
+                        "Arabic" to Color(0xFF0EA5E9),
+                        "French" to Color(0xFF8B5CF6),
+                        "Japanese" to Color(0xFFEC4899),
+                        "World" to Color(0xFF38BDF8),
+                        "FLAC Radio" to Color(0xFFA855F7),
+                    )
+                    "Podcasts" -> com.music.kinaavi.data.radio.PodcastClient.WORLD_LANGUAGES.mapIndexed { idx, (lang, _) ->
+                        val palette = listOf(Color(0xFF2AF598), Color(0xFF38BDF8), Color(0xFFFFB86C), Color(0xFFFF5E7E), Color(0xFFA855F7))
+                        lang to palette[idx % palette.size]
+                    }
+                    "Live TV" -> com.music.kinaavi.data.radio.IptvClient.IPTV_CATEGORIES.map { (name, _, hex) ->
+                        val parsed = runCatching { Color(hex.removePrefix("#").toLong(16) or 0xFF000000L) }.getOrDefault(Color(0xFF38BDF8))
+                        name to parsed
+                    }
+                    else -> emptyList()
+                }
+                item(key = "explore_style_boxes_$selectedSection") {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = PAGE_GUTTER)
+                            .padding(bottom = 18.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        boxes.chunked(2).forEach { pair ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                pair.forEach { (boxName, boxAccent) ->
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(92.dp)
+                                            .clip(RoundedCornerShape(18.dp))
+                                            .background(
+                                                Brush.linearGradient(
+                                                    listOf(
+                                                        boxAccent.copy(alpha = 0.34f),
+                                                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+                                                    ),
+                                                ),
+                                            )
+                                            .border(0.9.dp, boxAccent.copy(alpha = 0.55f), RoundedCornerShape(18.dp))
+                                            .clickable { activeBoxTitle = boxName }
+                                            .padding(14.dp),
+                                        contentAlignment = Alignment.BottomStart,
+                                    ) {
+                                        Text(
+                                            text = boxName,
+                                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                            color = Color.White,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                                if (pair.size == 1) Spacer(Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+            } else {
+                item(key = "box_back_bar") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = PAGE_GUTTER, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                .clickable { activeBoxTitle = null }
+                                .padding(horizontal = 14.dp, vertical = 7.dp),
+                        ) {
+                            Text("← All $selectedSection", style = MaterialTheme.typography.labelLarge, color = Color.White)
+                        }
+                        Text(
+                            text = activeBoxTitle.orEmpty(),
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+                boxShelves.forEachIndexed { index, radioShelf ->
+                    item(key = "box_shelf_${selectedSection}_${activeBoxTitle}_${radioShelf.title}_$index") {
                     Shelf(
                         shelf = radioShelf,
                         onItemClick = onItemClick,
                         onItemLongPress = onItemLongPress,
                     )
                 }
+            }
             }
             // Personalized YouTube Music mixes require account authentication.
             if (!signedIn) {

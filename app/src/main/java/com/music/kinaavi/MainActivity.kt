@@ -1457,13 +1457,13 @@ private fun KinaaviApp(
     val queueLabel = stringResource(R.string.queue)
     val sharedLinkLabel = stringResource(R.string.shared_link)
     val openedFileLabel = stringResource(R.string.opened_file)
-    val tabs = remember(homeLabel, exploreLabel, radioLabel, libraryLabel, searchLabel) {
+    val tabs = remember(homeLabel, exploreLabel, radioLabel) {
         listOf(
             BottomTab(homeLabel, KinaaviIcons.Home),
             BottomTab(exploreLabel, KinaaviIcons.TabExplore),
             BottomTab(radioLabel, KinaaviIcons.TabRadio),
-            BottomTab(libraryLabel, KinaaviIcons.TabLibrary),
-            BottomTab(searchLabel, KinaaviIcons.TabSearch),
+            BottomTab("Podcast", Icons.Rounded.Mic),
+            BottomTab("TV", KinaaviIcons.TabExplore),
         )
     }
 
@@ -3975,6 +3975,7 @@ private fun KinaaviApp(
                                 signedIn = signedIn,
                                 listState = mixesListState,
                                 radioShelves = radioShelves,
+                                fixedSection = "Radio",
                                 // Live FM stations play immediately; mixes and podcasts open their detail page.
                                 onItemClick = { item ->
                                     val videoId = item.videoId
@@ -3988,6 +3989,82 @@ private fun KinaaviApp(
                                                 thumbnailUrl = item.thumbnailUrl,
                                             ),
                                             QueueSource(radioLabel, PlaybackSourceType.BROWSE, videoId),
+                                        )
+                                    } else if (browseId != null) {
+                                        viewModel.openDetail(
+                                            browseId = browseId,
+                                            title = item.title,
+                                            subtitle = item.subtitle,
+                                            thumbnailUrl = item.thumbnailUrl,
+                                        )
+                                    }
+                                },
+                                onItemLongPress = onShelfLongPress,
+                                onRetry = viewModel::loadMixes,
+                                onSignIn = { webSession = WebSessionMode.SIGN_IN },
+                                refreshing = MainViewModel.Feed.MIXES in refreshing,
+                                onRefresh = { viewModel.refresh(MainViewModel.Feed.MIXES) },
+                                pullState = mixesPull,
+                                contentPadding = listPadding,
+                            )
+
+                            TAB_PODCAST -> MixesScreen(
+                                title = "Podcast",
+                                state = mixesState,
+                                signedIn = signedIn,
+                                listState = mixesListState,
+                                radioShelves = radioShelves,
+                                fixedSection = "Podcasts",
+                                onItemClick = { item ->
+                                    val videoId = item.videoId
+                                    val browseId = item.browseId
+                                    if (videoId != null) {
+                                        playRadio(
+                                            Song(
+                                                videoId = videoId,
+                                                title = item.title,
+                                                artist = item.subtitle.ifBlank { "Podcast" },
+                                                thumbnailUrl = item.thumbnailUrl,
+                                            ),
+                                            QueueSource("Podcast", PlaybackSourceType.BROWSE, videoId),
+                                        )
+                                    } else if (browseId != null) {
+                                        viewModel.openDetail(
+                                            browseId = browseId,
+                                            title = item.title,
+                                            subtitle = item.subtitle,
+                                            thumbnailUrl = item.thumbnailUrl,
+                                        )
+                                    }
+                                },
+                                onItemLongPress = onShelfLongPress,
+                                onRetry = viewModel::loadMixes,
+                                onSignIn = { webSession = WebSessionMode.SIGN_IN },
+                                refreshing = MainViewModel.Feed.MIXES in refreshing,
+                                onRefresh = { viewModel.refresh(MainViewModel.Feed.MIXES) },
+                                pullState = mixesPull,
+                                contentPadding = listPadding,
+                            )
+
+                            TAB_TV -> MixesScreen(
+                                title = "TV",
+                                state = mixesState,
+                                signedIn = signedIn,
+                                listState = mixesListState,
+                                radioShelves = radioShelves,
+                                fixedSection = "Live TV",
+                                onItemClick = { item ->
+                                    val videoId = item.videoId
+                                    val browseId = item.browseId
+                                    if (videoId != null) {
+                                        playRadio(
+                                            Song(
+                                                videoId = videoId,
+                                                title = item.title,
+                                                artist = item.subtitle.ifBlank { "TV" },
+                                                thumbnailUrl = item.thumbnailUrl,
+                                            ),
+                                            QueueSource("TV", PlaybackSourceType.BROWSE, videoId),
                                         )
                                     } else if (browseId != null) {
                                         viewModel.openDetail(
@@ -6877,8 +6954,10 @@ private object PlayerSheetShape : Shape {
 private const val TAB_HOME = 0
 private const val TAB_EXPLORE = 1
 private const val TAB_RADIO = 2
-private const val TAB_LIBRARY = 3
-private const val TAB_SEARCH = 4
+private const val TAB_PODCAST = 3
+private const val TAB_TV = 4
+private const val TAB_LIBRARY = 5
+private const val TAB_SEARCH = 6
 
 /**
  * Smoothly scroll a LazyList back to the top with eased deceleration.

@@ -259,6 +259,48 @@ object PodcastClient {
         }
     }
 
+    suspend fun searchPodcasts(query: String, language: String = "All"): List<ShelfItem> = withContext(Dispatchers.IO) {
+        val clean = query.trim()
+        if (clean.isBlank()) return@withContext emptyList()
+        if (clean.startsWith("http://", ignoreCase = true) || clean.startsWith("https://", ignoreCase = true)) {
+            val id = "rss_${clean.hashCode()}"
+            val show = PodcastShow(
+                id = id,
+                title = clean.substringAfter("://").substringBefore("/").ifBlank { "RSS Podcast" },
+                author = "Direct RSS Feed",
+                feedUrl = clean,
+                artworkUrl = null,
+            )
+            showRegistry[id] = show
+            return@withContext listOf(toShelfItem(show))
+        }
+        val country = WORLD_LANGUAGES.firstOrNull { it.first.equals(language, ignoreCase = true) }?.second ?: "US"
+        val effectiveQuery = if (!language.equals("All", ignoreCase = true) &&
+            !clean.contains(language, ignoreCase = true)
+        ) {
+            "$clean $language"
+        } else {
+            clean
+        }
+        val encoded = URLEncoder.encode(effectiveQuery, "UTF-8")
+        val shows = fetchItunesShows(
+            "https://itunes.apple.com/search?term=$encoded&country=$country&media=podcast&entity=podcast&limit=25"
+        )
+        shows.map(::toShelfItem)
+    }
+
+    fun suggestPodcastQueries(query: String): List<String> {
+        val clean = query.trim()
+        if (clean.length < 2) return emptyList()
+        return listOf(
+            clean,
+            "$clean Tamil",
+            "$clean English",
+            "$clean Tech",
+            "$clean News",
+        ).distinct()
+    }
+
     private fun searchItunesPodcasts(query: String, limit: Int): List<PodcastShow> {
         val encoded = URLEncoder.encode(query, "UTF-8")
         val url = "https://itunes.apple.com/search?term=$encoded&country=IN&media=podcast&entity=podcast&limit=$limit"
