@@ -155,16 +155,40 @@ object IptvClient {
             }
         }
 
-        val primary = fetchM3u(m3uUrl, label, limit = 150)
+        val primary = fetchM3u(m3uUrl, label, limit = 1000)
         // If a specific regional language M3U has few or 0 items, also merge from index.language.m3u / Free-TV India
-        val merged = if (primary.isEmpty() && m3uUrl.contains("/languages/")) {
-            val langName = label.removeSuffix(" TV").trim()
-            val langMap = loadGroupedIndex("https://iptv-org.github.io/iptv/index.language.m3u", cachedLanguageGroups)
-                .also { cachedLanguageGroups = it }
-            langMap.entries.firstOrNull { it.key.equals(langName, ignoreCase = true) }?.value.orEmpty()
-        } else {
-            primary
+        val merged = buildList {
+            addAll(primary)
+            if (label.equals("Tamil TV", ignoreCase = true)) {
+                val extraTamil = (fetchM3u("https://iptv-org.github.io/iptv/countries/in.m3u", "India", limit = 600) +
+                    fetchM3u("https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_india.m3u8", "India", limit = 200))
+                    .filter { ch ->
+                        val n = ch.name.lowercase()
+                        "tamil" in n || "sun tv" in n || "sun news" in n || "sun music" in n || "ktv" in n ||
+                            "vijay" in n || "kalaignar" in n || "jaya" in n || "polimer" in n || "puthiya" in n ||
+                            "thanthi" in n || "news18 tamil" in n || "news7" in n || "zee tamil" in n ||
+                            "colors tamil" in n || "isaiyaruvi" in n || "raj tv" in n || "sirippoli" in n ||
+                            "makkal" in n || "vasanth" in n || "chithiram" in n || "adithya" in n ||
+                            "murasu" in n || "seithigal" in n || "pepper" in n || "vendhar" in n || "7s" in n
+                    }
+                addAll(extraTamil)
+            } else if (primary.isEmpty() && m3uUrl.contains("/languages/")) {
+                val langName = label.removeSuffix(" TV").trim()
+                val langMap = loadGroupedIndex("https://iptv-org.github.io/iptv/index.language.m3u", cachedLanguageGroups)
+                    .also { cachedLanguageGroups = it }
+                addAll(langMap.entries.firstOrNull { it.key.equals(langName, ignoreCase = true) }?.value.orEmpty())
+            }
         }
+            .distinctBy { it.streamUrl }
+            .sortedByDescending { ch ->
+                val n = ch.name.lowercase()
+                when {
+                    "4k" in n || "2160" in n -> 4
+                    "1080" in n || "fhd" in n -> 3
+                    "720" in n || "hd" in n -> 2
+                    else -> 1
+                }
+            }
 
         if (merged.isEmpty()) emptyList()
         else {

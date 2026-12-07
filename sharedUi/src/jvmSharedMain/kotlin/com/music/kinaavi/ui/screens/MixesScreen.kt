@@ -105,6 +105,8 @@ fun MixesScreen(
     radioShelves: List<HomeShelf> = emptyList(),
     /** When set ("Radio", "Podcasts", or "Live TV"), locks this screen to that dedicated Explore-style grid. */
     fixedSection: String? = null,
+    spotifyConnected: Boolean = false,
+    onConnectSpotify: (() -> Unit)? = null,
 ) {
     val sections = remember(state) { (state as? UiState.Success)?.data?.let(::groupMixes) }
     var selectedSection by rememberSaveable(fixedSection) { mutableStateOf(fixedSection ?: "Radio") }
@@ -115,6 +117,16 @@ fun MixesScreen(
     var searchResults by remember(selectedSection) { mutableStateOf<List<ShelfItem>>(emptyList()) }
     var searchLoading by remember(selectedSection) { mutableStateOf(false) }
     var customM3uUrlToLoad by remember(selectedSection) { mutableStateOf<String?>(null) }
+    var spotifySyncedShelves by remember(selectedSection, spotifyConnected) { mutableStateOf<List<HomeShelf>>(emptyList()) }
+
+    LaunchedEffect(selectedSection, spotifyConnected) {
+        if (selectedSection == "Podcasts" && spotifyConnected) {
+            spotifySyncedShelves = com.music.kinaavi.data.radio.PodcastClient.loadPodcastsByLanguage("All")
+                .filter { it.title.contains("Spotify", ignoreCase = true) }
+        } else {
+            spotifySyncedShelves = emptyList()
+        }
+    }
 
     LaunchedEffect(selectedSection, searchOrM3uInput, customM3uUrlToLoad) {
         val q = searchOrM3uInput.trim()
@@ -279,6 +291,62 @@ fun MixesScreen(
                     }
                 }
             }
+            if (selectedSection == "Podcasts" && onConnectSpotify != null) {
+                item(key = "spotify_sync_banner") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = PAGE_GUTTER)
+                            .padding(bottom = 12.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color(0xFF1DB954).copy(alpha = if (spotifyConnected) 0.16f else 0.24f))
+                            .border(0.9.dp, Color(0xFF1DB954).copy(alpha = 0.55f), RoundedCornerShape(16.dp))
+                            .clickable(onClick = onConnectSpotify)
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (spotifyConnected) "Spotify Connected · Podcasts Synced" else "Connect Spotify Account",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = Color.White,
+                            )
+                            Text(
+                                text = if (spotifyConnected) "Tap to re-sync or switch Spotify account" else "Sign in to sync your Spotify shows, history & search",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color.White.copy(alpha = 0.78f),
+                            )
+                        }
+                        Text(
+                            text = if (spotifyConnected) "Sync" else "Sign In",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                            color = Color(0xFF1DB954),
+                        )
+                    }
+                }
+            }
+            if (selectedSection == "Podcasts" && activeBoxTitle == null && spotifySyncedShelves.isNotEmpty()) {
+                spotifySyncedShelves.forEachIndexed { idx, spShelf ->
+                    item(key = "sp_synced_hdr_$idx") {
+                        Text(
+                            text = spShelf.title,
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
+                        )
+                    }
+                    spShelf.items.chunked(3).forEachIndexed { rIdx, rowItems ->
+                        item(key = "sp_synced_grid_${idx}_$rIdx") {
+                            ThreeColumnGridRow(
+                                items = rowItems,
+                                onItemClick = onItemClick,
+                                onItemLongPress = onItemLongPress,
+                            )
+                        }
+                    }
+                }
+            }
             if ((selectedSection == "Podcasts" || selectedSection == "Live TV") && searchLoading) {
                 item(key = "section_search_loading_$selectedSection") {
                     Box(modifier = Modifier.fillMaxWidth().padding(18.dp), contentAlignment = Alignment.Center) {
@@ -287,15 +355,22 @@ fun MixesScreen(
                 }
             }
             if ((selectedSection == "Podcasts" || selectedSection == "Live TV") && searchResults.isNotEmpty()) {
-                item(key = "section_search_results_$selectedSection") {
-                    Shelf(
-                        shelf = HomeShelf(
-                            title = if (selectedSection == "Podcasts") "Podcast & Audiobook Results" else "Live TV Search Results",
-                            items = searchResults,
-                        ),
-                        onItemClick = onItemClick,
-                        onItemLongPress = onItemLongPress,
+                item(key = "section_search_results_hdr_$selectedSection") {
+                    Text(
+                        text = if (selectedSection == "Podcasts") "Podcast & Spotify Results (${searchResults.size})" else "Live TV Search Results (${searchResults.size})",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
                     )
+                }
+                searchResults.chunked(3).forEachIndexed { rowIdx, rowItems ->
+                    item(key = "search_grid_${selectedSection}_$rowIdx") {
+                        ThreeColumnGridRow(
+                            items = rowItems,
+                            onItemClick = onItemClick,
+                            onItemLongPress = onItemLongPress,
+                        )
+                    }
                 }
             }
 
@@ -415,12 +490,22 @@ fun MixesScreen(
                     }
                 } else {
                     boxShelves.forEachIndexed { index, radioShelf ->
-                        item(key = "box_shelf_${selectedSection}_${activeBoxTitle}_${radioShelf.title}_$index") {
-                            Shelf(
-                                shelf = radioShelf,
-                                onItemClick = onItemClick,
-                                onItemLongPress = onItemLongPress,
+                        item(key = "box_hdr_${selectedSection}_${activeBoxTitle}_${radioShelf.title}_$index") {
+                            Text(
+                                text = radioShelf.title,
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onBackground,
+                                modifier = Modifier.padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
                             )
+                        }
+                        radioShelf.items.chunked(3).forEachIndexed { rowIdx, rowItems ->
+                            item(key = "box_grid_${selectedSection}_${activeBoxTitle}_${index}_$rowIdx") {
+                                ThreeColumnGridRow(
+                                    items = rowItems,
+                                    onItemClick = onItemClick,
+                                    onItemLongPress = onItemLongPress,
+                                )
+                            }
                         }
                     }
                 }
@@ -470,6 +555,70 @@ fun MixesScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ThreeColumnGridRow(
+    items: List<ShelfItem>,
+    onItemClick: (ShelfItem) -> Unit,
+    onItemLongPress: ((ShelfItem) -> Unit)?,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = PAGE_GUTTER)
+            .padding(bottom = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        items.forEach { item ->
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .longPressMenuClickable(
+                        onClick = { onItemClick(item) },
+                        onLongClick = onItemLongPress?.let { { it(item) } },
+                    ),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(1f)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .thumbnailBorder(RoundedCornerShape(14.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AsyncImage(
+                        model = item.thumbnailUrl.artworkAt(CARD_ART_PX),
+                        contentDescription = item.title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+                Spacer(Modifier.height(5.dp))
+                Text(
+                    text = item.title,
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (item.subtitle.isNotBlank()) {
+                    Text(
+                        text = item.subtitle,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+        repeat(3 - items.size) {
+            Spacer(Modifier.weight(1f))
         }
     }
 }

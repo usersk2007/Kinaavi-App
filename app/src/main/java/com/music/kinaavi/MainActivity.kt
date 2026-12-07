@@ -4043,6 +4043,8 @@ private fun KinaaviApp(
                                 listState = mixesListState,
                                 radioShelves = radioShelves,
                                 fixedSection = "Podcasts",
+                                spotifyConnected = !AppSettings.spotifySpdcToken.collectAsStateWithLifecycle().value.isNullOrBlank(),
+                                onConnectSpotify = { showSpotifyLogin = true },
                                 onItemClick = { item ->
                                     val videoId = item.videoId
                                     val browseId = item.browseId
@@ -4571,6 +4573,23 @@ private fun KinaaviApp(
                                         } else {
                                             MaterialTheme.colorScheme.onSurface
                                         },
+                                    )
+                                }
+                            }
+                            if (selectedTab != TAB_SEARCH) {
+                                IconButton(
+                                    onClick = {
+                                        navigator.clear()
+                                        viewModel.closeMoodGenre()
+                                        selectedTab = TAB_SEARCH
+                                        viewModel.onQueryChange("")
+                                        searchFocusRequested = true
+                                    },
+                                ) {
+                                    Icon(
+                                        imageVector = KinaaviIcons.TabSearch,
+                                        contentDescription = searchLabel,
+                                        tint = MaterialTheme.colorScheme.onSurface,
                                     )
                                 }
                             }

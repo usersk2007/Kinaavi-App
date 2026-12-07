@@ -283,6 +283,34 @@ object SpotifyLibrary {
         }
     }
 
+    /** Returns the signed-in user's saved Spotify Podcast Episodes (`me/episodes`). */
+    suspend fun savedEpisodes(): List<SpotifyEpisode> = withContext(Dispatchers.IO) {
+        val headers = runCatching { authHeaders() }.getOrNull() ?: return@withContext emptyList()
+        val req = Request.Builder()
+            .url("https://api.spotify.com/v1/me/episodes?limit=30")
+            .apply { headers.forEach { (k, v) -> header(k, v) } }
+            .get()
+            .build()
+        val body = runCatching {
+            Http.client.newCall(req).execute().use { res -> if (res.isSuccessful) res.body?.string() else null }
+        }.getOrNull() ?: return@withContext emptyList()
+        val root = runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull() ?: return@withContext emptyList()
+        root.arr("items").orEmpty().mapNotNull { el ->
+            val o = runCatching { el.jsonObject.obj("episode") }.getOrNull() ?: return@mapNotNull null
+            val id = o.str("id") ?: return@mapNotNull null
+            val name = o.str("name") ?: return@mapNotNull null
+            val showTitle = o.obj("show")?.str("name").orEmpty()
+            SpotifyEpisode(
+                id = id,
+                name = name,
+                showName = showTitle,
+                durationMs = o.int("duration_ms") ?: 0,
+                imageUrl = o.arr("images")?.firstOrNull()?.let { runCatching { it.jsonObject.str("url") }.getOrNull() },
+                audioPreviewUrl = o.str("audio_preview_url"),
+            )
+        }
+    }
+
     private suspend fun authHeaders(): Map<String, String> {
         val tokens = auth?.tokens()
             ?: throw IllegalStateException("Spotify sign-in expired")

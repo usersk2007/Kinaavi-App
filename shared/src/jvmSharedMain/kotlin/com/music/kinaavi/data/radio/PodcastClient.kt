@@ -171,6 +171,9 @@ object PodcastClient {
             val spotifySavedDef = async {
                 runCatching { SpotifyLibrary.savedShows() }.getOrDefault(emptyList())
             }
+            val spotifySavedEpDef = async {
+                runCatching { SpotifyLibrary.savedEpisodes() }.getOrDefault(emptyList())
+            }
             val tamilDeferred = tamilQueries.map { q -> async { searchItunesPodcasts(q, limit = 10) } }
             val trendDeferred = musicAndCultureQueries.map { q -> async { searchItunesPodcasts(q, limit = 10) } }
 
@@ -182,6 +185,18 @@ object PodcastClient {
                     feedUrl = "spotify:show:${sp.id}",
                     artworkUrl = sp.imageUrl,
                 ).also { showRegistry[it.id] = it }
+            }
+            val spotifyEps = spotifySavedEpDef.await().mapNotNull { ep ->
+                val audioUrl = ep.audioPreviewUrl ?: return@mapNotNull null
+                val epId = "${PODCAST_EPISODE_PREFIX}sp_${ep.id}"
+                episodeStreamUrls[epId] = audioUrl
+                ShelfItem(
+                    title = ep.name,
+                    subtitle = ep.showName.ifBlank { "Spotify Episode" },
+                    thumbnailUrl = ep.imageUrl,
+                    videoId = epId,
+                    browseId = null,
+                )
             }
             val tamilShows = tamilDeferred.awaitAll().flatten()
                 .distinctBy { it.id }
@@ -195,6 +210,9 @@ object PodcastClient {
             buildList {
                 if (spotifyShows.isNotEmpty()) {
                     add(HomeShelf(title = "Your Spotify Podcasts", items = spotifyShows.map(::toShelfItem)))
+                }
+                if (spotifyEps.isNotEmpty()) {
+                    add(HomeShelf(title = "Spotify Saved & Played Episodes", items = spotifyEps))
                 }
                 if (tamilShows.isNotEmpty()) {
                     add(HomeShelf(title = "Tamil & Regional Podcasts", items = tamilShows.map(::toShelfItem)))
