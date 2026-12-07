@@ -1,4 +1,16 @@
 // Top-level build file where you can add configuration options common to all sub-projects/modules.
+buildscript {
+    repositories {
+        google()
+    }
+    dependencies {
+        // AGP 8.13.2 bundles R8 8.13.19, which emits "An error occurred when parsing
+        // kotlin metadata" on dependencies/classes compiled with newer Kotlin (2.3.20 / 2.4).
+        // Override R8 to 9.1.57 (>= 9.1.29, required for Kotlin 2.4 metadata) while
+        // keeping AGP 8.13.2 for KMP + Compose Multiplatform compatibility.
+        classpath("com.android.tools:r8:9.1.57")
+    }
+}
 /*
  * The version of the phone app and of the watch app that ships inside it, in
  * one place. The watch has to move with the phone: it is installed and updated
@@ -8,8 +20,8 @@
  * No "v" in the name — the in-app updater reads it as a number; the "v" is the
  * release tag's alone.
  */
-extra["kinaaviVersionCode"] = 73
-extra["kinaaviVersionName"] = "0.7.7"
+extra["kinaaviVersionCode"] = 74
+extra["kinaaviVersionName"] = "0.7.8"
 
 /*
  * Bump this by hand before cutting each sideloaded test build ("beta2",

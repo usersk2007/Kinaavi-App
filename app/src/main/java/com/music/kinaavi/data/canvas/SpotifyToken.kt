@@ -5,6 +5,8 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
 import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -152,22 +154,41 @@ internal object SpotifyToken {
             webView = WebView(context).apply {
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
+                settings.allowFileAccess = false
+                settings.allowContentAccess = false
+                settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                 settings.userAgentString = CANVAS_UA
                 cookieManager.setAcceptThirdPartyCookies(this, true)
                 addJavascriptInterface(TokenBridge(deferred), BRIDGE_NAME)
                 webChromeClient = QuietWebChromeClient()
 
+                fun isSpotifyHost(url: String?): Boolean {
+                    val uri = url?.let { runCatching { android.net.Uri.parse(it) }.getOrNull() } ?: return false
+                    if (uri.scheme != "https") return false
+                    val host = uri.host?.lowercase() ?: return false
+                    return host == "spotify.com" || host.endsWith(".spotify.com")
+                }
+
                 webViewClient = object : WebViewClient() {
+                    override fun shouldOverrideUrlLoading(
+                        view: WebView,
+                        request: WebResourceRequest,
+                    ): Boolean = !isSpotifyHost(request.url?.toString())
+
                     override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
                         super.onPageStarted(view, url, favicon)
-                        view.evaluateJavascript(HOOK_SCRIPT, null)
+                        if (isSpotifyHost(url)) {
+                            view.evaluateJavascript(HOOK_SCRIPT, null)
+                        }
                     }
 
                     override fun onPageFinished(view: WebView, url: String?) {
                         super.onPageFinished(view, url)
                         // Re-assert in case the player navigated client-side
                         // after the onPageStarted injection ran.
-                        view.evaluateJavascript(HOOK_SCRIPT, null)
+                        if (isSpotifyHost(url)) {
+                            view.evaluateJavascript(HOOK_SCRIPT, null)
+                        }
                     }
                 }
                 loadUrl("https://open.spotify.com/")

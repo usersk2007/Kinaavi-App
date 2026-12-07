@@ -418,7 +418,7 @@ const val NOTIFICATION_ART_PX = 1080
  * fetch could fail on its own — so the two could disagree about whether the
  * track had artwork at all.
  */
-const val PLAYER_ART_PX = 1200
+const val PLAYER_ART_PX = 2000
 
 /** Memory-cache namespace shared by the player and same-resolution widgets. */
 const val PLAYER_ART_MEMORY_CACHE_KEY_EXTRA = "kinaavi_player_art_px"

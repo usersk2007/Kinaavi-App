@@ -1456,13 +1456,12 @@ class PlaybackService : MediaLibraryService() {
         measuredBitrateCache.clear()
         QualityUpgrade.forgetLastSession()
 
-        setMediaNotificationProvider(
-            DefaultMediaNotificationProvider.Builder(this)
-                .setChannelId(CHANNEL_ID)
-                .setChannelName(R.string.playback_channel_name)
-                .build()
-                .apply { setSmallIcon(R.drawable.ic_notification_logo) },
-        )
+        val defaultNotifProvider = DefaultMediaNotificationProvider.Builder(this)
+            .setChannelId(CHANNEL_ID)
+            .setChannelName(R.string.playback_channel_name)
+            .build()
+            .apply { setSmallIcon(R.drawable.ic_notification_logo) }
+        setMediaNotificationProvider(createFullBleedNotificationProvider(defaultNotifProvider))
 
         // Both the player screen and notification route their Shuffle command
         // here. Observe its state so either surface's icon follows the queue
@@ -1622,25 +1621,11 @@ class PlaybackService : MediaLibraryService() {
             }
             if (com.music.kinaavi.data.radio.PodcastClient.isPodcastId(videoId)) {
                 val podcastUrl = com.music.kinaavi.data.radio.PodcastClient.streamUrlFor(videoId)
-                if (podcastUrl != null) {
-                    NerdStats.recordSource(videoId, "Podcast RSS")
-                    return@Resolver dataSpec.buildUpon()
-                        .setUri(Uri.parse(podcastUrl))
-                        .build()
-                }
-                val fallbackYt = runBlocking(about) {
-                    com.music.kinaavi.data.radio.PodcastClient.resolveFallbackYtVideoId(videoId)
-                }
-                if (fallbackYt != null) {
-                    val streamUrl = runBlocking(about) { StreamResolver.resolve(fallbackYt) }
-                    val headers = StreamResolver.mediaHeadersFor(streamUrl)
-                    NerdStats.recordSource(videoId, "Podcast Audio")
-                    return@Resolver dataSpec.buildUpon()
-                        .setUri(Uri.parse(streamUrl))
-                        .setHttpRequestHeaders(headers)
-                        .build()
-                }
-                throw java.io.IOException("Podcast episode stream unavailable for $videoId")
+                    ?: throw java.io.IOException("Podcast episode stream unavailable for $videoId")
+                NerdStats.recordSource(videoId, "Podcast RSS")
+                return@Resolver dataSpec.buildUpon()
+                    .setUri(Uri.parse(podcastUrl))
+                    .build()
             }
             if (com.music.kinaavi.data.radio.IptvClient.isIptvId(videoId)) {
                 val iptvUrl = com.music.kinaavi.data.radio.IptvClient.streamUrlFor(videoId)
@@ -4359,14 +4344,101 @@ class PlaybackService : MediaLibraryService() {
      */
     private var controlCenterArtworkJob: Job? = null
 
+    private val notifBitmapCache = android.util.LruCache<String, android.graphics.Bitmap>(16)
+
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    private fun createFullBleedNotificationProvider(
+        delegate: DefaultMediaNotificationProvider,
+    ): androidx.media3.session.MediaNotification.Provider {
+        return object : androidx.media3.session.MediaNotification.Provider by delegate {
+            override fun createNotification(
+                mediaSession: MediaSession,
+                customLayout: ImmutableList<CommandButton>,
+                actionFactory: androidx.media3.session.MediaNotification.ActionFactory,
+                onNotificationChangedCallback: androidx.media3.session.MediaNotification.Provider.Callback,
+            ): androidx.media3.session.MediaNotification {
+                val base = delegate.createNotification(
+                    mediaSession,
+                    customLayout,
+                    actionFactory,
+                    onNotificationChangedCallback,
+                )
+                val meta = mediaSession.player.mediaMetadata
+                val cachedArt = meta.artworkUri?.toString()?.let { notifBitmapCache.get(it) }
+                    ?: (base.notification.getLargeIcon()?.loadDrawable(this@PlaybackService) as? android.graphics.drawable.BitmapDrawable)?.bitmap
+                val enhanced = androidx.core.app.NotificationCompat.Builder(this@PlaybackService, base.notification)
+                enhanced.setColorized(true)
+                if (cachedArt != null) {
+                    enhanced.setLargeIcon(cachedArt)
+                    val dominant = extractDarkVibrantColor(cachedArt)
+                    if (dominant != 0) enhanced.setColor(dominant)
+                    // Force full-bleed custom RemoteViews on older Android / unsupported OEM notification shades
+                    if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU) {
+                        val rv = buildFullBleedRemoteViews(mediaSession, meta, cachedArt)
+                        enhanced.setCustomContentView(rv)
+                        enhanced.setCustomBigContentView(rv)
+                    }
+                }
+                return androidx.media3.session.MediaNotification(base.notificationId, enhanced.build())
+            }
+
+            override fun handleCustomCommand(
+                session: MediaSession,
+                action: String,
+                extras: Bundle,
+            ): Boolean = delegate.handleCustomCommand(session, action, extras)
+        }
+    }
+
+    private fun buildFullBleedRemoteViews(
+        mediaSession: MediaSession,
+        meta: MediaMetadata,
+        art: android.graphics.Bitmap,
+    ): android.widget.RemoteViews {
+        val rv = android.widget.RemoteViews(packageName, R.layout.notification_media_fullbleed)
+        rv.setImageViewBitmap(R.id.notif_bg_art, art)
+        rv.setTextViewText(R.id.notif_title, meta.title?.toString().orEmpty())
+        rv.setTextViewText(R.id.notif_artist, meta.artist?.toString().orEmpty())
+        val isPlaying = mediaSession.player.isPlaying
+        rv.setImageViewResource(R.id.notif_prev, android.R.drawable.ic_media_previous)
+        rv.setImageViewResource(R.id.notif_play_pause, if (isPlaying) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play)
+        rv.setImageViewResource(R.id.notif_next, android.R.drawable.ic_media_next)
+        fun keyPending(keyCode: Int, reqCode: Int): PendingIntent {
+            val intent = Intent(Intent.ACTION_MEDIA_BUTTON).setPackage(packageName)
+                .putExtra(Intent.EXTRA_KEY_EVENT, android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, keyCode))
+            return PendingIntent.getBroadcast(
+                this,
+                reqCode,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        }
+        rv.setOnClickPendingIntent(R.id.notif_prev, keyPending(android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS, 901))
+        rv.setOnClickPendingIntent(R.id.notif_play_pause, keyPending(android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, 902))
+        rv.setOnClickPendingIntent(R.id.notif_next, keyPending(android.view.KeyEvent.KEYCODE_MEDIA_NEXT, 903))
+        return rv
+    }
+
+    private fun extractDarkVibrantColor(bmp: android.graphics.Bitmap): Int {
+        val cx = bmp.width / 2
+        val cy = bmp.height / 2
+        val p = bmp.getPixel(cx.coerceIn(0, bmp.width - 1), cy.coerceIn(0, bmp.height - 1))
+        val r = (android.graphics.Color.red(p) * 0.55f).toInt().coerceIn(0, 255)
+        val g = (android.graphics.Color.green(p) * 0.55f).toInt().coerceIn(0, 255)
+        val b = (android.graphics.Color.blue(p) * 0.55f).toInt().coerceIn(0, 255)
+        return android.graphics.Color.rgb(r, g, b)
+    }
+
     private fun pushControlCenterArtworkData(exoPlayer: ExoPlayer, mediaItem: MediaItem?) {
         val targetId = mediaItem?.mediaId ?: return
         val artUri = mediaItem.mediaMetadata.artworkUri ?: return
         controlCenterArtworkJob?.cancel()
         controlCenterArtworkJob = scope.launch(Dispatchers.IO) {
-            val bmp = runCatching { fullBleedBitmapLoader().loadBitmap(artUri).get() }.getOrNull() ?: return@launch
+            val hiRes = loadSharpSquareBitmap(artUri, outSize = 960, config = android.graphics.Bitmap.Config.ARGB_8888)
+                ?: runCatching { fullBleedBitmapLoader().loadBitmap(artUri).get() }.getOrNull()
+                ?: return@launch
             val stream = java.io.ByteArrayOutputStream()
-            bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, stream)
+            hiRes.compress(android.graphics.Bitmap.CompressFormat.JPEG, 92, stream)
             val jpegBytes = stream.toByteArray()
             if (jpegBytes.isEmpty()) return@launch
             withContext(Dispatchers.Main) {
@@ -4381,44 +4453,73 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
-    private fun trimDarkBarsAndCenterCropSquare(src: android.graphics.Bitmap): android.graphics.Bitmap {
+    private fun trimDarkBarsAndCenterCropSquare(
+        src: android.graphics.Bitmap,
+        outSize: Int = 640,
+        config: android.graphics.Bitmap.Config = android.graphics.Bitmap.Config.RGB_565,
+    ): android.graphics.Bitmap {
         val w = src.width
         val h = src.height
         if (w <= 4 || h <= 4) return src
-        // Detect & strip solid black letterbox bars on top/bottom/left/right (common on 4:3 YouTube hqdefault)
-        fun isDarkRow(y: Int): Boolean {
-            var bright = 0
-            val step = maxOf(1, w / 16)
-            var x = 0
-            while (x < w) {
-                val p = src.getPixel(x, y)
-                val lum = (android.graphics.Color.red(p) + android.graphics.Color.green(p) + android.graphics.Color.blue(p)) / 3
-                if (lum > 18) bright++
-                x += step
-            }
-            return bright == 0
-        }
+        // Only strip letterbox bars when source aspect ratio is wider/taller than square (e.g. 4:3 hqdefault or 16:9)
         var top = 0
-        while (top < h / 4 && isDarkRow(top)) top++
         var bottom = h - 1
-        while (bottom > (h * 3) / 4 && isDarkRow(bottom)) bottom--
+        if (w != h) {
+            fun isDarkRow(y: Int): Boolean {
+                var bright = 0
+                val step = maxOf(1, w / 16)
+                var x = 0
+                while (x < w) {
+                    val p = src.getPixel(x, y)
+                    val lum = (android.graphics.Color.red(p) + android.graphics.Color.green(p) + android.graphics.Color.blue(p)) / 3
+                    if (lum > 14) bright++
+                    x += step
+                }
+                return bright == 0
+            }
+            while (top < h / 5 && isDarkRow(top)) top++
+            while (bottom > (h * 4) / 5 && isDarkRow(bottom)) bottom--
+        }
         val contentH = (bottom - top + 1).coerceAtLeast(1)
         val side = minOf(w, contentH)
         val x = (w - side) / 2
         val y = top + (contentH - side) / 2
         val square = android.graphics.Bitmap.createBitmap(src, x, y, side, side)
-        // Keep bitmap at 512x512 RGB_565 (512 KB) so Android Binder IPC never drops it for HyperOS / Notification Shade
-        val outSize = 512
-        val opaque = android.graphics.Bitmap.createBitmap(outSize, outSize, android.graphics.Bitmap.Config.RGB_565)
+        val opaque = android.graphics.Bitmap.createBitmap(outSize, outSize, config)
         val canvas = android.graphics.Canvas(opaque)
         canvas.drawColor(android.graphics.Color.BLACK)
         canvas.drawBitmap(
             square,
             android.graphics.Rect(0, 0, side, side),
             android.graphics.Rect(0, 0, outSize, outSize),
-            android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG),
+            android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG),
         )
         return opaque
+    }
+
+    private fun fetchBitmapViaOkHttp(url: String): android.graphics.Bitmap? = runCatching {
+        val req = okhttp3.Request.Builder()
+            .url(url)
+            .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/125.0.0.0 Mobile Safari/537.36")
+            .get()
+            .build()
+        com.music.kinaavi.data.Http.client.newCall(req).execute().use { res ->
+            if (!res.isSuccessful) return@use null
+            val bytes = res.body?.bytes() ?: return@use null
+            android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        }
+    }.getOrNull()
+
+    private fun loadSharpSquareBitmap(
+        uri: Uri,
+        outSize: Int = 640,
+        config: android.graphics.Bitmap.Config = android.graphics.Bitmap.Config.RGB_565,
+    ): android.graphics.Bitmap? {
+        val rawUrl = uri.toString()
+        val decoded = fetchBitmapViaOkHttp(rawUrl)
+            ?: com.music.kinaavi.data.model.youTubeThumbnailFallback(rawUrl)?.let(::fetchBitmapViaOkHttp)
+            ?: return null
+        return trimDarkBarsAndCenterCropSquare(decoded, outSize, config)
     }
 
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
@@ -4426,23 +4527,22 @@ class PlaybackService : MediaLibraryService() {
         val delegate = androidx.media3.session.CacheBitmapLoader(
             androidx.media3.datasource.DataSourceBitmapLoader(this),
         )
-        val exec = com.google.common.util.concurrent.MoreExecutors.directExecutor()
+        val exec = com.google.common.util.concurrent.MoreExecutors.listeningDecorator(
+            java.util.concurrent.Executors.newFixedThreadPool(2),
+        )
         return object : androidx.media3.common.util.BitmapLoader {
             override fun supportsMimeType(mimeType: String): Boolean = delegate.supportsMimeType(mimeType)
             override fun decodeBitmap(data: ByteArray): ListenableFuture<android.graphics.Bitmap> =
-                Futures.transform(delegate.decodeBitmap(data), ::trimDarkBarsAndCenterCropSquare, exec)
+                Futures.transform(delegate.decodeBitmap(data), { trimDarkBarsAndCenterCropSquare(it) }, exec)
             override fun loadBitmap(uri: Uri): ListenableFuture<android.graphics.Bitmap> {
-                val primary = delegate.loadBitmap(uri)
-                val fallbackUri = com.music.kinaavi.data.model.youTubeThumbnailFallback(uri.toString())
-                val recovered = if (fallbackUri != null) {
-                    Futures.catchingAsync(
-                        primary,
-                        Throwable::class.java,
-                        { delegate.loadBitmap(Uri.parse(fallbackUri)) },
-                        exec,
-                    )
-                } else primary
-                return Futures.transform(recovered, ::trimDarkBarsAndCenterCropSquare, exec)
+                val key = uri.toString()
+                notifBitmapCache.get(key)?.let { return Futures.immediateFuture(it) }
+                return exec.submit<android.graphics.Bitmap> {
+                    val sharp = loadSharpSquareBitmap(uri, outSize = 640, config = android.graphics.Bitmap.Config.RGB_565)
+                        ?: trimDarkBarsAndCenterCropSquare(delegate.loadBitmap(uri).get(), outSize = 640, config = android.graphics.Bitmap.Config.RGB_565)
+                    notifBitmapCache.put(key, sharp)
+                    sharp
+                }
             }
         }
     }

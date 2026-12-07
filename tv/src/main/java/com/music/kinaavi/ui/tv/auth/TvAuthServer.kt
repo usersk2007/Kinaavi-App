@@ -8,7 +8,7 @@ import com.music.kinaavi.data.model.SearchResult
 import com.music.kinaavi.data.model.Song
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -20,6 +20,7 @@ import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.URLDecoder
+import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
 data class TvRemoteStatus(
@@ -35,10 +36,12 @@ object TvAuthServer {
 
     private const val TAG = "TvAuthServer"
     private const val DEFAULT_PORT = 8765
+    private const val MAX_BODY_CHARS = 64 * 1024
+    private const val CLIENT_TIMEOUT_MS = 10_000
 
     private var serverSocket: ServerSocket? = null
     private val isRunning = AtomicBoolean(false)
-    private val scope = CoroutineScope(Dispatchers.IO)
+    private val clientExecutor = Executors.newFixedThreadPool(8)
 
     // Remote callbacks
     var statusProvider: (() -> TvRemoteStatus)? = null
@@ -118,12 +121,13 @@ object TvAuthServer {
     }
 
     private fun handleClient(client: Socket, onCookieReceived: ((String) -> Unit)?) {
-        Thread {
+        clientExecutor.execute {
             try {
+                client.soTimeout = CLIENT_TIMEOUT_MS
                 val reader = BufferedReader(InputStreamReader(client.getInputStream()))
                 val writer = PrintWriter(client.getOutputStream(), true)
 
-                val requestLine = reader.readLine() ?: return@Thread
+                val requestLine = reader.readLine() ?: return@execute
                 val parts = requestLine.split(" ")
                 val method = parts.getOrNull(0) ?: "GET"
                 val rawPath = parts.getOrNull(1) ?: "/"
@@ -131,12 +135,18 @@ object TvAuthServer {
                 val query = if (rawPath.contains("?")) rawPath.substringAfter("?") else ""
 
                 var contentLength = 0
-                var line: String?
-                while (reader.readLine().also { line = it } != null) {
-                    if (line.isNullOrBlank()) break
-                    if (line!!.startsWith("Content-Length:", ignoreCase = true)) {
-                        contentLength = line!!.substringAfter(":").trim().toIntOrNull() ?: 0
+                while (true) {
+                    val headerLine = reader.readLine() ?: break
+                    if (headerLine.isBlank()) break
+                    if (headerLine.startsWith("Content-Length:", ignoreCase = true)) {
+                        contentLength = headerLine.substringAfter(":").trim().toIntOrNull() ?: 0
                     }
+                }
+
+                if (contentLength < 0 || contentLength > MAX_BODY_CHARS) {
+                    writer.print("HTTP/1.1 413 Payload Too Large\r\nContent-Length: 0\r\n\r\n")
+                    writer.flush()
+                    return@execute
                 }
 
                 var requestBody = ""
@@ -148,7 +158,7 @@ object TvAuthServer {
                         if (count <= 0) break
                         read += count
                     }
-                    requestBody = String(bodyChars)
+                    requestBody = String(bodyChars, 0, read)
                 }
 
                 when {
@@ -195,23 +205,23 @@ object TvAuthServer {
                         if (q.isBlank()) {
                             sendJsonResponse(writer, "[]")
                         } else {
-                            scope.launch {
-                                val results = YtMusicRepository.search(q, SearchFilter.SONGS).getOrDefault(emptyList())
-                                val arr = JSONArray()
-                                results.take(15).forEach { item ->
-                                    val song = (item as? SearchResult.Track)?.song
-                                    if (song != null) {
-                                        val itemObj = JSONObject().apply {
-                                            put("videoId", song.videoId)
-                                            put("title", song.title)
-                                            put("subtitle", song.artist)
-                                            put("thumbnailUrl", song.thumbnailUrl ?: "")
-                                        }
-                                        arr.put(itemObj)
-                                    }
-                                }
-                                sendJsonResponse(writer, arr.toString())
+                            val results = runBlocking {
+                                YtMusicRepository.search(q, SearchFilter.SONGS).getOrDefault(emptyList())
                             }
+                            val arr = JSONArray()
+                            results.take(15).forEach { item ->
+                                val song = (item as? SearchResult.Track)?.song
+                                if (song != null) {
+                                    val itemObj = JSONObject().apply {
+                                        put("videoId", song.videoId)
+                                        put("title", song.title)
+                                        put("subtitle", song.artist)
+                                        put("thumbnailUrl", song.thumbnailUrl ?: "")
+                                    }
+                                    arr.put(itemObj)
+                                }
+                            }
+                            sendJsonResponse(writer, arr.toString())
                         }
                     }
 
@@ -255,7 +265,7 @@ object TvAuthServer {
             } finally {
                 try { client.close() } catch (_: Exception) {}
             }
-        }.start()
+        }
     }
 
     private fun sendJsonResponse(writer: PrintWriter, json: String) {
@@ -282,9 +292,9 @@ object TvAuthServer {
         for (pair in pairs) {
             val idx = pair.indexOf("=")
             if (idx > 0) {
-                val key = URLDecoder.decode(pair.substring(0, idx), "UTF-8")
+                val key = runCatching { URLDecoder.decode(pair.substring(0, idx), "UTF-8") }.getOrNull() ?: continue
                 if (key == param) {
-                    return URLDecoder.decode(pair.substring(idx + 1), "UTF-8")
+                    return runCatching { URLDecoder.decode(pair.substring(idx + 1), "UTF-8") }.getOrNull()
                 }
             }
         }
@@ -298,24 +308,33 @@ object TvAuthServer {
     private fun parseCookieFromBody(body: String): String? {
         if (body.startsWith("cookie=")) {
             val raw = body.substring("cookie=".length)
-            return try {
-                URLDecoder.decode(raw, "UTF-8").trim()
-            } catch (_: Exception) {
-                raw.trim()
-            }
+            return runCatching { URLDecoder.decode(raw, "UTF-8").trim() }.getOrElse { raw.trim() }
         }
         val pairs = body.split("&")
         for (pair in pairs) {
             val idx = pair.indexOf("=")
             if (idx > 0) {
-                val key = URLDecoder.decode(pair.substring(0, idx), "UTF-8")
-                val value = URLDecoder.decode(pair.substring(idx + 1), "UTF-8").trim()
+                val key = runCatching { URLDecoder.decode(pair.substring(0, idx), "UTF-8") }.getOrNull() ?: continue
+                val value = runCatching { URLDecoder.decode(pair.substring(idx + 1), "UTF-8").trim() }.getOrNull() ?: continue
                 if (key == "cookie" && value.isNotBlank()) {
                     return value
                 }
             }
         }
         return null
+    }
+
+    private fun escapeHtml(text: String): String = buildString(text.length) {
+        for (ch in text) {
+            when (ch) {
+                '<' -> append("&lt;")
+                '>' -> append("&gt;")
+                '&' -> append("&amp;")
+                '"' -> append("&quot;")
+                '\'' -> append("&#39;")
+                else -> append(ch)
+            }
+        }
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -449,10 +468,29 @@ function searchMusic() {
     items.forEach(item => {
       let div = document.createElement('div');
       div.className = 'result-item';
-      div.innerHTML = '<img class="result-thumb" src="' + (item.thumbnailUrl || '') + '" /><div class="result-text"><div class="result-title">' + item.title + '</div><div class="result-sub">' + item.subtitle + '</div></div>';
+      let img = document.createElement('img');
+      img.className = 'result-thumb';
+      if (item.thumbnailUrl && /^https?:\/\//i.test(item.thumbnailUrl)) {
+        img.src = item.thumbnailUrl;
+      }
+      let textDiv = document.createElement('div');
+      textDiv.className = 'result-text';
+      let titleDiv = document.createElement('div');
+      titleDiv.className = 'result-title';
+      titleDiv.textContent = item.title || '';
+      let subDiv = document.createElement('div');
+      subDiv.className = 'result-sub';
+      subDiv.textContent = item.subtitle || '';
+      textDiv.appendChild(titleDiv);
+      textDiv.appendChild(subDiv);
+      div.appendChild(img);
+      div.appendChild(textDiv);
       div.onclick = () => {
         fetch('/api/play?videoId=' + encodeURIComponent(item.videoId) + '&title=' + encodeURIComponent(item.title) + '&artist=' + encodeURIComponent(item.subtitle) + '&thumbnailUrl=' + encodeURIComponent(item.thumbnailUrl), { method: 'POST' });
-        container.innerHTML = '<div style="padding:10px;text-align:center;color:#00E5FF;">Playing ' + item.title + ' on TV!</div>';
+        let msgDiv = document.createElement('div');
+        msgDiv.style.cssText = 'padding:10px;text-align:center;color:#00E5FF;';
+        msgDiv.textContent = 'Playing ' + (item.title || '') + ' on TV!';
+        container.replaceChildren(msgDiv);
       };
       container.appendChild(div);
     });
@@ -507,7 +545,7 @@ textarea { width: 100%; height: 90px; background: rgba(0,0,0,0.5); border: 1px s
 <div class="card">
   <h2 style="font-size: 17px; font-weight: bold; margin-bottom: 8px;">Direct Session Submission</h2>
   <p style="font-size: 13px; color: #AAA; line-height: 1.4;">Paste your YouTube Music session cookie / headers to immediately log in on TV:</p>
-  ${if (error != null) "<div style='color:#FF375F;font-size:13px;margin-top:8px;'>$error</div>" else ""}
+  ${if (error != null) "<div style='color:#FF375F;font-size:13px;margin-top:8px;'>${escapeHtml(error)}</div>" else ""}
   <form action="/submit" method="POST">
     <textarea name="cookie" placeholder="Paste SAPISID / Session Cookie here..."></textarea>
     <button type="submit" class="btn-primary">Connect Account to TV</button>

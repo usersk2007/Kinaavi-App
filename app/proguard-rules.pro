@@ -77,6 +77,10 @@
 -keep class androidx.media3.datasource.okhttp.** { *; }
 -keep class androidx.media3.decoder.ffmpeg.FfmpegAudioRenderer { *; }
 -keep class androidx.media3.decoder.ffmpeg.FfmpegLibrary { *; }
+# Referenced by class name in AndroidManifest.xml Cast metadata.
+-keep class com.music.kinaavi.playback.cast.CastOptionsProvider { *; }
+# JNI bridge invoked from liblastwave_audio.so.
+-keep class com.lastwave.app.data.lossless.NativeSecrets { *; }
 
 # ---- Serialization & Networking -------------------------------------------------
 # protobuf-lite reads its generated messages' fields reflectively.

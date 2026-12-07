@@ -171,16 +171,16 @@ object AppUpdateChecker {
      */
     suspend fun downloadApk(context: Context): Unit = withContext(Dispatchers.IO) {
         val info = _available.value ?: return@withContext
-        val url = info.apkUrl ?: return@withContext
+        val url = info.apkUrl?.takeIf { it.startsWith("https://", ignoreCase = true) } ?: return@withContext
         downloadCancelled = false
         _download.value = DownloadState.Downloading(0f)
 
-        runCatching {
-            val dir = File(context.cacheDir, CACHE_SUBDIR).apply { mkdirs() }
-            // Drop anything left over from an earlier attempt.
-            dir.listFiles()?.forEach { it.delete() }
-            val target = File(dir, "kinaavi-${info.version}.apk")
+        val dir = File(context.cacheDir, CACHE_SUBDIR).apply { mkdirs() }
+        // Drop anything left over from an earlier attempt.
+        dir.listFiles()?.forEach { it.delete() }
+        val target = File(dir, "kinaavi-${info.version}.apk")
 
+        runCatching {
             val request = Request.Builder().url(url).build()
             Http.client.newCall(request).execute().use { response ->
                 check(response.isSuccessful) { "Download failed: HTTP ${response.code}" }
@@ -194,6 +194,7 @@ object AppUpdateChecker {
                         while (true) {
                             if (downloadCancelled) {
                                 _download.value = DownloadState.Idle
+                                runCatching { target.delete() }
                                 return@withContext
                             }
                             val read = input.read(buffer)
@@ -210,6 +211,7 @@ object AppUpdateChecker {
             }
             _download.value = DownloadState.Ready(target)
         }.onFailure { error ->
+            runCatching { target.delete() }
             _download.value = if (downloadCancelled) {
                 DownloadState.Idle
             } else {

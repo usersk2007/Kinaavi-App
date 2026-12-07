@@ -5,6 +5,8 @@ import android.view.View
 import android.view.ViewGroup
 import android.webkit.JsResult
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
@@ -144,6 +146,9 @@ fun DiscordLoginScreen(
 
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
+                settings.allowFileAccess = false
+                settings.allowContentAccess = false
+                settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                 settings.userAgentString = browserUserAgent(settings.userAgentString)
 
                 var captured = false
@@ -164,9 +169,15 @@ fun DiscordLoginScreen(
                 }
 
                 webViewClient = object : WebViewClient() {
-                    @Deprecated("Deprecated in Java")
-                    override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean {
-                        if (isSignedIn(url)) harvestToken()
+                    override fun shouldOverrideUrlLoading(
+                        view: WebView,
+                        request: WebResourceRequest,
+                    ): Boolean {
+                        val uri = request.url
+                        val scheme = uri?.scheme?.lowercase()
+                        if (scheme != "https") return true
+                        val urlStr = uri.toString()
+                        if (isSignedIn(urlStr)) harvestToken()
                         return false
                     }
 
@@ -226,6 +237,7 @@ fun DiscordLoginScreen(
                 loadUrl("https://discord.com/login")
             }
         },
+        onRelease = { it.destroy() },
     )
 
     BackHandler(enabled = canGoBack) {

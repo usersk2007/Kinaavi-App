@@ -106,8 +106,12 @@ internal object QuickJsExecutor {
         OkHttpClient.Builder()
             .connectTimeout(20, TimeUnit.SECONDS)
             .readTimeout(20, TimeUnit.SECONDS)
+            .callTimeout(25, TimeUnit.SECONDS)
             .build()
     }
+
+    private const val MAX_FETCH_BYTES = 10L * 1024 * 1024
+    private val VALID_JS_IDENT = Regex("^[A-Za-z_\$][A-Za-z0-9_\$]*\$")
 
     private val engineLock = Any()
 
@@ -259,6 +263,9 @@ internal object QuickJsExecutor {
     ): Result<String> =
         run {
             runCatching {
+                require(VALID_JS_IDENT.matches(functionName)) {
+                    "Invalid module export name: $functionName"
+                }
                 val hasFn = qjs.evaluate<String>("typeof __spine_mod['$functionName']")
                 if (hasFn != "function") {
                     throw IllegalStateException("$functionName is not a function on module $moduleId")
@@ -389,7 +396,9 @@ internal object QuickJsExecutor {
                     val url = resolveUrl(rawUrl, fetchBase)
 
                     TrackLog.d(TAG, "  → fetch $method ${redactModuleUrl(url)}")
-                    val (statusCode, responseBody) = fetchUrlSync(url, method, headersJson, body)
+                    val (statusCode, responseBody) = withContext(Dispatchers.IO) {
+                        fetchUrlSync(url, method, headersJson, body)
+                    }
                     TrackLog.d(TAG, "    HTTP $statusCode (${responseBody.length} bytes)")
 
                     val respObj = JSONObject().apply {
@@ -402,7 +411,7 @@ internal object QuickJsExecutor {
             })
             asyncFunction("setTimeout", object : AsyncFunctionBinding<String> {
                 override suspend fun invoke(args: Array<Any?>): String {
-                    val ms = args.getOrNull(1)?.toString()?.toLongOrNull() ?: 0L
+                    val ms = (args.getOrNull(1)?.toString()?.toLongOrNull() ?: 0L).coerceIn(0L, 30_000L)
                     kotlinx.coroutines.delay(ms)
                     return "0"
                 }
@@ -479,6 +488,9 @@ internal object QuickJsExecutor {
         headersJson: String,
         body: String?,
     ): Pair<Int, String> {
+        require(url.startsWith("http://", ignoreCase = true) || url.startsWith("https://", ignoreCase = true)) {
+            "Unsupported fetch URL scheme"
+        }
         val builder = Request.Builder().url(url)
 
         var hasUserAgent = false
@@ -509,7 +521,18 @@ internal object QuickJsExecutor {
         }
 
         syncHttpClient.newCall(builder.build()).execute().use { response ->
-            val responseBody = response.body?.string() ?: ""
+            val respBody = response.body
+            val responseBody = if (respBody == null) {
+                ""
+            } else {
+                val source = respBody.source()
+                source.request(MAX_FETCH_BYTES + 1)
+                val bytes = source.buffer.size
+                if (bytes > MAX_FETCH_BYTES) {
+                    throw IllegalStateException("Module fetch response exceeds ${MAX_FETCH_BYTES} byte cap")
+                }
+                respBody.string()
+            }
             return response.code to responseBody
         }
     }
