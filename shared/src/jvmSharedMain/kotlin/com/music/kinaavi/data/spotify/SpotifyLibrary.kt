@@ -40,6 +40,23 @@ data class SpotifyTrack(
     val imageUrl: String?,
 )
 
+data class SpotifyShow(
+    val id: String,
+    val name: String,
+    val publisher: String,
+    val imageUrl: String?,
+    val isEpisode: Boolean = false,
+)
+
+data class SpotifyEpisode(
+    val id: String,
+    val name: String,
+    val showName: String,
+    val durationMs: Int,
+    val imageUrl: String?,
+    val audioPreviewUrl: String?,
+)
+
 object SpotifyLibrary {
     /** The web player's bearer, and its client token when there is one. */
     class Tokens(val bearer: String, val clientToken: String?)
@@ -171,6 +188,99 @@ object SpotifyLibrary {
             put("limit", 100)
         }
         return parseLikedPage(gql("fetchLibraryTracks", LIKED, variables, headers))
+    }
+
+    /** Searches Spotify's real Podcast Shows & Episodes catalog using WebPlayer tokens. */
+    suspend fun searchShowsAndEpisodes(query: String): List<SpotifyShow> = withContext(Dispatchers.IO) {
+        val headers = runCatching { authHeaders() }.getOrNull() ?: return@withContext emptyList()
+        val encoded = java.net.URLEncoder.encode(query.trim(), "UTF-8")
+        val req = Request.Builder()
+            .url("https://api.spotify.com/v1/search?q=$encoded&type=show,episode,audiobook&limit=25")
+            .apply { headers.forEach { (k, v) -> header(k, v) } }
+            .get()
+            .build()
+        val body = runCatching {
+            Http.client.newCall(req).execute().use { res -> if (res.isSuccessful) res.body?.string() else null }
+        }.getOrNull() ?: return@withContext emptyList()
+        val root = runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull() ?: return@withContext emptyList()
+        val shows = root.obj("shows")?.arr("items").orEmpty().mapNotNull { el ->
+            val o = runCatching { el.jsonObject }.getOrNull() ?: return@mapNotNull null
+            val id = o.str("id") ?: return@mapNotNull null
+            val name = o.str("name") ?: return@mapNotNull null
+            SpotifyShow(
+                id = id,
+                name = name,
+                publisher = o.str("publisher").orEmpty(),
+                imageUrl = o.arr("images")?.firstOrNull()?.let { runCatching { it.jsonObject.str("url") }.getOrNull() },
+                isEpisode = false,
+            )
+        }
+        val books = root.obj("audiobooks")?.arr("items").orEmpty().mapNotNull { el ->
+            val o = runCatching { el.jsonObject }.getOrNull() ?: return@mapNotNull null
+            val id = o.str("id") ?: return@mapNotNull null
+            val name = o.str("name") ?: return@mapNotNull null
+            val author = o.arr("authors")?.firstOrNull()?.let { runCatching { it.jsonObject.str("name") }.getOrNull() }.orEmpty()
+            SpotifyShow(
+                id = id,
+                name = name,
+                publisher = if (author.isNotBlank()) "$author · Audiobook" else "Spotify Audiobook",
+                imageUrl = o.arr("images")?.firstOrNull()?.let { runCatching { it.jsonObject.str("url") }.getOrNull() },
+                isEpisode = false,
+            )
+        }
+        shows + books
+    }
+
+    /** Returns the signed-in user's saved Spotify Podcasts (`me/shows`). */
+    suspend fun savedShows(): List<SpotifyShow> = withContext(Dispatchers.IO) {
+        val headers = runCatching { authHeaders() }.getOrNull() ?: return@withContext emptyList()
+        val req = Request.Builder()
+            .url("https://api.spotify.com/v1/me/shows?limit=30")
+            .apply { headers.forEach { (k, v) -> header(k, v) } }
+            .get()
+            .build()
+        val body = runCatching {
+            Http.client.newCall(req).execute().use { res -> if (res.isSuccessful) res.body?.string() else null }
+        }.getOrNull() ?: return@withContext emptyList()
+        val root = runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull() ?: return@withContext emptyList()
+        root.arr("items").orEmpty().mapNotNull { el ->
+            val o = runCatching { el.jsonObject.obj("show") }.getOrNull() ?: return@mapNotNull null
+            val id = o.str("id") ?: return@mapNotNull null
+            val name = o.str("name") ?: return@mapNotNull null
+            SpotifyShow(
+                id = id,
+                name = name,
+                publisher = o.str("publisher").orEmpty(),
+                imageUrl = o.arr("images")?.firstOrNull()?.let { runCatching { it.jsonObject.str("url") }.getOrNull() },
+            )
+        }
+    }
+
+    /** Fetches episodes of a Spotify Podcast Show (`shows/{id}/episodes`). */
+    suspend fun showEpisodes(showId: String, showTitle: String = ""): List<SpotifyEpisode> = withContext(Dispatchers.IO) {
+        val headers = runCatching { authHeaders() }.getOrNull() ?: return@withContext emptyList()
+        val req = Request.Builder()
+            .url("https://api.spotify.com/v1/shows/$showId/episodes?limit=40")
+            .apply { headers.forEach { (k, v) -> header(k, v) } }
+            .get()
+            .build()
+        val body = runCatching {
+            Http.client.newCall(req).execute().use { res -> if (res.isSuccessful) res.body?.string() else null }
+        }.getOrNull() ?: return@withContext emptyList()
+        val root = runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull() ?: return@withContext emptyList()
+        root.arr("items").orEmpty().mapNotNull { el ->
+            val o = runCatching { el.jsonObject }.getOrNull() ?: return@mapNotNull null
+            val id = o.str("id") ?: return@mapNotNull null
+            val name = o.str("name") ?: return@mapNotNull null
+            SpotifyEpisode(
+                id = id,
+                name = name,
+                showName = showTitle,
+                durationMs = o.int("duration_ms") ?: 0,
+                imageUrl = o.arr("images")?.firstOrNull()?.let { runCatching { it.jsonObject.str("url") }.getOrNull() },
+                audioPreviewUrl = o.str("audio_preview_url"),
+            )
+        }
     }
 
     private suspend fun authHeaders(): Map<String, String> {

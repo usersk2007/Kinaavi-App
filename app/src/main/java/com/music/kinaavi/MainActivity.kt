@@ -4091,6 +4091,7 @@ private fun KinaaviApp(
                                                 title = item.title,
                                                 artist = item.subtitle.ifBlank { "TV" },
                                                 thumbnailUrl = item.thumbnailUrl,
+                                                isVideo = true,
                                             ),
                                             QueueSource("TV", PlaybackSourceType.BROWSE, videoId),
                                         )

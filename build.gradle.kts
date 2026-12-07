@@ -8,8 +8,8 @@
  * No "v" in the name — the in-app updater reads it as a number; the "v" is the
  * release tag's alone.
  */
-extra["kinaaviVersionCode"] = 70
-extra["kinaaviVersionName"] = "0.7.4"
+extra["kinaaviVersionCode"] = 71
+extra["kinaaviVersionName"] = "0.7.5"
 
 /*
  * Bump this by hand before cutting each sideloaded test build ("beta2",

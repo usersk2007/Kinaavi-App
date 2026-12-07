@@ -114,6 +114,7 @@ object IptvClient {
         Triple("Turkish TV", "https://iptv-org.github.io/iptv/languages/tur.m3u", "#DC2626"),
         Triple("Thai TV", "https://iptv-org.github.io/iptv/languages/tha.m3u", "#7C3AED"),
         Triple("Free-TV World", "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8", "#8B5CF6"),
+        Triple("Global Mix IPTV", "https://raw.githubusercontent.com/aniksarakash/IPTV/main/NONBDIX_IPTV.m3u", "#0EA5E9"),
     )
 
     suspend fun loadIptvCategory(label: String, m3uUrl: String): List<HomeShelf> = withContext(Dispatchers.IO) {
@@ -329,5 +330,6 @@ object IptvClient {
         thumbnailUrl = ch.logoUrl,
         videoId = ch.id,
         browseId = null,
+        isVideo = true,
     )
 }

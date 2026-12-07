@@ -303,6 +303,9 @@ object MusicVideoEngine {
     }
 
     private fun ensurePlayer(context: Context): ExoPlayer = player ?: ExoPlayer.Builder(context)
+        .setTrackSelector(androidx.media3.exoplayer.trackselection.DefaultTrackSelector(context).apply {
+            setParameters(buildUponParameters().setForceHighestSupportedBitrate(true))
+        })
         .build()
         .apply {
             volume = 0f
@@ -400,6 +403,26 @@ object MusicVideoEngine {
     private fun load(videoId: String) {
         unload()
         loadedId = videoId
+        if (com.music.kinaavi.data.radio.IptvClient.isIptvId(videoId)) {
+            val streamUrl = com.music.kinaavi.data.radio.IptvClient.streamUrlFor(videoId) ?: return
+            val headers = com.music.kinaavi.data.radio.IptvClient.headersFor(videoId)
+            val exo = player ?: return
+            val upstream = OkHttpDataSource.Factory(Http.client).apply {
+                if (headers.isNotEmpty()) setDefaultRequestProperties(headers)
+            }
+            val itemBuilder = MediaItem.Builder().setUri(streamUrl)
+            if (!streamUrl.contains(".mp4", ignoreCase = true) && !streamUrl.contains(".mpd", ignoreCase = true)) {
+                itemBuilder.setMimeType(androidx.media3.common.MimeTypes.APPLICATION_M3U8)
+            }
+            val source = androidx.media3.exoplayer.source.DefaultMediaSourceFactory(upstream)
+                .createMediaSource(itemBuilder.build())
+            _aspect.value = 16f / 9f
+            exo.setMediaSource(source)
+            exo.playWhenReady = controller?.isPlaying == true
+            exo.prepare()
+            startSync()
+            return
+        }
         val cap = capFor(videoId)
         loadedCap = cap
         loadJob = scope.launch {
@@ -497,10 +520,11 @@ object MusicVideoEngine {
             exo.playWhenReady = false
             setSpeed(exo, speed)
             // Paused: the exact frame, so a scrub shows where it lands.
-            if (abs(exo.currentPosition - audioPos) > 40L && now - lastSeekAt > 120L) seek(exo, audioPos)
+            if (!com.music.kinaavi.data.radio.IptvClient.isIptvId(loadedId) && abs(exo.currentPosition - audioPos) > 40L && now - lastSeekAt > 120L) seek(exo, audioPos)
             return
         }
         exo.playWhenReady = true
+        if (com.music.kinaavi.data.radio.IptvClient.isIptvId(loadedId)) return
         if (exo.playbackState == Player.STATE_BUFFERING) return
         val drift = exo.currentPosition - audioPos
         if (abs(drift) > SEEK_DRIFT_MS) {
