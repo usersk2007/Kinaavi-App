@@ -1622,11 +1622,25 @@ class PlaybackService : MediaLibraryService() {
             }
             if (com.music.kinaavi.data.radio.PodcastClient.isPodcastId(videoId)) {
                 val podcastUrl = com.music.kinaavi.data.radio.PodcastClient.streamUrlFor(videoId)
-                    ?: throw java.io.IOException("Podcast episode stream unavailable for $videoId")
-                NerdStats.recordSource(videoId, "Podcast RSS")
-                return@Resolver dataSpec.buildUpon()
-                    .setUri(Uri.parse(podcastUrl))
-                    .build()
+                if (podcastUrl != null) {
+                    NerdStats.recordSource(videoId, "Podcast RSS")
+                    return@Resolver dataSpec.buildUpon()
+                        .setUri(Uri.parse(podcastUrl))
+                        .build()
+                }
+                val fallbackYt = runBlocking(about) {
+                    com.music.kinaavi.data.radio.PodcastClient.resolveFallbackYtVideoId(videoId)
+                }
+                if (fallbackYt != null) {
+                    val streamUrl = runBlocking(about) { StreamResolver.resolve(fallbackYt) }
+                    val headers = StreamResolver.mediaHeadersFor(streamUrl)
+                    NerdStats.recordSource(videoId, "Podcast Audio")
+                    return@Resolver dataSpec.buildUpon()
+                        .setUri(Uri.parse(streamUrl))
+                        .setHttpRequestHeaders(headers)
+                        .build()
+                }
+                throw java.io.IOException("Podcast episode stream unavailable for $videoId")
             }
             if (com.music.kinaavi.data.radio.IptvClient.isIptvId(videoId)) {
                 val iptvUrl = com.music.kinaavi.data.radio.IptvClient.streamUrlFor(videoId)

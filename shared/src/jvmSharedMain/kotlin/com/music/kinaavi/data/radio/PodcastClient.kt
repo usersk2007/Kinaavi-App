@@ -96,6 +96,19 @@ object PodcastClient {
                 }
             }.awaitAll().flatten().distinctBy { it.id }
 
+            val spotifyShowsDef = async {
+                runCatching {
+                    SpotifyLibrary.searchShowsAndEpisodes("$effectiveLang podcast").map { sp ->
+                        PodcastShow(
+                            id = "sp_${sp.id}",
+                            title = sp.name,
+                            author = sp.publisher.ifBlank { "$language Spotify" },
+                            feedUrl = "spotify:show:${sp.id}",
+                            artworkUrl = sp.imageUrl,
+                        ).also { showRegistry[it.id] = it }
+                    }
+                }.getOrDefault(emptyList())
+            }
             val audiobooksDef = async { fetchLibriVoxAudiobooks(query = effectiveLang, limit = 15) }
             val ytShowsDef = async {
                 runCatching {
@@ -104,10 +117,14 @@ object PodcastClient {
                         .map { it.toShelfItem("$language Podcast") }
                 }.getOrDefault(emptyList())
             }
+            val spotifyLangShows = spotifyShowsDef.await()
             val audiobooks = audiobooksDef.await()
             val ytShows = ytShowsDef.await()
 
             buildList {
+                if (spotifyLangShows.isNotEmpty()) {
+                    add(HomeShelf(title = "$language Spotify Podcasts (${spotifyLangShows.size})", items = spotifyLangShows.map(::toShelfItem)))
+                }
                 if (shows.isNotEmpty()) {
                     add(HomeShelf(title = "$language Podcasts (${shows.size})", items = shows.take(60).map(::toShelfItem)))
                 }
@@ -135,12 +152,27 @@ object PodcastClient {
 
     private val showRegistry = ConcurrentHashMap<String, PodcastShow>()
     private val episodeStreamUrls = ConcurrentHashMap<String, String>()
+    private val episodeFallbackQueries = ConcurrentHashMap<String, String>()
 
     fun isPodcastBrowseId(browseId: String?): Boolean = browseId?.startsWith(PODCAST_PAGE_PREFIX) == true
 
     fun isPodcastId(videoId: String?): Boolean = videoId?.startsWith(PODCAST_EPISODE_PREFIX) == true
 
     fun streamUrlFor(videoId: String): String? = episodeStreamUrls[videoId]
+
+    suspend fun resolveFallbackYtVideoId(episodeId: String): String? = withContext(Dispatchers.IO) {
+        val q = episodeFallbackQueries[episodeId] ?: return@withContext null
+        val results = runCatching {
+            YtMusicRepository.search(q, SearchFilter.ALL).getOrDefault(emptyList())
+        }.getOrDefault(emptyList())
+        results.firstNotNullOfOrNull { sr ->
+            when (sr) {
+                is com.music.kinaavi.data.model.SearchResult.TopTrack -> sr.song.videoId
+                is com.music.kinaavi.data.model.SearchResult.Track -> sr.song.videoId
+                else -> null
+            }
+        }
+    }
 
     /** For unit tests and custom feed seeding. */
     internal fun registerEpisodeStream(episodeId: String, streamUrl: String) {
@@ -261,6 +293,7 @@ object PodcastClient {
                     } else {
                         val epId = "$PODCAST_EPISODE_PREFIX${ep.id}"
                         ep.audioPreviewUrl?.let { episodeStreamUrls[epId] = it }
+                        episodeFallbackQueries[epId] = "${ep.name} ${show.title}"
                         Song(
                             videoId = epId,
                             title = ep.name,
@@ -402,6 +435,44 @@ object PodcastClient {
         val raw = query.trim()
         if (raw.isBlank()) return@withContext emptyList()
         if (raw.contains("open.spotify.com/", ignoreCase = true)) {
+            val playlistId = com.music.kinaavi.data.spotify.SpotifyImporter.extractPlaylistId(raw)
+            if (playlistId != null) {
+                val plItems = runCatching {
+                    val (plTitle, tracks) = com.music.kinaavi.data.spotify.SpotifyImporter.fetchPlaylistTracks(playlistId)
+                    tracks.take(25).map { tr ->
+                        val epId = "${PODCAST_EPISODE_PREFIX}pl_${(tr.title + tr.artist).hashCode().toUInt()}"
+                        episodeFallbackQueries[epId] = "${tr.title} ${tr.artist}".trim()
+                        ShelfItem(
+                            title = tr.title,
+                            subtitle = tr.artist.ifBlank { plTitle },
+                            thumbnailUrl = null,
+                            videoId = epId,
+                            browseId = null,
+                        )
+                    }
+                }.getOrDefault(emptyList())
+                if (plItems.isNotEmpty()) return@withContext plItems
+            }
+            val embed = SpotifyLibrary.resolveEmbedShowOrEpisode(raw)
+            if (embed != null) {
+                val (queryTitle, showTitle, previewOrCover) = embed
+                val spShowId = raw.substringAfter("open.spotify.com/", "")
+                    .split('/')
+                    .getOrNull(1)
+                    ?.substringBefore("?")
+                val directItem = if (raw.contains("/show/") && !spShowId.isNullOrBlank()) {
+                    val ps = PodcastShow(
+                        id = "sp_$spShowId",
+                        title = showTitle,
+                        author = "Spotify Podcast",
+                        feedUrl = "spotify:show:$spShowId",
+                        artworkUrl = previewOrCover?.takeIf { !it.endsWith(".mp3") },
+                    ).also { showRegistry[it.id] = it }
+                    listOf(toShelfItem(ps))
+                } else emptyList()
+                val rest = searchPodcasts(queryTitle, language)
+                return@withContext (directItem + rest).distinctBy { it.title.lowercase() }
+            }
             val resolvedTitle = resolveSpotifyOembedTitle(raw)
             if (!resolvedTitle.isNullOrBlank()) {
                 return@withContext searchPodcasts(resolvedTitle, language)
