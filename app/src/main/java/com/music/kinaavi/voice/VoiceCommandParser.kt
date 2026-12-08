@@ -61,6 +61,10 @@ sealed interface VoiceCommand {
     data object WhatsPlaying : VoiceCommand
     data object CancelAssistant : VoiceCommand
     data class PlayMood(val mood: TopPickMood, val languageCode: String?) : VoiceCommand
+    data class PlayPodcast(val query: String) : VoiceCommand
+    data class PlayRadioStation(val query: String) : VoiceCommand
+    data class PlayTvChannel(val query: String) : VoiceCommand
+    data class SetPlaybackSpeed(val speed: Float) : VoiceCommand
     data class PlayQuery(val query: String, val languageCode: String?, val isVideo: Boolean = false) : VoiceCommand
     data class Unknown(val rawText: String) : VoiceCommand
 }
@@ -235,6 +239,40 @@ object VoiceCommandParser {
 
         // UI customization (background themes, fonts, dimming, reset)
         detectAppearanceCommand(lower)?.let { return it }
+
+        // Playback speed ("speed 1.5", "playback speed 2x", "normal speed")
+        if (containsAny(lower, listOf("playback speed", "speed ", " வேகம்", "स्पीड"))) {
+            val speed = when {
+                containsAny(lower, listOf("normal", "1x", "1.0", "regular")) -> 1.0f
+                else -> Regex("""(\d(?:\.\d+)?)""").find(lower)?.groupValues?.getOrNull(1)?.toFloatOrNull()?.coerceIn(0.5f, 2.5f)
+            }
+            if (speed != null) return VoiceCommand.SetPlaybackSpeed(speed)
+        }
+
+        // Podcast / Live Radio / Live TV voice launch
+        if (containsAny(lower, listOf("podcast", "audiobook", "பாட்காஸ்ட்", "पॉडकास्ट"))) {
+            val cleanedPod = extractPlayQuery(cleaned)
+                .replace(Regex("""\b(podcast|podcasts|audiobook)\b""", RegexOption.IGNORE_CASE), "")
+                .trim()
+                .ifBlank { "tamil" }
+            return VoiceCommand.PlayPodcast(cleanedPod)
+        }
+        if (containsAny(lower, listOf("live tv", "tv channel", "television", "டிவி போடு", "டிவி", "टीवी"))) {
+            val cleanedTv = extractPlayQuery(cleaned)
+                .replace(Regex("""\b(live tv|tv channel|channel|tv)\b""", RegexOption.IGNORE_CASE), "")
+                .trim()
+                .ifBlank { "tamil" }
+            return VoiceCommand.PlayTvChannel(cleanedTv)
+        }
+        if (containsAny(lower, listOf("fm radio", "live radio", "radio station", "ரேடியோ", "रेडियो")) ||
+            (containsAny(lower, listOf("radio")) && !containsAny(lower, listOf("start radio")))
+        ) {
+            val cleanedRadio = extractPlayQuery(cleaned)
+                .replace(Regex("""\b(fm radio|live radio|radio station|radio)\b""", RegexOption.IGNORE_CASE), "")
+                .trim()
+                .ifBlank { "tamil" }
+            return VoiceCommand.PlayRadioStation(cleanedRadio)
+        }
 
         // Playback transport (only when there isn't a song query attached)
         if (isPureTransport(lower, listOf("pause", "stop", "stop playing", "niruthu", "niruthunga", "நிறுத்து", "நிறுத்துங்க", "रोको", "रुको", "बंद करो"))) {

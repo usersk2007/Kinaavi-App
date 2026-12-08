@@ -19,6 +19,7 @@ import com.music.kinaavi.data.YtMusicRepository
 import com.music.kinaavi.data.TopPicks
 import com.music.kinaavi.data.AppleArtistPhotos
 import com.music.kinaavi.data.model.ArtistRef
+import com.music.kinaavi.data.model.BrowseItem
 import com.music.kinaavi.data.model.TopPick
 import com.music.kinaavi.data.stats.ListeningStats
 import com.music.kinaavi.data.stats.ReplayPeriod
@@ -2643,7 +2644,178 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // Signed in whenever there is an account: YouTube ranks a
                 // search by the listener's history, and an anonymous one is
                 // what filled results with songs the user never plays.
-                val result = YtMusicRepository.searchPage(request.query, request.filter, anonymous = false)
+                val result: Result<YtMusicRepository.SearchPage> = coroutineScope {
+                    when (request.filter) {
+                        SearchFilter.PODCASTS -> {
+                            val items = runCatching {
+                                com.music.kinaavi.data.radio.PodcastClient.searchPodcasts(request.query)
+                            }.getOrDefault(emptyList())
+                            val rows = items.map { item ->
+                                val epId = item.videoId
+                                if (!epId.isNullOrBlank()) {
+                                    SearchResult.Track(
+                                        Song(
+                                            videoId = epId,
+                                            title = item.title,
+                                            artist = item.subtitle,
+                                            thumbnailUrl = item.thumbnailUrl,
+                                            sourceQuality = "PODCAST",
+                                        ),
+                                    )
+                                } else {
+                                    SearchResult.Browse(
+                                        BrowseItem(
+                                            browseId = item.browseId.orEmpty(),
+                                            title = item.title,
+                                            subtitle = item.subtitle,
+                                            thumbnailUrl = item.thumbnailUrl,
+                                            type = BrowseType.OTHER,
+                                        ),
+                                    )
+                                }
+                            }
+                            Result.success(YtMusicRepository.SearchPage(rows, continuation = null))
+                        }
+                        SearchFilter.RADIO -> {
+                            val stations = runCatching {
+                                com.music.kinaavi.data.radio.RadioBrowserClient.searchStations(request.query, limit = 30)
+                            }.getOrDefault(emptyList())
+                            val rows = stations.mapNotNull { item ->
+                                val id = item.videoId ?: return@mapNotNull null
+                                SearchResult.Track(
+                                    Song(
+                                        videoId = id,
+                                        title = item.title,
+                                        artist = item.subtitle,
+                                        thumbnailUrl = item.thumbnailUrl,
+                                        sourceQuality = "LIVE FM",
+                                    ),
+                                )
+                            }
+                            Result.success(YtMusicRepository.SearchPage(rows, continuation = null))
+                        }
+                        SearchFilter.TV -> {
+                            val channels = runCatching {
+                                com.music.kinaavi.data.radio.IptvClient.searchIptv(request.query)
+                            }.getOrDefault(emptyList())
+                            val rows = channels.mapNotNull { item ->
+                                val id = item.videoId ?: return@mapNotNull null
+                                SearchResult.Track(
+                                    Song(
+                                        videoId = id,
+                                        title = item.title,
+                                        artist = item.subtitle,
+                                        thumbnailUrl = item.thumbnailUrl,
+                                        isVideo = true,
+                                        sourceQuality = "LIVE TV",
+                                    ),
+                                )
+                            }
+                            Result.success(YtMusicRepository.SearchPage(rows, continuation = null))
+                        }
+                        else -> {
+                            val ytDef = async { YtMusicRepository.searchPage(request.query, request.filter, anonymous = false) }
+                            val spotifyLinkDef = async {
+                                if (request.filter == SearchFilter.ALL && request.query.contains("open.spotify.com/", ignoreCase = true)) {
+                                    runCatching {
+                                        val clean = request.query.trim().substringBefore("?")
+                                        when {
+                                            clean.contains("/show/") || clean.contains("/episode/") -> {
+                                                com.music.kinaavi.data.radio.PodcastClient.searchPodcasts(request.query).map { item ->
+                                                    if (!item.videoId.isNullOrBlank()) {
+                                                        SearchResult.Track(
+                                                            Song(
+                                                                videoId = item.videoId!!,
+                                                                title = item.title,
+                                                                artist = item.subtitle,
+                                                                thumbnailUrl = item.thumbnailUrl,
+                                                                sourceQuality = "PODCAST",
+                                                            ),
+                                                        )
+                                                    } else {
+                                                        SearchResult.Browse(
+                                                            BrowseItem(
+                                                                browseId = item.browseId.orEmpty(),
+                                                                title = item.title,
+                                                                subtitle = item.subtitle,
+                                                                thumbnailUrl = item.thumbnailUrl,
+                                                                type = BrowseType.OTHER,
+                                                            ),
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                            clean.contains("/track/") -> {
+                                                val embed = com.music.kinaavi.data.spotify.SpotifyLibrary.resolveEmbedShowOrEpisode(request.query)
+                                                val songQuery = embed?.queryTitle?.takeIf { it.isNotBlank() } ?: request.query
+                                                YtMusicRepository.search(songQuery, SearchFilter.SONGS).getOrDefault(emptyList())
+                                            }
+                                            else -> emptyList()
+                                        }
+                                    }.getOrDefault(emptyList())
+                                } else emptyList()
+                            }
+                            val podDef = async {
+                                if (request.filter == SearchFilter.ALL) {
+                                    runCatching {
+                                        com.music.kinaavi.data.radio.PodcastClient.searchPodcasts(request.query).take(6).map { item ->
+                                            if (!item.videoId.isNullOrBlank()) {
+                                                SearchResult.Track(
+                                                    Song(
+                                                        videoId = item.videoId!!,
+                                                        title = item.title,
+                                                        artist = item.subtitle,
+                                                        thumbnailUrl = item.thumbnailUrl,
+                                                        sourceQuality = "PODCAST",
+                                                    ),
+                                                )
+                                            } else {
+                                                SearchResult.Browse(
+                                                    BrowseItem(
+                                                        browseId = item.browseId.orEmpty(),
+                                                        title = item.title,
+                                                        subtitle = item.subtitle,
+                                                        thumbnailUrl = item.thumbnailUrl,
+                                                        type = BrowseType.OTHER,
+                                                    ),
+                                                )
+                                            }
+                                        }
+                                    }.getOrDefault(emptyList())
+                                } else emptyList()
+                            }
+                            val tvDef = async {
+                                if (request.filter == SearchFilter.ALL) {
+                                    runCatching {
+                                        com.music.kinaavi.data.radio.IptvClient.searchIptv(request.query).take(4).mapNotNull { item ->
+                                            val id = item.videoId ?: return@mapNotNull null
+                                            SearchResult.Track(
+                                                Song(
+                                                    videoId = id,
+                                                    title = item.title,
+                                                    artist = item.subtitle,
+                                                    thumbnailUrl = item.thumbnailUrl,
+                                                    isVideo = true,
+                                                    sourceQuality = "LIVE TV",
+                                                ),
+                                            )
+                                        }
+                                    }.getOrDefault(emptyList())
+                                } else emptyList()
+                            }
+                            val ytRes = ytDef.await()
+                            val extra = spotifyLinkDef.await() + podDef.await() + tvDef.await()
+                            val ytPage = ytRes.getOrNull()
+                            if (ytPage != null || extra.isNotEmpty()) {
+                                val combined = (spotifyLinkDef.await() + ytPage?.rows.orEmpty() + podDef.await() + tvDef.await())
+                                    .distinctBy(::searchResultKey)
+                                Result.success(YtMusicRepository.SearchPage(combined, ytPage?.continuation))
+                            } else {
+                                ytRes
+                            }
+                        }
+                    }
+                }
                 // A search that has been superseded shouldn't land on screen,
                 // whether it succeeded or failed.
                 if (request.requestId != newestRequestId.get()) return@collectLatest
@@ -2779,7 +2951,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         query: String,
         filter: SearchFilter,
     ): UiState<List<SearchResult>> {
-        val fmMatches = if (filter == SearchFilter.ALL || filter == SearchFilter.SONGS) {
+        val fmMatches = if (filter == SearchFilter.ALL) {
             com.music.kinaavi.data.radio.RadioBrowserClient.searchStations(query, limit = 4)
                 .mapNotNull { item ->
                     val id = item.videoId ?: return@mapNotNull null
@@ -2796,7 +2968,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         } else {
             emptyList()
         }
-        val rows = (fmMatches + page.rows).distinctBy(::searchResultKey)
+        val rows = (page.rows + fmMatches).distinctBy(::searchResultKey)
         if (rows.isEmpty()) return UiState.Error(text(R.string.no_results))
         searchCache.put(key, SearchCacheEntry(rows, page.continuation))
         searchSession = SearchSession(key, requestId, _filter.value, page.continuation)

@@ -57,6 +57,16 @@ data class SpotifyEpisode(
     val audioPreviewUrl: String?,
 )
 
+data class SpotifyEmbedInfo(
+    val queryTitle: String,
+    val showTitle: String,
+    val author: String,
+    val coverUrl: String?,
+    val previewUrl: String?,
+    val kind: String,
+    val id: String,
+)
+
 object SpotifyLibrary {
     /** The web player's bearer, and its client token when there is one. */
     class Tokens(val bearer: String, val clientToken: String?)
@@ -232,18 +242,18 @@ object SpotifyLibrary {
     }
 
     /**
-     * Resolves a public Spotify Show or Episode URL via `open.spotify.com/embed/...`
-     * without requiring API keys or triggering 429 rate limits. Note: embed `entity.subtitle`
-     * holds the actual podcast show name for show links (while `entity.name` is the latest episode).
+     * Resolves a public Spotify Show, Episode, or Track URL via `open.spotify.com/embed/...`
+     * without requiring API keys or triggering 429 rate limits. Always returns the real
+     * cover artwork separately from any 30s audio preview so cover art never gets overwritten.
      */
-    suspend fun resolveEmbedShowOrEpisode(spotifyUrl: String): Triple<String, String, String?>? =
+    suspend fun resolveEmbedShowOrEpisode(spotifyUrl: String): SpotifyEmbedInfo? =
         withContext(Dispatchers.IO) {
             val clean = spotifyUrl.trim().substringBefore("?")
             val segments = clean.substringAfter("open.spotify.com/", "").split('/').filter { it.isNotBlank() }
             if (segments.size < 2) return@withContext null
             val kind = segments[0].lowercase()
             val id = segments[1]
-            if (kind !in setOf("show", "episode")) return@withContext null
+            if (kind !in setOf("show", "episode", "track")) return@withContext null
             val embedUrl = "https://open.spotify.com/embed/$kind/$id"
             val req = Request.Builder().url(embedUrl).header("User-Agent", USER_AGENT).get().build()
             val html = runCatching {
@@ -257,11 +267,20 @@ object SpotifyLibrary {
                 ?: return@withContext null
             val epName = ent.str("name").orEmpty().ifBlank { ent.str("title").orEmpty() }
             val showName = ent.str("subtitle").orEmpty().ifBlank { epName }
-            val cover = ent.obj("visualIdentity")?.arr("image")?.lastOrNull()?.let { runCatching { it.jsonObject.str("url") }.getOrNull() }
-                ?: ent.obj("relatedEntityCoverArt")?.arr("sources")?.lastOrNull()?.let { runCatching { it.jsonObject.str("url") }.getOrNull() }
+            val cover = ent.obj("coverArt")?.arr("sources")?.lastUrl()
+                ?: ent.obj("visualIdentity")?.arr("image")?.mapNotNull { runCatching { it.jsonObject.str("url") }.getOrNull() }?.lastOrNull()
+                ?: ent.obj("relatedEntityCoverArt")?.arr("sources")?.lastUrl()
             val preview = ent.obj("audioPreview")?.str("url")
             val primaryTitle = if (kind == "show") showName else "$epName $showName".trim()
-            Triple(primaryTitle, showName, preview ?: cover)
+            SpotifyEmbedInfo(
+                queryTitle = primaryTitle,
+                showTitle = showName,
+                author = ent.obj("relatedEntity")?.str("title").orEmpty(),
+                coverUrl = cover,
+                previewUrl = preview,
+                kind = kind,
+                id = id,
+            )
         }
 
     /** Returns the signed-in user's saved Spotify Podcasts (`me/shows` + Pathfinder `libraryV3`). */
@@ -327,31 +346,86 @@ object SpotifyLibrary {
         gqlShows
     }
 
-    /** Fetches episodes of a Spotify Podcast Show (`shows/{id}/episodes`). */
+    /**
+     * Fetches episodes of a Spotify Podcast Show (`v1/shows/{id}/episodes` first when permitted,
+     * then `open.spotify.com/embed/show/{id}` `__NEXT_DATA__` fallback so Spotify-exclusive
+     * shows still list episodes, cover art, and previews without 401/429 lockouts).
+     */
     suspend fun showEpisodes(showId: String, showTitle: String = ""): List<SpotifyEpisode> = withContext(Dispatchers.IO) {
-        val headers = runCatching { authHeaders() }.getOrNull() ?: return@withContext emptyList()
-        val req = Request.Builder()
-            .url("https://api.spotify.com/v1/shows/$showId/episodes?limit=40")
-            .apply { headers.forEach { (k, v) -> header(k, v) } }
+        val headers = runCatching { authHeaders() }.getOrNull()
+        val apiEpisodes = if (headers != null) {
+            val req = Request.Builder()
+                .url("https://api.spotify.com/v1/shows/$showId/episodes?limit=50")
+                .apply { headers.forEach { (k, v) -> header(k, v) } }
+                .get()
+                .build()
+            val body = runCatching {
+                Http.client.newCall(req).execute().use { res -> if (res.isSuccessful) res.body?.string() else null }
+            }.getOrNull()
+            val root = body?.let { runCatching { json.parseToJsonElement(it).jsonObject }.getOrNull() }
+            root?.arr("items").orEmpty().mapNotNull { el ->
+                val o = runCatching { el.jsonObject }.getOrNull() ?: return@mapNotNull null
+                val id = o.str("id") ?: return@mapNotNull null
+                val name = o.str("name") ?: return@mapNotNull null
+                SpotifyEpisode(
+                    id = id,
+                    name = name,
+                    showName = showTitle,
+                    durationMs = o.int("duration_ms") ?: 0,
+                    imageUrl = o.arr("images")?.firstOrNull()?.let { runCatching { it.jsonObject.str("url") }.getOrNull() },
+                    audioPreviewUrl = o.str("audio_preview_url"),
+                )
+            }
+        } else {
+            emptyList()
+        }
+        if (apiEpisodes.isNotEmpty()) return@withContext apiEpisodes
+
+        // Embed fallback: works even on WebPlayer tokens or anonymous sessions
+        val embedReq = Request.Builder()
+            .url("https://open.spotify.com/embed/show/$showId")
+            .header("User-Agent", USER_AGENT)
             .get()
             .build()
-        val body = runCatching {
-            Http.client.newCall(req).execute().use { res -> if (res.isSuccessful) res.body?.string() else null }
+        val html = runCatching {
+            Http.client.newCall(embedReq).execute().use { res -> if (res.isSuccessful) res.body?.string() else null }
         }.getOrNull() ?: return@withContext emptyList()
-        val root = runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull() ?: return@withContext emptyList()
-        root.arr("items").orEmpty().mapNotNull { el ->
-            val o = runCatching { el.jsonObject }.getOrNull() ?: return@mapNotNull null
-            val id = o.str("id") ?: return@mapNotNull null
-            val name = o.str("name") ?: return@mapNotNull null
-            SpotifyEpisode(
-                id = id,
-                name = name,
-                showName = showTitle,
-                durationMs = o.int("duration_ms") ?: 0,
-                imageUrl = o.arr("images")?.firstOrNull()?.let { runCatching { it.jsonObject.str("url") }.getOrNull() },
-                audioPreviewUrl = o.str("audio_preview_url"),
-            )
+        val match = Regex("""<script id="__NEXT_DATA__" type="application/json">(.*?)</script>""", RegexOption.DOT_MATCHES_ALL)
+            .find(html) ?: return@withContext emptyList()
+        val root = runCatching { json.parseToJsonElement(match.groupValues[1]).jsonObject }.getOrNull()
+            ?: return@withContext emptyList()
+        val ent = root.obj("props")?.obj("pageProps")?.obj("state")?.obj("data")?.obj("entity")
+            ?: return@withContext emptyList()
+        val showCover = ent.obj("coverArt")?.arr("sources")?.lastUrl()
+            ?: ent.obj("visualIdentity")?.arr("image")?.mapNotNull { runCatching { it.jsonObject.str("url") }.getOrNull() }?.lastOrNull()
+        val list = ent.arr("trackList") ?: ent.arr("episodeList")
+        if (!list.isNullOrEmpty()) {
+            return@withContext list.mapNotNull { el ->
+                val o = runCatching { el.jsonObject }.getOrNull() ?: return@mapNotNull null
+                val uri = o.str("uri").orEmpty()
+                val epId = uri.substringAfterLast(':').takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                val title = o.str("title") ?: o.str("name") ?: return@mapNotNull null
+                SpotifyEpisode(
+                    id = epId,
+                    name = title,
+                    showName = showTitle.ifBlank { ent.str("subtitle").orEmpty() },
+                    durationMs = o.int("duration") ?: o.int("durationMs") ?: 0,
+                    imageUrl = showCover,
+                    audioPreviewUrl = o.str("audioPreviewUrl"),
+                )
+            }
         }
+        val latestName = ent.str("name")?.takeIf { it.isNotBlank() } ?: return@withContext emptyList()
+        listOf(
+            SpotifyEpisode(
+                id = ent.str("uri")?.substringAfterLast(':').orEmpty().ifBlank { showId },
+                name = latestName,
+                showName = showTitle.ifBlank { ent.str("subtitle").orEmpty() },
+                durationMs = ent.int("duration") ?: 0,
+                imageUrl = showCover,
+                audioPreviewUrl = ent.obj("audioPreview")?.str("url"),
+            ),
+        )
     }
 
     /** Returns the signed-in user's saved Spotify Podcast Episodes (`me/episodes`). */

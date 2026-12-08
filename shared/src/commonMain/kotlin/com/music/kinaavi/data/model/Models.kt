@@ -458,14 +458,18 @@ enum class SearchFilter(
     val label: String,
     val params: String?,
     val requiresAuth: Boolean = false,
+    val isExternal: Boolean = false,
 ) {
-    /** YouTube Music's mixed search page: songs, artists, albums and playlists. */
+    /** Unified multi-source search across YouTube Music, Videos, Podcasts, Radio, Live TV & Catalogs. */
     ALL("All", null),
     SONGS("Songs", "EgWKAQIIAWoKEAkQChAFEAMQBA=="),
     VIDEOS("Videos", "EgWKAQIQAWoKEAkQChAFEAMQBA=="),
     ALBUMS("Albums", "EgWKAQIYAWoKEAkQChAFEAMQBA=="),
     ARTISTS("Artists", "EgWKAQIgAWoKEAkQChAFEAMQBA=="),
     PLAYLISTS("Playlists", "EgWKAQIoAWoKEAkQChAFEAMQBA=="),
+    PODCASTS("Podcasts", null, isExternal = true),
+    RADIO("Radio", null, isExternal = true),
+    TV("Live TV", null, isExternal = true),
     LIBRARY("Library", "agIYBA==", requiresAuth = true);
 }
 

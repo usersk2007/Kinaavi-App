@@ -103,6 +103,8 @@ class KinaaviApplication : Application(), SingletonImageLoader.Factory, Configur
         SpotifyLibrary.auth = SpotifyLibrary.Auth {
             SpotifyToken.accessToken()?.let { SpotifyLibrary.Tokens(it, SpotifyToken.clientToken()) }
         }
+        com.music.kinaavi.data.radio.PodcastClient.initStorage(filesDir)
+        com.music.kinaavi.data.radio.IptvClient.initStorage(filesDir)
         // The per-app language picker, which YouTube Music's `hl` follows.
         // Full tag (zh-Hant / zh-Hans preserved); Innertube maps to hl/gl.
         Innertube.appLanguage = { AppCompatDelegate.getApplicationLocales().get(0)?.toLanguageTag() }

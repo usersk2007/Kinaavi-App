@@ -288,7 +288,10 @@ fun SettingsScreen(
     val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
     val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
     val appBackgroundStyle by AppSettings.appBackgroundStyle.collectAsStateWithLifecycle()
+    val customBackgroundUri by AppSettings.customBackgroundUri.collectAsStateWithLifecycle()
     val backgroundDimPercent by AppSettings.backgroundDimPercent.collectAsStateWithLifecycle()
+    val fullBleedNotificationCard by AppSettings.fullBleedNotificationCard.collectAsStateWithLifecycle()
+    val turboNetworkBuffer by AppSettings.turboNetworkBuffer.collectAsStateWithLifecycle()
     val preloadTrackCount by AppSettings.preloadTrackCount.collectAsStateWithLifecycle()
     val waveformSeekbar by AppSettings.waveformSeekbar.collectAsStateWithLifecycle()
     val bgPhotoPicker = rememberLauncherForActivityResult(
@@ -1266,16 +1269,63 @@ fun SettingsScreen(
                 )
             }
             val bgDimTitle = "Background Darkness"
-            row(bgDimTitle, "opacity", "dim", "background", divided = false) {
+            row(bgDimTitle, "opacity", "dim", "background") {
                 SliderRow(
                     icon = Icons.Rounded.Brightness4,
                     title = bgDimTitle,
-                    subtitle = "Balance background artwork vibrancy with text readability",
+                    subtitle = "Balance background artwork vibrancy with text readability (0% = full brightness)",
                     value = "${backgroundDimPercent}%",
                     sliderValue = backgroundDimPercent.toFloat(),
                     onSliderValue = { AppSettings.setBackgroundDimPercent(it.roundToInt()) },
-                    valueRange = 15f..90f,
-                    steps = 14,
+                    valueRange = 0f..85f,
+                    steps = 16,
+                )
+            }
+            if (customBackgroundUri.isNotBlank() || appBackgroundStyle == AppBackgroundStyle.CUSTOM_PHOTO) {
+                val removePhotoTitle = "Remove Custom Background Photo"
+                row(removePhotoTitle, "clear", "reset", "photo", "background") {
+                    SettingsRow(
+                        icon = SfIcons.Appearance,
+                        title = removePhotoTitle,
+                        subtitle = "Switch back to Prism Aurora gradient backdrop",
+                        onClick = {
+                            AppSettings.setCustomBackgroundUri("")
+                            AppSettings.setAppBackgroundStyle(AppBackgroundStyle.PRISM_AURORA)
+                        },
+                    )
+                }
+            }
+            val fullBleedNotifTitle = "Full-Bleed Notification Artwork Card"
+            row(fullBleedNotifTitle, "notification", "shade", "hyperos", "miui", "cover art") {
+                SettingsRow(
+                    icon = SfIcons.Appearance,
+                    title = fullBleedNotifTitle,
+                    subtitle = "Edge-to-edge album art with dominant-color fade in Notification Shade (ideal for Xiaomi HyperOS Classic & MIUI)",
+                    trailing = {
+                        IosSwitch(
+                            checked = fullBleedNotificationCard,
+                            onCheckedChange = AppSettings::setFullBleedNotificationCard,
+                        )
+                    },
+                    onClick = { AppSettings.setFullBleedNotificationCard(!fullBleedNotificationCard) },
+                )
+            }
+            val openNotifSettingsTitle = "System Notification & HyperOS Style"
+            row(openNotifSettingsTitle, "notification", "hyperos", "android", "control center") {
+                SettingsRow(
+                    icon = SfIcons.Appearance,
+                    title = openNotifSettingsTitle,
+                    subtitle = "Tap to open Notification Settings. Tip on HyperOS/MIUI: set Notification Style -> Android for OS full-bleed cards",
+                    onClick = {
+                        runCatching {
+                            context.startActivity(
+                                android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                                    putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                    addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                },
+                            )
+                        }
+                    },
                 )
             }
             val liquidGlassTitle = stringResource(R.string.liquid_glass)
@@ -1373,6 +1423,21 @@ fun SettingsScreen(
         }
 
         if (shows(SettingsCategory.PERFORMANCE)) SearchableSettingsGroup(search, header = stringResource(R.string.performance)) {
+            val turboTitle = "Turbo Network & 32 MB Stream Buffer"
+            row(turboTitle, "network", "speed", "buffer", "lag", "streaming") {
+                SettingsRow(
+                    icon = SfIcons.Performance,
+                    title = turboTitle,
+                    subtitle = "Use maximum internet bandwidth with 4 MB chunks & 32 MB ahead buffering for zero-lag FLAC, podcasts & Live TV",
+                    trailing = {
+                        IosSwitch(
+                            checked = turboNetworkBuffer,
+                            onCheckedChange = AppSettings::setTurboNetworkBuffer,
+                        )
+                    },
+                    onClick = { AppSettings.setTurboNetworkBuffer(!turboNetworkBuffer) },
+                )
+            }
             val highPerformanceModeTitle = stringResource(R.string.high_performance_mode)
             row(highPerformanceModeTitle, "frame rate", "refresh rate", "hz", "battery", "smooth") {
                 SettingsRow(

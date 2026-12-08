@@ -49,6 +49,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.SingletonImageLoader
+import coil3.request.ImageRequest
 import com.music.kinaavi.data.model.HEADER_ART_PX
 import com.music.kinaavi.data.model.HomeShelf
 import com.music.kinaavi.data.model.KeyedMix
@@ -131,7 +134,12 @@ fun MixesScreen(
     LaunchedEffect(selectedSection, searchOrM3uInput, customM3uUrlToLoad) {
         val q = searchOrM3uInput.trim()
         if (selectedSection == "Podcasts") {
-            if (q.length >= 2) {
+            if (!customM3uUrlToLoad.isNullOrBlank()) {
+                searchLoading = true
+                searchResults = com.music.kinaavi.data.radio.PodcastClient.searchPodcasts(customM3uUrlToLoad!!)
+                searchLoading = false
+                customM3uUrlToLoad = null
+            } else if (q.length >= 2) {
                 kotlinx.coroutines.delay(250)
                 searchLoading = true
                 searchResults = com.music.kinaavi.data.radio.PodcastClient.searchPodcasts(q)
@@ -143,8 +151,9 @@ fun MixesScreen(
         } else if (selectedSection == "Live TV") {
             if (!customM3uUrlToLoad.isNullOrBlank()) {
                 boxLoading = true
-                boxShelves = com.music.kinaavi.data.radio.IptvClient.loadIptvCategory("Custom IPTV", customM3uUrlToLoad!!)
+                boxShelves = com.music.kinaavi.data.radio.IptvClient.loadCustomIptvUrl(customM3uUrlToLoad!!)
                 boxLoading = false
+                customM3uUrlToLoad = null
             } else if (q.length >= 2 && !q.startsWith("http")) {
                 kotlinx.coroutines.delay(250)
                 searchLoading = true
@@ -154,6 +163,19 @@ fun MixesScreen(
                 searchResults = emptyList()
                 searchLoading = false
             }
+        }
+    }
+
+    val platformContext = LocalPlatformContext.current
+    LaunchedEffect(boxShelves, searchResults, spotifySyncedShelves) {
+        val urls = (boxShelves.flatMap { it.items } + searchResults + spotifySyncedShelves.flatMap { it.items })
+            .mapNotNull { it.thumbnailUrl }
+            .filter { it.startsWith("http://") || it.startsWith("https://") }
+            .distinct()
+            .take(36)
+        val loader = SingletonImageLoader.get(platformContext)
+        urls.forEach { url ->
+            loader.enqueue(ImageRequest.Builder(platformContext).data(url).build())
         }
     }
 
@@ -181,6 +203,15 @@ fun MixesScreen(
         }
         boxLoading = false
     }
+    val savedSectionShelves = remember(selectedSection, boxShelves, searchResults, activeBoxTitle) {
+        if (activeBoxTitle != null || searchResults.isNotEmpty()) emptyList()
+        else when (selectedSection) {
+            "Podcasts" -> listOfNotNull(com.music.kinaavi.data.radio.PodcastClient.getSavedPodcastShelf())
+            "Live TV" -> com.music.kinaavi.data.radio.IptvClient.getSavedIptvShelves()
+            else -> emptyList()
+        }
+    }
+
     PullToRefresh(
         refreshing = refreshing,
         onRefresh = onRefresh,
@@ -277,17 +308,17 @@ fun MixesScreen(
                             singleLine = true,
                             modifier = Modifier.weight(1f),
                         )
-                        if (selectedSection == "Live TV") {
-                            androidx.compose.material3.TextButton(
-                                onClick = {
-                                    val clean = searchOrM3uInput.trim()
-                                    if (clean.startsWith("http")) {
-                                        customM3uUrlToLoad = clean
+                        androidx.compose.material3.TextButton(
+                            onClick = {
+                                val clean = searchOrM3uInput.trim()
+                                if (clean.isNotBlank()) {
+                                    customM3uUrlToLoad = clean
+                                    if (selectedSection == "Live TV" && clean.startsWith("http", ignoreCase = true)) {
                                         activeBoxTitle = "Custom IPTV"
                                     }
-                                },
-                            ) { Text("Load") }
-                        }
+                                }
+                            },
+                        ) { Text(if (selectedSection == "Podcasts") "Load / Save" else "Load") }
                     }
                 }
             }
@@ -370,6 +401,28 @@ fun MixesScreen(
                             onItemClick = onItemClick,
                             onItemLongPress = onItemLongPress,
                         )
+                    }
+                }
+            }
+
+            if (savedSectionShelves.isNotEmpty()) {
+                savedSectionShelves.forEachIndexed { idx, sShelf ->
+                    item(key = "saved_hdr_${selectedSection}_$idx") {
+                        Text(
+                            text = sShelf.title,
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
+                        )
+                    }
+                    sShelf.items.take(9).chunked(3).forEachIndexed { rIdx, rowItems ->
+                        item(key = "saved_grid_${selectedSection}_${idx}_$rIdx") {
+                            ThreeColumnGridRow(
+                                items = rowItems,
+                                onItemClick = onItemClick,
+                                onItemLongPress = onItemLongPress,
+                            )
+                        }
                     }
                 }
             }

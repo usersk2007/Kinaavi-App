@@ -263,6 +263,121 @@ class AppVoiceCommandExecutor(
                     "टॉप $langLabel $moodLabel गाने चला रहा हूँ।",
                 )
             }
+            is VoiceCommand.PlayPodcast -> {
+                val c = activeController ?: return reply(
+                    "Player is starting, please wait a second.",
+                    "பிளேயர் தயாராகிறது, ஒரு நொடி பொறுங்கள்.",
+                    "प्लेयर शुरू हो रहा है, एक सेकंड रुकें।",
+                )
+                val hits = withContext(Dispatchers.IO) {
+                    com.music.kinaavi.data.radio.PodcastClient.searchPodcasts(command.query)
+                }
+                val firstEpisode = withContext(Dispatchers.IO) {
+                    val directEp = hits.firstOrNull { !it.videoId.isNullOrBlank() && !com.music.kinaavi.data.radio.PodcastClient.isSpotifyWebEpisodeId(it.videoId) }
+                    if (directEp != null) {
+                        listOf(
+                            Song(
+                                videoId = directEp.videoId!!,
+                                title = directEp.title,
+                                artist = directEp.subtitle,
+                                thumbnailUrl = directEp.thumbnailUrl,
+                            ),
+                        )
+                    } else {
+                        val showBrowse = hits.firstOrNull { !it.browseId.isNullOrBlank() }?.browseId
+                        if (showBrowse != null) {
+                            com.music.kinaavi.data.radio.PodcastClient.episodesForShow(showBrowse)
+                                .filterNot { com.music.kinaavi.data.radio.PodcastClient.isSpotifyWebEpisodeId(it.videoId) }
+                        } else emptyList()
+                    }
+                }
+                if (firstEpisode.isEmpty()) {
+                    return reply(
+                        "Couldn't find a playable podcast episode for ${command.query}.",
+                        "${command.query} பாட்காஸ்ட் கிடைக்கவில்லை.",
+                        "${command.query} पॉडकास्ट नहीं मिला।",
+                    )
+                }
+                c.playSongs(firstEpisode.take(20), 0)
+                val first = firstEpisode.first()
+                reply(
+                    "Playing podcast ${first.title}.",
+                    "${first.title} பாட்காஸ்ட் போடுகிறேன்.",
+                    "${first.title} पॉडकास्ट चला रहा हूँ।",
+                )
+            }
+            is VoiceCommand.PlayRadioStation -> {
+                val c = activeController ?: return reply(
+                    "Player is starting, please wait a second.",
+                    "பிளேயர் தயாராகிறது, ஒரு நொடி பொறுங்கள்.",
+                    "प्लेयर शुरू हो रहा है, एक सेकंड रुकें।",
+                )
+                val stations = withContext(Dispatchers.IO) {
+                    com.music.kinaavi.data.radio.RadioBrowserClient.searchStations(command.query, limit = 10)
+                }
+                val song = stations.firstOrNull { !it.videoId.isNullOrBlank() }?.let { item ->
+                    Song(
+                        videoId = item.videoId!!,
+                        title = item.title,
+                        artist = item.subtitle,
+                        thumbnailUrl = item.thumbnailUrl,
+                        sourceQuality = "LIVE FM",
+                    )
+                } ?: return reply(
+                    "No FM radio station found for ${command.query}.",
+                    "${command.query} ரேடியோ கிடைக்கவில்லை.",
+                    "${command.query} रेडियो स्टेशन नहीं मिला।",
+                )
+                c.playSongs(listOf(song), 0)
+                reply(
+                    "Tuning live radio ${song.title}.",
+                    "${song.title} லைவ் ரேடியோ போடுகிறேன்.",
+                    "${song.title} लाइव रेडियो चला रहा हूँ।",
+                )
+            }
+            is VoiceCommand.PlayTvChannel -> {
+                val c = activeController ?: return reply(
+                    "Player is starting, please wait a second.",
+                    "பிளேயர் தயாராகிறது, ஒரு நொடி பொறுங்கள்.",
+                    "प्लेयर शुरू हो रहा है, एक सेकंड रुकें।",
+                )
+                val channels = withContext(Dispatchers.IO) {
+                    com.music.kinaavi.data.radio.IptvClient.searchIptv(command.query)
+                }
+                val ch = channels.firstOrNull { !it.videoId.isNullOrBlank() }?.let { item ->
+                    Song(
+                        videoId = item.videoId!!,
+                        title = item.title,
+                        artist = item.subtitle,
+                        thumbnailUrl = item.thumbnailUrl,
+                        isVideo = true,
+                        sourceQuality = "LIVE TV",
+                    )
+                } ?: return reply(
+                    "No Live TV channel found for ${command.query}.",
+                    "${command.query} டிவி சேனல் கிடைக்கவில்லை.",
+                    "${command.query} टीवी चैनल नहीं मिला।",
+                )
+                c.playSongs(listOf(ch), 0)
+                reply(
+                    "Playing Live TV ${ch.title}.",
+                    "${ch.title} லைவ் டிவி போடுகிறேன்.",
+                    "${ch.title} लाइव टीवी चला रहा हूँ।",
+                )
+            }
+            is VoiceCommand.SetPlaybackSpeed -> {
+                val c = activeController ?: return reply(
+                    "No active track.",
+                    "இப்போது எதுவும் ஓடவில்லை.",
+                    "अभी कुछ नहीं चल रहा।",
+                )
+                c.setPlaybackSpeed(command.speed)
+                reply(
+                    "Playback speed set to ${command.speed}x.",
+                    "வேகம் ${command.speed}x வைத்தாச்சு.",
+                    "स्पीड ${command.speed}x सेट की गई।",
+                )
+            }
             is VoiceCommand.PlayQuery -> handlePlayQuery(activeController, command)
             is VoiceCommand.Unknown -> reply(
                 "I heard \"${command.rawText}\", but I'm not sure what to run. Say a song name, mood like Relax Tamil, Pause, or Next.",

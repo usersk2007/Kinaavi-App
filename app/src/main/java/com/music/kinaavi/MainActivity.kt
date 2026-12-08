@@ -525,6 +525,7 @@ class MainActivity : AppCompatActivity() {
                         windowWidth = maxWidth,
                         windowHeight = maxHeight,
                         appBackdrop = appBackdrop,
+                        hasCustomBackdrop = hasCustomPhoto || hasGradientBackdrop,
                     )
                 }
                 }
@@ -615,6 +616,7 @@ private fun KinaaviApp(
      */
     windowHeight: Dp,
     appBackdrop: LayerBackdrop,
+    hasCustomBackdrop: Boolean = false,
     viewModel: MainViewModel = viewModel(),
 ) {
     val context = LocalContext.current
@@ -768,6 +770,7 @@ private fun KinaaviApp(
     // after it.
     var showDiscordLogin by remember { mutableStateOf(false) }
     var showSpotifyLogin by remember { mutableStateOf(false) }
+    var spotifyEpisodeWebUrl by remember { mutableStateOf<String?>(null) }
     var discordDialog by remember { mutableStateOf<DiscordDialog?>(null) }
     var songActions by remember { mutableStateOf<Song?>(null) }
     var showLyricsOffset by remember { mutableStateOf(false) }
@@ -1744,6 +1747,9 @@ private fun KinaaviApp(
      * where the surrounding list *is* the thing the user asked for.
      */
     val playRadio: (Song, QueueSource) -> Unit = { song, source ->
+        if (com.music.kinaavi.data.radio.PodcastClient.isSpotifyWebEpisodeId(song.videoId)) {
+            spotifyEpisodeWebUrl = com.music.kinaavi.data.radio.PodcastClient.spotifyWebUrlFor(song.videoId)
+        } else {
         playRequestGeneration++
         activeRadioSeed = null
         scope.launch {
@@ -1760,6 +1766,7 @@ private fun KinaaviApp(
             )
             c.playSongs(oneOffQueue, 0)
             // Start radio in the mini-player; the user opens the full view by tapping it.
+        }
         }
     }
 
@@ -3070,7 +3077,7 @@ private fun KinaaviApp(
     Box(
         Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(if (hasCustomBackdrop) Color.Transparent else MaterialTheme.colorScheme.background)
             // Nothing of the page under a portrait player that is fully up:
             // that player is its own window, opaque from edge to edge, and
             // this one drawing on behind it — the page, the glass bar and the
@@ -3120,7 +3127,10 @@ private fun KinaaviApp(
         Row(
             Modifier
                 .fillMaxSize()
-                .snapshotBackdropSource(pageBackdrop, floor = MaterialTheme.colorScheme.background),
+                .snapshotBackdropSource(
+                    pageBackdrop,
+                    floor = if (hasCustomBackdrop) Color.Transparent else MaterialTheme.colorScheme.background,
+                ),
         ) {
             Box(Modifier.weight(1f).fillMaxHeight()) {
                 AnimatedContent(
@@ -3805,27 +3815,33 @@ private fun KinaaviApp(
                                 // order — play the one tapped and build a station from it.
                                 onSongClick = { songs, index ->
                                     songs.getOrNull(index)?.let { song ->
+                                        val resolvedSong = if (
+                                            com.music.kinaavi.data.radio.IptvClient.isIptvId(song.videoId) && !song.isVideo
+                                        ) song.copy(isVideo = true) else song
                                         viewModel.recordEntity(SearchHistoryEntity(
-                                            id = song.videoId,
-                                            title = song.title,
-                                            subtitle = song.artist.ifEmpty { "" },
-                                            artworkUrl = song.thumbnailUrl,
+                                            id = resolvedSong.videoId,
+                                            title = resolvedSong.title,
+                                            subtitle = resolvedSong.artist.ifEmpty { "" },
+                                            artworkUrl = resolvedSong.thumbnailUrl,
                                             entityType = EntityType.TRACK,
                                         ))
-                                        playRadio(song, QueueSource(searchLabel, PlaybackSourceType.SEARCH))
+                                        playRadio(resolvedSong, QueueSource(searchLabel, PlaybackSourceType.SEARCH))
                                     }
                                 },
                                 onSongLongPress = openSongMenu,
                                 onSongSwipe = onSongSwipe,
                                 onTopResultPlay = { song ->
+                                    val resolvedSong = if (
+                                        com.music.kinaavi.data.radio.IptvClient.isIptvId(song.videoId) && !song.isVideo
+                                    ) song.copy(isVideo = true) else song
                                     viewModel.recordEntity(SearchHistoryEntity(
-                                        id = song.videoId,
-                                        title = song.title,
-                                        subtitle = song.artist.ifEmpty { "" },
-                                        artworkUrl = song.thumbnailUrl,
+                                        id = resolvedSong.videoId,
+                                        title = resolvedSong.title,
+                                        subtitle = resolvedSong.artist.ifEmpty { "" },
+                                        artworkUrl = resolvedSong.thumbnailUrl,
                                         entityType = EntityType.TRACK,
                                     ))
-                                    playRadio(song, QueueSource(searchLabel, PlaybackSourceType.SEARCH))
+                                    playRadio(resolvedSong, QueueSource(searchLabel, PlaybackSourceType.SEARCH))
                                 },
                                 onTopResultPlaylist = { song ->
                                     viewModel.recordEntity(SearchHistoryEntity(
@@ -4247,9 +4263,10 @@ private fun KinaaviApp(
                             detail != null && detailActiveShelf != null -> detailActiveShelf?.title.orEmpty()
                             detail != null -> detail.title
                             selectedMoodGenre != null -> selectedMoodGenre?.title.orEmpty()
-                            else -> tabs[selectedTab].let {
+                            selectedTab == TAB_SEARCH -> searchLabel
+                            else -> tabs.getOrNull(selectedTab)?.let {
                                 if (it.label == "Play") stringResource(R.string.listen_now) else it.label
-                            }
+                            }.orEmpty()
                         }
                     },
                     // Every page, in either material, uses separated floating
@@ -4292,7 +4309,9 @@ private fun KinaaviApp(
                             val keyboard = LocalSoftwareKeyboardController.current
                             LaunchedEffect(searchFocusRequested) {
                                 if (searchFocusRequested) {
-                                    searchFieldFocus.requestFocus()
+                                    kotlinx.coroutines.yield()
+                                    kotlinx.coroutines.delay(55)
+                                    runCatching { searchFieldFocus.requestFocus() }
                                     keyboard?.show()
                                     searchFocusRequested = false
                                 }
@@ -6380,6 +6399,50 @@ private fun KinaaviApp(
                         onConnected = { token ->
                             AppSettings.setSpotifySpdcToken(token)
                             showSpotifyLogin = false
+                        },
+                    )
+                }
+            }
+        }
+
+        // ---- In-app Spotify Episode Web Player (for Spotify-Exclusive DRM shows) ----
+        val spEpUrl = spotifyEpisodeWebUrl
+        if (spEpUrl != null) {
+            BackHandler { spotifyEpisodeWebUrl = null }
+            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                Column(Modifier.fillMaxSize()) {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .statusBarsPadding()
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        IconButton(onClick = { spotifyEpisodeWebUrl = null }) {
+                            Icon(
+                                Icons.Rounded.Close,
+                                contentDescription = stringResource(R.string.close),
+                                tint = MaterialTheme.colorScheme.onBackground,
+                            )
+                        }
+                        Text(
+                            text = "Spotify Podcast Player",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onBackground,
+                        )
+                    }
+                    androidx.compose.ui.viewinterop.AndroidView(
+                        modifier = Modifier.weight(1f).fillMaxWidth().navigationBarsPadding(),
+                        factory = { ctx ->
+                            android.webkit.WebView(ctx).apply {
+                                settings.javaScriptEnabled = true
+                                settings.domStorageEnabled = true
+                                settings.mediaPlaybackRequiresUserGesture = false
+                                android.webkit.CookieManager.getInstance().setAcceptCookie(true)
+                                android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                                webViewClient = android.webkit.WebViewClient()
+                                loadUrl(spEpUrl)
+                            }
                         },
                     )
                 }

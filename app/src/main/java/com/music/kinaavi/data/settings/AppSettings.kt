@@ -723,8 +723,10 @@ object AppSettings {
     val appBackgroundStyle = MutableStateFlow(AppBackgroundStyle.PRISM_AURORA)
     val aiAccentSeedHex = MutableStateFlow<Long?>(null)
     val customBackgroundUri = MutableStateFlow("")
-    val backgroundDimPercent = MutableStateFlow(55)
-    val preloadTrackCount = MutableStateFlow(1)
+    val backgroundDimPercent = MutableStateFlow(30)
+    val fullBleedNotificationCard = MutableStateFlow(true)
+    val turboNetworkBuffer = MutableStateFlow(true)
+    val preloadTrackCount = MutableStateFlow(2)
     /** Waveform seekbar is permanently disabled per user preference for a cleaner Liquid Glass bar. */
     val waveformSeekbar = MutableStateFlow(false)
     val voiceChangerMode = MutableStateFlow(VoiceChangerMode.OFF)
@@ -1367,8 +1369,10 @@ object AppSettings {
             null
         }
         customBackgroundUri.value = prefs.getString(KEY_CUSTOM_BACKGROUND_URI, "").orEmpty()
-        backgroundDimPercent.value = prefs.getInt(KEY_BACKGROUND_DIM_PERCENT, 55).coerceIn(15, 90)
-        preloadTrackCount.value = prefs.getInt(KEY_PRELOAD_TRACK_COUNT, 1).coerceIn(0, 3)
+        backgroundDimPercent.value = prefs.getInt(KEY_BACKGROUND_DIM_PERCENT, 30).coerceIn(0, 85)
+        fullBleedNotificationCard.value = prefs.getBoolean(KEY_FULL_BLEED_NOTIF_CARD, true)
+        turboNetworkBuffer.value = prefs.getBoolean(KEY_TURBO_NETWORK_BUFFER, true)
+        preloadTrackCount.value = prefs.getInt(KEY_PRELOAD_TRACK_COUNT, 2).coerceIn(0, 3)
         waveformSeekbar.value = false
         voiceChangerMode.value = runCatching {
             VoiceChangerMode.valueOf(prefs.getString(KEY_VOICE_CHANGER_MODE, null) ?: VoiceChangerMode.OFF.name)
@@ -1940,9 +1944,19 @@ object AppSettings {
     }
 
     fun setBackgroundDimPercent(value: Int) {
-        val clamped = value.coerceIn(15, 90)
+        val clamped = value.coerceIn(0, 85)
         backgroundDimPercent.value = clamped
         prefs.edit().putInt(KEY_BACKGROUND_DIM_PERCENT, clamped).apply()
+    }
+
+    fun setFullBleedNotificationCard(enabled: Boolean) {
+        fullBleedNotificationCard.value = enabled
+        prefs.edit().putBoolean(KEY_FULL_BLEED_NOTIF_CARD, enabled).apply()
+    }
+
+    fun setTurboNetworkBuffer(enabled: Boolean) {
+        turboNetworkBuffer.value = enabled
+        prefs.edit().putBoolean(KEY_TURBO_NETWORK_BUFFER, enabled).apply()
     }
 
     fun setPreloadTrackCount(value: Int) {
@@ -2894,6 +2908,8 @@ object AppSettings {
     private const val KEY_AI_ACCENT_SEED_HEX = "ai_accent_seed_hex"
     private const val KEY_CUSTOM_BACKGROUND_URI = "custom_background_uri"
     private const val KEY_BACKGROUND_DIM_PERCENT = "background_dim_percent"
+    private const val KEY_FULL_BLEED_NOTIF_CARD = "full_bleed_notif_card"
+    private const val KEY_TURBO_NETWORK_BUFFER = "turbo_network_buffer"
     private const val KEY_PRELOAD_TRACK_COUNT = "preload_track_count"
     private const val KEY_WAVEFORM_SEEKBAR = "waveform_seekbar"
     private const val KEY_VOICE_CHANGER_MODE = "voice_changer_mode"

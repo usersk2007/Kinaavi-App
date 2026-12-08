@@ -7,10 +7,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import okhttp3.Request
+import java.io.File
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 
+@Serializable
 data class IptvChannel(
     val id: String,
     val name: String,
@@ -18,6 +24,12 @@ data class IptvChannel(
     val streamUrl: String,
     val logoUrl: String?,
     val headers: Map<String, String> = emptyMap(),
+)
+
+@Serializable
+data class SavedIptvSource(
+    val label: String,
+    val url: String,
 )
 
 /**
@@ -30,17 +42,93 @@ object IptvClient {
 
     const val IPTV_PREFIX = "iptv:"
 
+    private val json = Json { ignoreUnknownKeys = true; isLenient = true }
     private val client by lazy {
         Http.client.newBuilder()
-            .callTimeout(15, TimeUnit.SECONDS)
-            .connectTimeout(5, TimeUnit.SECONDS)
-            .readTimeout(15, TimeUnit.SECONDS)
+            .callTimeout(25, TimeUnit.SECONDS)
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(25, TimeUnit.SECONDS)
             .build()
     }
 
     private val channelRegistry = ConcurrentHashMap<String, IptvChannel>()
     private val playlistCache = ConcurrentHashMap<String, List<IptvChannel>>()
     private val backupStreams = ConcurrentHashMap<String, List<String>>()
+    private val savedSources = CopyOnWriteArrayList<SavedIptvSource>()
+    private val savedChannels = CopyOnWriteArrayList<IptvChannel>()
+    @Volatile private var storageDir: File? = null
+
+    fun initStorage(filesDir: File) {
+        storageDir = filesDir
+        val srcFile = File(filesDir, "kinaavi_saved_iptv_sources.json")
+        if (srcFile.exists()) {
+            val loaded = runCatching { json.decodeFromString<List<SavedIptvSource>>(srcFile.readText()) }.getOrDefault(emptyList())
+            savedSources.clear()
+            savedSources.addAll(loaded)
+        }
+        val chFile = File(filesDir, "kinaavi_saved_iptv_channels.json")
+        if (chFile.exists()) {
+            val loaded = runCatching { json.decodeFromString<List<IptvChannel>>(chFile.readText()) }.getOrDefault(emptyList())
+            savedChannels.clear()
+            loaded.forEach { ch ->
+                channelRegistry[ch.id] = ch
+                savedChannels.add(ch)
+            }
+        }
+    }
+
+    private fun saveSourceAndChannels(url: String, channels: List<IptvChannel>) {
+        val label = url.substringAfter("://").substringAfterLast("/").substringBefore("?").ifBlank { "Custom IPTV" }
+        savedSources.removeAll { it.url == url }
+        savedSources.add(0, SavedIptvSource(label = label, url = url))
+        while (savedSources.size > 20) savedSources.removeAt(savedSources.lastIndex)
+
+        channels.take(40).reversed().forEach { ch ->
+            channelRegistry[ch.id] = ch
+            savedChannels.removeAll { it.streamUrl == ch.streamUrl }
+            savedChannels.add(0, ch)
+        }
+        while (savedChannels.size > 80) savedChannels.removeAt(savedChannels.lastIndex)
+
+        val dir = storageDir ?: return
+        runCatching { File(dir, "kinaavi_saved_iptv_sources.json").writeText(json.encodeToString(savedSources.toList())) }
+        runCatching { File(dir, "kinaavi_saved_iptv_channels.json").writeText(json.encodeToString(savedChannels.toList())) }
+    }
+
+    fun getSavedIptvShelves(): List<HomeShelf> {
+        if (savedChannels.isEmpty()) return emptyList()
+        return listOf(HomeShelf(title = "Saved IPTV Channels (${savedChannels.size})", items = savedChannels.map(::toShelfItem)))
+    }
+
+    suspend fun loadCustomIptvUrl(rawUrl: String): List<HomeShelf> = withContext(Dispatchers.IO) {
+        val url = rawUrl.trim()
+        if (!url.startsWith("http://", ignoreCase = true) && !url.startsWith("https://", ignoreCase = true)) {
+            return@withContext emptyList()
+        }
+        val parsed = fetchM3u(url, "Saved IPTV", limit = 1000)
+        if (parsed.isNotEmpty()) {
+            saveSourceAndChannels(url, parsed)
+            val grouped = parsed.groupBy { it.group.ifBlank { "Saved IPTV" } }
+            return@withContext if (grouped.size in 2..10) {
+                grouped.map { (g, list) -> HomeShelf(title = "$g (${list.size})", items = list.map(::toShelfItem)) }
+            } else {
+                listOf(HomeShelf(title = "Saved IPTV (${parsed.size} Channels)", items = parsed.map(::toShelfItem)))
+            }
+        }
+        // Single direct stream URL (.m3u8 / .ts / stream link)
+        val chName = url.substringAfterLast("/").substringBefore("?").ifBlank { "Custom Live Stream" }
+        val chId = "$IPTV_PREFIX${url.hashCode().toUInt()}"
+        val directChannel = IptvChannel(
+            id = chId,
+            name = chName,
+            group = "Saved Live Stream",
+            streamUrl = url,
+            logoUrl = null,
+        )
+        channelRegistry[chId] = directChannel
+        saveSourceAndChannels(url, listOf(directChannel))
+        listOf(HomeShelf(title = "Saved Live Stream", items = listOf(toShelfItem(directChannel))))
+    }
 
     @Volatile private var cachedLanguageGroups: Map<String, List<IptvChannel>>? = null
     @Volatile private var cachedCountryGroups: Map<String, List<IptvChannel>>? = null
@@ -220,6 +308,7 @@ object IptvClient {
 
     suspend fun loadTvShelves(): List<HomeShelf> = withContext(Dispatchers.IO) {
         coroutineScope {
+            val saved = getSavedIptvShelves()
             val tamilDef = async { fetchM3u("https://iptv-org.github.io/iptv/languages/tam.m3u", "Tamil TV", limit = 60) }
             val freeIndiaDef = async { fetchM3u("https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_india.m3u8", "India TV", limit = 40) }
             val musicDef = async { fetchM3u("https://iptv-org.github.io/iptv/categories/music.m3u", "Music TV", limit = 40) }
@@ -229,6 +318,7 @@ object IptvClient {
             val musicChannels = musicDef.await()
 
             buildList {
+                addAll(saved)
                 if (tamilChannels.isNotEmpty()) {
                     add(HomeShelf(title = "Tamil Live TV (${tamilChannels.size})", items = tamilChannels.map(::toShelfItem)))
                 }

@@ -324,7 +324,13 @@ private fun ColumnScope.NamePage(
     }
     Spacer(Modifier.height(24.dp))
     val firstName = name.trim().substringBefore(' ').takeIf { it.isNotBlank() }
-    Title(if (firstName != null) "Welcome, $firstName" else "Welcome to Kinaavi")
+    Title(if (firstName != null) "Welcome, $firstName" else "Kinaavi Studio")
+    Spacer(Modifier.height(6.dp))
+    Text(
+        text = "Hi-Res FLAC · Global Radio · Podcasts · Live TV",
+        style = MaterialTheme.typography.labelLarge,
+        color = Color(0xFF8EF7C5),
+    )
 
     Spacer(Modifier.weight(1f))
 
@@ -409,7 +415,7 @@ private fun ColumnScope.PluginsSetupPage(
     Spacer(Modifier.height(16.dp))
     BackButton(onBack)
     Spacer(Modifier.height(20.dp))
-    Title("Hi-Res Audio Sources")
+    Title("Lossless & Open Engines")
     Spacer(Modifier.height(12.dp))
     Box(
         modifier = Modifier

@@ -4346,6 +4346,13 @@ class PlaybackService : MediaLibraryService() {
 
     private val notifBitmapCache = android.util.LruCache<String, android.graphics.Bitmap>(16)
 
+    @Volatile
+    private var lastNotifArgs: Triple<
+        MediaSession,
+        ImmutableList<CommandButton>,
+        Pair<androidx.media3.session.MediaNotification.ActionFactory, androidx.media3.session.MediaNotification.Provider.Callback>,
+    >? = null
+
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     private fun createFullBleedNotificationProvider(
         delegate: DefaultMediaNotificationProvider,
@@ -4357,6 +4364,7 @@ class PlaybackService : MediaLibraryService() {
                 actionFactory: androidx.media3.session.MediaNotification.ActionFactory,
                 onNotificationChangedCallback: androidx.media3.session.MediaNotification.Provider.Callback,
             ): androidx.media3.session.MediaNotification {
+                lastNotifArgs = Triple(mediaSession, customLayout, actionFactory to onNotificationChangedCallback)
                 val base = delegate.createNotification(
                     mediaSession,
                     customLayout,
@@ -4372,9 +4380,10 @@ class PlaybackService : MediaLibraryService() {
                     enhanced.setLargeIcon(cachedArt)
                     val dominant = extractDarkVibrantColor(cachedArt)
                     if (dominant != 0) enhanced.setColor(dominant)
-                    // Force full-bleed custom RemoteViews on older Android / unsupported OEM notification shades
-                    if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU) {
-                        val rv = buildFullBleedRemoteViews(mediaSession, meta, cachedArt)
+                    if (AppSettings.fullBleedNotificationCard.value ||
+                        android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU
+                    ) {
+                        val rv = buildFullBleedRemoteViews(mediaSession, meta, cachedArt, dominant)
                         enhanced.setCustomContentView(rv)
                         enhanced.setCustomBigContentView(rv)
                     }
@@ -4394,10 +4403,12 @@ class PlaybackService : MediaLibraryService() {
         mediaSession: MediaSession,
         meta: MediaMetadata,
         art: android.graphics.Bitmap,
+        dominantColor: Int,
     ): android.widget.RemoteViews {
         val rv = android.widget.RemoteViews(packageName, R.layout.notification_media_fullbleed)
-        rv.setImageViewBitmap(R.id.notif_bg_art, art)
-        rv.setTextViewText(R.id.notif_title, meta.title?.toString().orEmpty())
+        val blendedBg = compositeFullBleedCardBitmap(art, dominantColor)
+        rv.setImageViewBitmap(R.id.notif_bg_art, blendedBg)
+        rv.setTextViewText(R.id.notif_title, meta.title?.toString().orEmpty().ifBlank { "Kinaavi" })
         rv.setTextViewText(R.id.notif_artist, meta.artist?.toString().orEmpty())
         val isPlaying = mediaSession.player.isPlaying
         rv.setImageViewResource(R.id.notif_prev, android.R.drawable.ic_media_previous)
@@ -4419,16 +4430,61 @@ class PlaybackService : MediaLibraryService() {
         return rv
     }
 
+    /**
+     * Composites an edge-to-edge full-bleed 2:1 notification backdrop with a rich
+     * dominant-color horizontal scrim wash so album artwork blends smoothly behind text
+     * identically on HyperOS Classic, MIUI, Samsung One UI, and stock Android.
+     */
+    private fun compositeFullBleedCardBitmap(src: android.graphics.Bitmap, dominantColor: Int): android.graphics.Bitmap {
+        val targetW = 720
+        val targetH = 340
+        val out = android.graphics.Bitmap.createBitmap(targetW, targetH, android.graphics.Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(out)
+        val srcRatio = src.width.toFloat() / src.height.coerceAtLeast(1)
+        val dstRatio = targetW.toFloat() / targetH
+        val drawRect = if (srcRatio > dstRatio) {
+            val scaledW = targetH * srcRatio
+            val left = (targetW - scaledW) / 2f
+            android.graphics.RectF(left, 0f, left + scaledW, targetH.toFloat())
+        } else {
+            val scaledH = targetW / srcRatio
+            val top = (targetH - scaledH) / 2f
+            android.graphics.RectF(0f, top, targetW.toFloat(), top + scaledH)
+        }
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG)
+        canvas.drawBitmap(src, null, drawRect, paint)
+        val baseColor = if (dominantColor != 0) dominantColor else 0xFF1A1A1A.toInt()
+        val r = android.graphics.Color.red(baseColor)
+        val g = android.graphics.Color.green(baseColor)
+        val b = android.graphics.Color.blue(baseColor)
+        val grad = android.graphics.LinearGradient(
+            0f,
+            0f,
+            targetW.toFloat(),
+            0f,
+            intArrayOf(
+                android.graphics.Color.argb(235, r, g, b),
+                android.graphics.Color.argb(175, r, g, b),
+                android.graphics.Color.argb(55, r, g, b),
+            ),
+            floatArrayOf(0f, 0.48f, 1f),
+            android.graphics.Shader.TileMode.CLAMP,
+        )
+        canvas.drawRect(0f, 0f, targetW.toFloat(), targetH.toFloat(), android.graphics.Paint().apply { shader = grad })
+        return out
+    }
+
     private fun extractDarkVibrantColor(bmp: android.graphics.Bitmap): Int {
         val cx = bmp.width / 2
         val cy = bmp.height / 2
         val p = bmp.getPixel(cx.coerceIn(0, bmp.width - 1), cy.coerceIn(0, bmp.height - 1))
-        val r = (android.graphics.Color.red(p) * 0.55f).toInt().coerceIn(0, 255)
-        val g = (android.graphics.Color.green(p) * 0.55f).toInt().coerceIn(0, 255)
-        val b = (android.graphics.Color.blue(p) * 0.55f).toInt().coerceIn(0, 255)
+        val r = (android.graphics.Color.red(p) * 0.65f).toInt().coerceIn(0, 255)
+        val g = (android.graphics.Color.green(p) * 0.65f).toInt().coerceIn(0, 255)
+        val b = (android.graphics.Color.blue(p) * 0.65f).toInt().coerceIn(0, 255)
         return android.graphics.Color.rgb(r, g, b)
     }
 
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     private fun pushControlCenterArtworkData(exoPlayer: ExoPlayer, mediaItem: MediaItem?) {
         val targetId = mediaItem?.mediaId ?: return
         val artUri = mediaItem.mediaMetadata.artworkUri ?: return
@@ -4437,6 +4493,7 @@ class PlaybackService : MediaLibraryService() {
             val hiRes = loadSharpSquareBitmap(artUri, outSize = 960, config = android.graphics.Bitmap.Config.ARGB_8888)
                 ?: runCatching { fullBleedBitmapLoader().loadBitmap(artUri).get() }.getOrNull()
                 ?: return@launch
+            notifBitmapCache.put(artUri.toString(), hiRes)
             val stream = java.io.ByteArrayOutputStream()
             hiRes.compress(android.graphics.Bitmap.CompressFormat.JPEG, 92, stream)
             val jpegBytes = stream.toByteArray()
@@ -4449,6 +4506,18 @@ class PlaybackService : MediaLibraryService() {
                     .setArtworkUri(artUri)
                     .setArtworkData(jpegBytes, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
                     .build()
+                lastNotifArgs?.let { (session, layout, pair) ->
+                    runCatching {
+                        val updated = createFullBleedNotificationProvider(
+                            DefaultMediaNotificationProvider.Builder(this@PlaybackService)
+                                .setChannelId(CHANNEL_ID)
+                                .setChannelName(R.string.playback_channel_name)
+                                .build()
+                                .apply { setSmallIcon(R.drawable.ic_notification_logo) },
+                        ).createNotification(session, layout, pair.first, pair.second)
+                        pair.second.onNotificationChanged(updated)
+                    }
+                }
             }
         }
     }
@@ -10870,8 +10939,9 @@ class PlaybackService : MediaLibraryService() {
          */
         const val DISCORD_TEARDOWN_TIMEOUT_MS = 3_000L
 
-        /** Upper bound per range; [PlayerClient.rangeBytesFor] narrows it per client. */
-        const val STREAM_CHUNK_BYTES = 1L * 1024 * 1024
+        /** Upper bound per range; aggressively pulls full high-speed chunks when Turbo Buffer is on. */
+        val STREAM_CHUNK_BYTES: Long
+            get() = if (AppSettings.turboNetworkBuffer.value) 4L * 1024 * 1024 else 1L * 1024 * 1024
 
         /** Shortest gap "skip silence" is allowed to touch. */
         const val MIN_SILENCE_US = 1_000_000L
@@ -10882,8 +10952,9 @@ class PlaybackService : MediaLibraryService() {
         /** Past any song, so the byte ceiling is what stops loading. */
         const val FAR_BUFFER_MS = 15 * 60 * 1000
 
-        /** ~6 minutes at 160kbps: a whole track, for all but the longest. */
-        const val FAR_BUFFER_BYTES = 8 * 1024 * 1024
+        /** 32 MB aggressive buffer for uninterrupted Hi-Res FLAC, long podcasts & 1080p Live TV. */
+        val FAR_BUFFER_BYTES: Int
+            get() = if (AppSettings.turboNetworkBuffer.value) 32 * 1024 * 1024 else 16 * 1024 * 1024
 
         /**
          * A short nudge backwards, and no more: this shares the byte ceiling

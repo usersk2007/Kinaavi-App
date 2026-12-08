@@ -15,7 +15,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.lazy.LazyRow
 import com.music.kinaavi.ui.components.PillSegmentedControl
 import com.music.kinaavi.ui.components.longPressMenuClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -242,19 +244,40 @@ fun SearchScreen(
                     }
                 }
             }
-            // The filters only mean something once there is a result set to narrow;
-            // they stay up for an empty or failed search too, or picking a filter
-            // that finds nothing would take away the control needed to leave it.
-            // They are YouTube's categories, so the Library source has none.
-            // The same selector as the sources above it and a folder's tabs, so
-            // the app has one look for "pick one of these".
-            if (results != null && !suggesting && !searchingLibrary && !searchingAddons) {
-                PillSegmentedControl(
-                    options = SearchFilter.entries.map { it.label },
-                    selectedIndex = filter.ordinal,
-                    onSelect = { onFilterChange(SearchFilter.entries[it]) },
-                    modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 6.dp),
-                )
+            // Curved scrollable filter boxes always reachable below the search bar
+            // so listeners can narrow down to Songs, Videos, Podcasts, Radio, TV, Artists, etc.
+            if (!searchingLibrary && !searchingAddons) {
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                    contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(SearchFilter.entries, key = { it.name }) { entry ->
+                        val selected = entry == filter
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(
+                                    if (selected) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+                                )
+                                .border(
+                                    width = if (selected) 0.dp else 0.75.dp,
+                                    color = if (selected) Color.Transparent else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
+                                    shape = RoundedCornerShape(50),
+                                )
+                                .clickable { onFilterChange(entry) }
+                                .padding(horizontal = 14.dp, vertical = 7.dp),
+                        ) {
+                            Text(
+                                text = entry.label,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
             }
         }
 
@@ -418,12 +441,24 @@ private data class SearchSection(val title: String?, val rows: List<SearchResult
 /** The unfiltered page is useful only when its mixed result types are readable at a glance. */
 private fun searchSections(rows: List<SearchResult>, filter: SearchFilter): List<SearchSection> {
     if (filter != SearchFilter.ALL) return listOf(SearchSection(null, rows))
+    val songsAndVideos = rows.filterIsInstance<SearchResult.Track>().filter { row ->
+        val id = row.song.videoId
+        !id.startsWith("podcast:") && !id.startsWith("radio:") && !id.startsWith("iptv:")
+    }
+    val podcastTracks = rows.filterIsInstance<SearchResult.Track>().filter { it.song.videoId.startsWith("podcast:") }
+    val podcastShows = rows.filterIsInstance<SearchResult.Browse>().filter { it.item.browseId?.startsWith("podcast:") == true }
+    val radioTracks = rows.filterIsInstance<SearchResult.Track>().filter { it.song.videoId.startsWith("radio:") }
+    val tvTracks = rows.filterIsInstance<SearchResult.Track>().filter { it.song.videoId.startsWith("iptv:") }
     return listOf(
-        SearchSection("Songs", rows.filterIsInstance<SearchResult.Track>()),
-        SearchSection("Artists", rows.filterIsInstance<SearchResult.Browse>().filter { it.item.type == BrowseType.ARTIST }),
-        SearchSection("Albums", rows.filterIsInstance<SearchResult.Browse>().filter { it.item.type == BrowseType.ALBUM }),
-        SearchSection("Playlists", rows.filterIsInstance<SearchResult.Browse>().filter { it.item.type == BrowseType.PLAYLIST }),
-        SearchSection("More", rows.filterIsInstance<SearchResult.Browse>().filter { it.item.type == BrowseType.OTHER }),
+        SearchSection("Songs & Videos", songsAndVideos),
+        SearchSection("Podcast Shows", podcastShows),
+        SearchSection("Podcast Episodes", podcastTracks),
+        SearchSection("Live Radio", radioTracks),
+        SearchSection("Live TV", tvTracks),
+        SearchSection("Artists", rows.filterIsInstance<SearchResult.Browse>().filter { it.item.type == BrowseType.ARTIST && it.item.browseId?.startsWith("podcast:") != true }),
+        SearchSection("Albums", rows.filterIsInstance<SearchResult.Browse>().filter { it.item.type == BrowseType.ALBUM && it.item.browseId?.startsWith("podcast:") != true }),
+        SearchSection("Playlists", rows.filterIsInstance<SearchResult.Browse>().filter { it.item.type == BrowseType.PLAYLIST && it.item.browseId?.startsWith("podcast:") != true }),
+        SearchSection("More", rows.filterIsInstance<SearchResult.Browse>().filter { it.item.type == BrowseType.OTHER && it.item.browseId?.startsWith("podcast:") != true }),
     ).filter { it.rows.isNotEmpty() }
 }
 

@@ -100,7 +100,7 @@
     <string name="artists">Artists</string>
     <string name="albums">Albums</string>
     <string name="no_album_metadata">None of these tracks say what album they are from.</string>
-    <string name="search_empty">Search millions of songs on YouTube Music.</string>
+    <string name="search_empty">Search Hi-Res music, videos, podcasts, radio &amp; live TV on Kinaavi.</string>
     <string name="recent_searches">Recent searches</string>
     <string name="clear">Clear</string>
     <string name="search_hint">Artists, Songs, Lyrics and More</string>
@@ -1319,12 +1319,12 @@
     <string name="spotify_import_language_hint" translatable="false">e.g. Punjabi, Marathi, Korean&#8230;</string>
     <string name="spotify_library_subtitle">Your Spotify playlists</string>
     <string name="onboarding_title">Welcome to Kinaavi</string>
-    <string name="onboarding_name_prompt">Lose yourself in the music. What should we call you?</string>
+    <string name="onboarding_name_prompt">Studio FLAC, world radio, podcasts &amp; live TV — what should we call you?</string>
     <string name="onboarding_name_hint">Your name</string>
-    <string name="onboarding_name_footer">Friends see this when you Listen Together. You can change it later in Settings.</string>
+    <string name="onboarding_name_footer">Shown on your profile &amp; Listen Together sessions. Change anytime in Settings.</string>
     <string name="onboarding_next">Next</string>
-    <string name="onboarding_connect_title">Connect your YouTube account</string>
-    <string name="onboarding_connect_body">Bring your library, playlists and mixes with you, and start a Listen Together party with friends.</string>
+    <string name="onboarding_connect_title">Sync your library</string>
+    <string name="onboarding_connect_body">Sign in for personal playlists, mixes, and Listen Together — or start streaming free right away.</string>
     <string name="onboarding_sign_in_google">Sign in with Google</string>
     <string name="onboarding_skip_sign_in">Skip sign in</string>
     <string name="onboarding_back">Back</string>
