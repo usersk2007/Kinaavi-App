@@ -118,8 +118,11 @@ object PodcastClient {
     private val showRegistry = ConcurrentHashMap<String, PodcastShow>()
     private val episodeStreamUrls = ConcurrentHashMap<String, String>()
     private val savedShowsList = CopyOnWriteArrayList<PodcastShow>()
+    private val episodeProgressMs = ConcurrentHashMap<String, Long>()
     @Volatile
     private var storageFile: File? = null
+    @Volatile
+    private var progressFile: File? = null
 
     fun initStorage(filesDir: File) {
         val file = File(filesDir, "kinaavi_saved_podcasts.json")
@@ -134,6 +137,81 @@ object PodcastClient {
                 savedShowsList.add(show)
             }
         }
+        val pFile = File(filesDir, "kinaavi_podcast_progress.json")
+        progressFile = pFile
+        if (pFile.exists()) {
+            val loadedProg = runCatching {
+                json.decodeFromString<Map<String, Long>>(pFile.readText())
+            }.getOrDefault(emptyMap())
+            episodeProgressMs.clear()
+            episodeProgressMs.putAll(loadedProg)
+        }
+    }
+
+    fun episodeResumePositionMs(episodeId: String): Long = episodeProgressMs[episodeId] ?: 0L
+
+    fun saveEpisodeProgress(episodeId: String, positionMs: Long, durationMs: Long) {
+        if (!isPodcastId(episodeId)) return
+        val effective = if (durationMs > 0L && positionMs >= (durationMs * 0.94).toLong()) 0L else positionMs.coerceAtLeast(0L)
+        if (effective == 0L) episodeProgressMs.remove(episodeId) else episodeProgressMs[episodeId] = effective
+        val target = progressFile ?: return
+        runCatching { target.writeText(json.encodeToString(episodeProgressMs.toMap())) }
+    }
+
+    /** AntennaPod-compatible OPML 2.0 XML parser. */
+    fun parseOpml(xml: String): List<PodcastShow> {
+        val out = mutableListOf<PodcastShow>()
+        val doc = runCatching {
+            DocumentBuilderFactory.newInstance().apply {
+                isNamespaceAware = false
+                runCatching { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
+            }.newDocumentBuilder().parse(xml.byteInputStream())
+        }.getOrNull() ?: return emptyList()
+        val outlines = doc.getElementsByTagName("outline")
+        for (i in 0 until outlines.length) {
+            val el = outlines.item(i) as? Element ?: continue
+            val xmlUrl = el.getAttribute("xmlUrl").trim().takeIf { it.startsWith("http://") || it.startsWith("https://") }
+                ?: continue
+            val title = el.getAttribute("text").ifBlank { el.getAttribute("title") }.trim()
+                .ifBlank { xmlUrl.substringAfter("://").substringBefore("/") }
+            val id = "opml_${xmlUrl.hashCode().toUInt()}"
+            val show = PodcastShow(id = id, title = title, author = "OPML Feed", feedUrl = xmlUrl, artworkUrl = null)
+            showRegistry[id] = show
+            out += show
+        }
+        return out.distinctBy { it.feedUrl }
+    }
+
+    suspend fun importOpml(opmlXmlOrUrl: String): List<ShelfItem> = withContext(Dispatchers.IO) {
+        val raw = opmlXmlOrUrl.trim()
+        val xml = if (raw.startsWith("http://", ignoreCase = true) || raw.startsWith("https://", ignoreCase = true)) {
+            runCatching {
+                client.newCall(Request.Builder().url(raw).header("User-Agent", "Kinaavi/0.9.0").get().build())
+                    .execute().use { res -> if (res.isSuccessful) res.body.string() else null }
+            }.getOrNull().orEmpty()
+        } else {
+            raw
+        }
+        if (xml.isBlank()) return@withContext emptyList()
+        val shows = parseOpml(xml)
+        shows.reversed().forEach(::saveShowToHistory)
+        shows.map(::toShelfItem)
+    }
+
+    fun exportOpml(): String = buildString {
+        appendLine("""<?xml version="1.0" encoding="UTF-8"?>""")
+        appendLine("""<opml version="2.0">""")
+        appendLine("""  <head><title>Kinaavi Podcast Subscriptions</title></head>""")
+        appendLine("""  <body>""")
+        appendLine("""    <outline text="feeds">""")
+        savedShowsList.filter { it.feedUrl.startsWith("http") }.forEach { show ->
+            val safeTitle = show.title.replace("\"", "'").replace("&", "&amp;").replace("<", "&lt;")
+            val safeUrl = show.feedUrl.replace("&", "&amp;").replace("\"", "&quot;")
+            appendLine("""      <outline type="rss" text="$safeTitle" title="$safeTitle" xmlUrl="$safeUrl" />""")
+        }
+        appendLine("""    </outline>""")
+        appendLine("""  </body>""")
+        appendLine("""</opml>""")
     }
 
     fun isPodcastBrowseId(browseId: String?): Boolean = browseId?.startsWith(PODCAST_PAGE_PREFIX) == true
@@ -671,6 +749,10 @@ object PodcastClient {
     suspend fun searchPodcasts(query: String, language: String = "All"): List<ShelfItem> = withContext(Dispatchers.IO) {
         val raw = query.trim()
         if (raw.isBlank()) return@withContext emptyList()
+        if (raw.startsWith("<opml", ignoreCase = true) || raw.endsWith(".opml", ignoreCase = true)) {
+            val imported = importOpml(raw)
+            if (imported.isNotEmpty()) return@withContext imported
+        }
 
         // 1) Spotify Podcast / Episode URL resolution
         if (raw.contains("open.spotify.com/", ignoreCase = true) || raw.startsWith("spotify:show:", ignoreCase = true)) {

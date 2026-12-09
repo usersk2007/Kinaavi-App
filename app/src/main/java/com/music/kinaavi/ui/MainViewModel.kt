@@ -2716,12 +2716,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         else -> {
                             val ytDef = async { YtMusicRepository.searchPage(request.query, request.filter, anonymous = false) }
                             val spotifyLinkDef = async {
-                                if (request.filter == SearchFilter.ALL && request.query.contains("open.spotify.com/", ignoreCase = true)) {
+                                val rawQ = request.query.trim()
+                                val isMusicUrl = rawQ.startsWith("http://", ignoreCase = true) || rawQ.startsWith("https://", ignoreCase = true)
+                                if (request.filter == SearchFilter.ALL && isMusicUrl) {
                                     runCatching {
-                                        val clean = request.query.trim().substringBefore("?")
+                                        val clean = rawQ.substringBefore("?")
                                         when {
-                                            clean.contains("/show/") || clean.contains("/episode/") -> {
-                                                com.music.kinaavi.data.radio.PodcastClient.searchPodcasts(request.query).map { item ->
+                                            clean.contains("open.spotify.com/show/", ignoreCase = true) ||
+                                                clean.contains("open.spotify.com/episode/", ignoreCase = true) ||
+                                                clean.contains("podcasts.apple.com/", ignoreCase = true) ||
+                                                clean.endsWith(".rss", ignoreCase = true) ||
+                                                clean.endsWith(".xml", ignoreCase = true) ||
+                                                clean.endsWith(".opml", ignoreCase = true) -> {
+                                                com.music.kinaavi.data.radio.PodcastClient.searchPodcasts(rawQ).map { item ->
                                                     if (!item.videoId.isNullOrBlank()) {
                                                         SearchResult.Track(
                                                             Song(
@@ -2745,12 +2752,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                                                     }
                                                 }
                                             }
-                                            clean.contains("/track/") -> {
-                                                val embed = com.music.kinaavi.data.spotify.SpotifyLibrary.resolveEmbedShowOrEpisode(request.query)
-                                                val songQuery = embed?.queryTitle?.takeIf { it.isNotBlank() } ?: request.query
+                                            clean.contains("open.spotify.com/track/", ignoreCase = true) -> {
+                                                val embed = com.music.kinaavi.data.spotify.SpotifyLibrary.resolveEmbedShowOrEpisode(rawQ)
+                                                val songQuery = embed?.queryTitle?.takeIf { it.isNotBlank() }
+                                                    ?: com.music.kinaavi.data.catalog.OpenCatalogClient.resolveOdesliLink(rawQ)
+                                                        ?.let { "${it.title} ${it.artist}".trim() }
+                                                    ?: rawQ
                                                 YtMusicRepository.search(songQuery, SearchFilter.SONGS).getOrDefault(emptyList())
                                             }
-                                            else -> emptyList()
+                                            else -> {
+                                                // Universal Odesli / Song.link resolver for Apple Music, Tidal, Deezer, SoundCloud & Song.link URLs
+                                                val odesli = com.music.kinaavi.data.catalog.OpenCatalogClient.resolveOdesliLink(rawQ)
+                                                if (odesli != null) {
+                                                    val q = "${odesli.title} ${odesli.artist}".trim()
+                                                    YtMusicRepository.search(q, SearchFilter.SONGS).getOrDefault(emptyList())
+                                                } else emptyList()
+                                            }
                                         }
                                     }.getOrDefault(emptyList())
                                 } else emptyList()

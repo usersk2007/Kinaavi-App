@@ -726,6 +726,9 @@ object AppSettings {
     val backgroundDimPercent = MutableStateFlow(30)
     val fullBleedNotificationCard = MutableStateFlow(true)
     val turboNetworkBuffer = MutableStateFlow(true)
+    val sponsorBlockEnabled = MutableStateFlow(true)
+    val podcastVariableSpeed = MutableStateFlow(1.25f)
+    val podcastAutoResume = MutableStateFlow(true)
     val preloadTrackCount = MutableStateFlow(2)
     /** Waveform seekbar is permanently disabled per user preference for a cleaner Liquid Glass bar. */
     val waveformSeekbar = MutableStateFlow(false)
@@ -1372,6 +1375,9 @@ object AppSettings {
         backgroundDimPercent.value = prefs.getInt(KEY_BACKGROUND_DIM_PERCENT, 30).coerceIn(0, 85)
         fullBleedNotificationCard.value = prefs.getBoolean(KEY_FULL_BLEED_NOTIF_CARD, true)
         turboNetworkBuffer.value = prefs.getBoolean(KEY_TURBO_NETWORK_BUFFER, true)
+        sponsorBlockEnabled.value = prefs.getBoolean(KEY_SPONSORBLOCK_ENABLED, true)
+        podcastVariableSpeed.value = prefs.getFloat(KEY_PODCAST_SPEED, 1.25f).coerceIn(0.8f, 2.5f)
+        podcastAutoResume.value = prefs.getBoolean(KEY_PODCAST_AUTO_RESUME, true)
         preloadTrackCount.value = prefs.getInt(KEY_PRELOAD_TRACK_COUNT, 2).coerceIn(0, 3)
         waveformSeekbar.value = false
         voiceChangerMode.value = runCatching {
@@ -1957,6 +1963,22 @@ object AppSettings {
     fun setTurboNetworkBuffer(enabled: Boolean) {
         turboNetworkBuffer.value = enabled
         prefs.edit().putBoolean(KEY_TURBO_NETWORK_BUFFER, enabled).apply()
+    }
+
+    fun setSponsorBlockEnabled(enabled: Boolean) {
+        sponsorBlockEnabled.value = enabled
+        prefs.edit().putBoolean(KEY_SPONSORBLOCK_ENABLED, enabled).apply()
+    }
+
+    fun setPodcastVariableSpeed(speed: Float) {
+        val clamped = speed.coerceIn(0.8f, 2.5f)
+        podcastVariableSpeed.value = clamped
+        prefs.edit().putFloat(KEY_PODCAST_SPEED, clamped).apply()
+    }
+
+    fun setPodcastAutoResume(enabled: Boolean) {
+        podcastAutoResume.value = enabled
+        prefs.edit().putBoolean(KEY_PODCAST_AUTO_RESUME, enabled).apply()
     }
 
     fun setPreloadTrackCount(value: Int) {
@@ -2910,6 +2932,9 @@ object AppSettings {
     private const val KEY_BACKGROUND_DIM_PERCENT = "background_dim_percent"
     private const val KEY_FULL_BLEED_NOTIF_CARD = "full_bleed_notif_card"
     private const val KEY_TURBO_NETWORK_BUFFER = "turbo_network_buffer"
+    private const val KEY_SPONSORBLOCK_ENABLED = "sponsorblock_enabled"
+    private const val KEY_PODCAST_SPEED = "podcast_variable_speed"
+    private const val KEY_PODCAST_AUTO_RESUME = "podcast_auto_resume"
     private const val KEY_PRELOAD_TRACK_COUNT = "preload_track_count"
     private const val KEY_WAVEFORM_SEEKBAR = "waveform_seekbar"
     private const val KEY_VOICE_CHANGER_MODE = "voice_changer_mode"

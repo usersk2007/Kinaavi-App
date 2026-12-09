@@ -1180,6 +1180,8 @@ class PlaybackService : MediaLibraryService() {
             autoplaySeed = null
             loadAutoplayForCurrentTrack()
             loadLyricsForCurrentTrack()
+            loadSponsorBlockForTrack(mediaItem)
+            applyTrackPlaybackFeatures(exoPlayer, mediaItem)
             if (exoPlayer.isPlaying) startLyricsTicker()
             refreshCustomLayouts()
         }
@@ -4408,6 +4410,14 @@ class PlaybackService : MediaLibraryService() {
         val rv = android.widget.RemoteViews(packageName, R.layout.notification_media_fullbleed)
         val blendedBg = compositeFullBleedCardBitmap(art, dominantColor)
         rv.setImageViewBitmap(R.id.notif_bg_art, blendedBg)
+        val currentId = mediaSession.player.currentMediaItem?.mediaId
+        val sourceTag = when {
+            com.music.kinaavi.data.radio.IptvClient.isIptvId(currentId) -> "Kinaavi · Live TV"
+            com.music.kinaavi.data.radio.PodcastClient.isPodcastId(currentId) -> "Kinaavi · Podcast"
+            com.music.kinaavi.data.radio.RadioBrowserClient.isRadioId(currentId) -> "Kinaavi · Live FM"
+            else -> "Kinaavi · Lossless"
+        }
+        rv.setTextViewText(R.id.notif_app_label, sourceTag)
         rv.setTextViewText(R.id.notif_title, meta.title?.toString().orEmpty().ifBlank { "Kinaavi" })
         rv.setTextViewText(R.id.notif_artist, meta.artist?.toString().orEmpty())
         val isPlaying = mediaSession.player.isPlaying
@@ -5045,6 +5055,14 @@ class PlaybackService : MediaLibraryService() {
             replayAsManifest(player, item, uri, position)
         ) {
             return
+        }
+        if (com.music.kinaavi.data.radio.IptvClient.isIptvId(mediaId)) {
+            val backupUrl = com.music.kinaavi.data.radio.IptvClient.failoverToNextBackup(mediaId)
+            if (!backupUrl.isNullOrBlank()) {
+                player.prepare()
+                player.play()
+                return
+            }
         }
         // An addon/JioSaavn stream gets one chance. If it fails after selection,
         // retrying the ordinary item only lets the same deterministic lookup win
@@ -9163,11 +9181,66 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
+    @Volatile
+    private var activeSponsorSegments: List<com.music.kinaavi.data.sponsorblock.SkipSegment> = emptyList()
+    private var sponsorBlockJob: Job? = null
+
+    private fun loadSponsorBlockForTrack(mediaItem: MediaItem?) {
+        val vid = mediaItem?.mediaId
+        activeSponsorSegments = emptyList()
+        sponsorBlockJob?.cancel()
+        if (!AppSettings.sponsorBlockEnabled.value || vid.isNullOrBlank() || vid.contains(':')) return
+        sponsorBlockJob = scope.launch(Dispatchers.IO) {
+            val segs = runCatching {
+                com.music.kinaavi.data.sponsorblock.SponsorBlockClient.getSegments(vid)
+            }.getOrDefault(emptyList())
+            if (player?.currentMediaItem?.mediaId == vid) {
+                activeSponsorSegments = segs
+            }
+        }
+    }
+
+    private fun applyTrackPlaybackFeatures(exoPlayer: ExoPlayer, mediaItem: MediaItem?) {
+        val id = mediaItem?.mediaId ?: return
+        val isPodcast = com.music.kinaavi.data.radio.PodcastClient.isPodcastId(id)
+        val targetSpeed = if (isPodcast) AppSettings.podcastVariableSpeed.value else AppSettings.playbackSpeed.value
+        val pitch = AppSettings.effectiveVoicePitchRatio()
+        exoPlayer.playbackParameters = androidx.media3.common.PlaybackParameters(targetSpeed, pitch)
+        if (isPodcast && AppSettings.podcastAutoResume.value) {
+            val savedMs = com.music.kinaavi.data.radio.PodcastClient.episodeResumePositionMs(id)
+            if (savedMs > 5_000L && exoPlayer.currentPosition < 4_000L) {
+                exoPlayer.seekTo(savedMs)
+            }
+        }
+    }
+
     private fun startLyricsTicker() {
         if (lyricsTickerJob?.isActive == true) return
         lyricsTickerJob = scope.launch(Dispatchers.Main) {
+            var tickCount = 0
             while (isActive) {
                 updateLyricSubtitle()
+                val exoPlayer = player
+                val currentId = exoPlayer?.currentMediaItem?.mediaId
+                if (exoPlayer != null && currentId != null && exoPlayer.isPlaying) {
+                    if (AppSettings.sponsorBlockEnabled.value && activeSponsorSegments.isNotEmpty()) {
+                        val posSec = exoPlayer.currentPosition / 1000.0
+                        val hit = com.music.kinaavi.data.sponsorblock.SponsorBlockClient.findSegmentToSkip(
+                            activeSponsorSegments,
+                            posSec,
+                        )
+                        if (hit != null) {
+                            exoPlayer.seekTo((hit.endSec * 1000.0).toLong())
+                        }
+                    }
+                    if (++tickCount % 8 == 0 && com.music.kinaavi.data.radio.PodcastClient.isPodcastId(currentId)) {
+                        com.music.kinaavi.data.radio.PodcastClient.saveEpisodeProgress(
+                            currentId,
+                            exoPlayer.currentPosition,
+                            exoPlayer.duration.coerceAtLeast(0L),
+                        )
+                    }
+                }
                 delay(500L)
             }
         }

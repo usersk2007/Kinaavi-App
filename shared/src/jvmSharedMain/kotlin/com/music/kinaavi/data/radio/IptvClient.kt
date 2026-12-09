@@ -148,6 +148,17 @@ object IptvClient {
 
     fun backupStreamsFor(videoId: String): List<String> = backupStreams[videoId].orEmpty()
 
+    /** Promotes the next mirror stream URL when a primary IPTV channel fails mid-playback. */
+    fun failoverToNextBackup(videoId: String): String? {
+        val ch = channelRegistry[videoId] ?: return null
+        val list = backupStreams[videoId].orEmpty()
+        if (list.isEmpty()) return null
+        val curIdx = list.indexOf(ch.streamUrl)
+        val nextUrl = if (curIdx + 1 < list.size) list[curIdx + 1] else return null
+        channelRegistry[videoId] = ch.copy(streamUrl = nextUrl)
+        return nextUrl
+    }
+
     /**
      * Featured Indian & Global TV boxes shown on the main Live TV tab,
      * plus dynamic "All World Languages", "All Countries", and "All Categories"

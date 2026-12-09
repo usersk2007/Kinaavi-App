@@ -292,6 +292,9 @@ fun SettingsScreen(
     val backgroundDimPercent by AppSettings.backgroundDimPercent.collectAsStateWithLifecycle()
     val fullBleedNotificationCard by AppSettings.fullBleedNotificationCard.collectAsStateWithLifecycle()
     val turboNetworkBuffer by AppSettings.turboNetworkBuffer.collectAsStateWithLifecycle()
+    val sponsorBlockEnabled by AppSettings.sponsorBlockEnabled.collectAsStateWithLifecycle()
+    val podcastVariableSpeed by AppSettings.podcastVariableSpeed.collectAsStateWithLifecycle()
+    val podcastAutoResume by AppSettings.podcastAutoResume.collectAsStateWithLifecycle()
     val preloadTrackCount by AppSettings.preloadTrackCount.collectAsStateWithLifecycle()
     val waveformSeekbar by AppSettings.waveformSeekbar.collectAsStateWithLifecycle()
     val bgPhotoPicker = rememberLauncherForActivityResult(
@@ -691,6 +694,66 @@ fun SettingsScreen(
             header = stringResource(R.string.playback),
             footer = stringResource(R.string.bit_perfect_bypassed_footer).takeIf { bitPerfectReady },
         ) {
+            val sponsorTitle = "SponsorBlock Auto-Skip"
+            row(sponsorTitle, "sponsor", "skip", "intro", "outro", "music video") {
+                SettingsRow(
+                    icon = SfIcons.GraphicEq,
+                    title = sponsorTitle,
+                    subtitle = "Automatically skip sponsors, spoken intros, outros & non-music segments on YouTube playback",
+                    trailing = {
+                        IosSwitch(
+                            checked = sponsorBlockEnabled,
+                            onCheckedChange = AppSettings::setSponsorBlockEnabled,
+                        )
+                    },
+                    onClick = { AppSettings.setSponsorBlockEnabled(!sponsorBlockEnabled) },
+                )
+            }
+            val podResumeTitle = "Podcast Auto-Resume & Episode Memory"
+            row(podResumeTitle, "podcast", "resume", "timestamp", "memory") {
+                SettingsRow(
+                    icon = SfIcons.GraphicEq,
+                    title = podResumeTitle,
+                    subtitle = "Remember playback timestamp and resume long podcasts where you left off",
+                    trailing = {
+                        IosSwitch(
+                            checked = podcastAutoResume,
+                            onCheckedChange = AppSettings::setPodcastAutoResume,
+                        )
+                    },
+                    onClick = { AppSettings.setPodcastAutoResume(!podcastAutoResume) },
+                )
+            }
+            val podSpeedTitle = "Podcast Playback Speed"
+            row(podSpeedTitle, "podcast", "speed", "tempo", "1.25x", "1.5x") {
+                val speedSteps = listOf(1.0f, 1.25f, 1.5f, 1.75f, 2.0f)
+                val selectedIdx = speedSteps.indexOfFirst { kotlin.math.abs(it - podcastVariableSpeed) < 0.08f }.coerceAtLeast(0)
+                SettingsRow(
+                    icon = SfIcons.GraphicEq,
+                    title = podSpeedTitle,
+                    subtitle = "Automatically applies to podcasts while keeping music at 1.0x",
+                )
+                SegmentedControl(
+                    options = speedSteps.map { "${it}x" },
+                    selectedIndex = selectedIdx,
+                    onSelect = { AppSettings.setPodcastVariableSpeed(speedSteps[it]) },
+                    modifier = Modifier.padding(start = TEXT_INSET, end = ROW_INSET, bottom = 14.dp),
+                )
+            }
+            val exportOpmlTitle = "Export Saved Podcasts (OPML 2.0)"
+            row(exportOpmlTitle, "opml", "podcast", "export", "backup", "antennapod") {
+                SettingsRow(
+                    icon = SfIcons.Share,
+                    title = exportOpmlTitle,
+                    subtitle = "Copy standard AntennaPod-compatible OPML XML of your saved RSS feeds to clipboard",
+                    onClick = {
+                        val xml = com.music.kinaavi.data.radio.PodcastClient.exportOpml()
+                        val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                        cm.setPrimaryClip(android.content.ClipData.newPlainText("Kinaavi Podcasts OPML", xml))
+                        android.widget.Toast.makeText(context, "OPML subscriptions copied to clipboard", android.widget.Toast.LENGTH_SHORT).show()
+                    },
+                )
+            }
             val outputPrecisionTitle = stringResource(R.string.output_precision)
             row(outputPrecisionTitle, "pcm", "bit depth", "sample rate", "dac") {
                 SettingsRow(
