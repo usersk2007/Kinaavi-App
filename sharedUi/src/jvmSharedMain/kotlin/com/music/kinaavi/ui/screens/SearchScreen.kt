@@ -388,10 +388,11 @@ fun SearchScreen(
                         itemsIndexed(
                             items = section.rows,
                             key = { index, row ->
+                                val sec = section.title ?: "all"
                                 when (row) {
-                                    is SearchResult.TopTrack -> "top_${row.song.videoId}_$index"
-                                    is SearchResult.Track -> "track_${row.song.videoId}_$index"
-                                    is SearchResult.Browse -> "browse_${row.item.browseId}_$index"
+                                    is SearchResult.TopTrack -> "${sec}_top_${row.song.videoId}_$index"
+                                    is SearchResult.Track -> "${sec}_track_${row.song.videoId}_$index"
+                                    is SearchResult.Browse -> "${sec}_browse_${row.item.browseId}_$index"
                                 }
                             },
                         ) { index, row ->

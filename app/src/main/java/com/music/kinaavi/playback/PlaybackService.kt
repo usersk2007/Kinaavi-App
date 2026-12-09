@@ -4365,6 +4365,16 @@ class PlaybackService : MediaLibraryService() {
                     actionFactory,
                     onNotificationChangedCallback,
                 )
+                // Android 13+ (HyperOS, OneUI, Pixel) natively renders full-bleed Control Center /
+                // lock-screen media cards from MediaStyle + fullBleedBitmapLoader() + artworkData.
+                // Attaching custom RemoteViews or re-wrapping base.notification on API 33+ triggers
+                // RemoteServiceException / BadForegroundServiceNotificationException on strict ROMs.
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                    return base
+                }
+                if (!AppSettings.fullBleedNotificationCard.value) {
+                    return base
+                }
                 return runCatching {
                     val meta = mediaSession.player.mediaMetadata
                     val rawArt = meta.artworkUri?.toString()?.let { notifBitmapCache.get(it) }
@@ -4381,13 +4391,9 @@ class PlaybackService : MediaLibraryService() {
                         enhanced.setLargeIcon(safeArt)
                         val dominant = extractDarkVibrantColor(safeArt)
                         if (dominant != 0) enhanced.setColor(dominant)
-                        if (AppSettings.fullBleedNotificationCard.value ||
-                            android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU
-                        ) {
-                            val rv = buildFullBleedRemoteViews(mediaSession, meta, safeArt, dominant)
-                            enhanced.setCustomContentView(rv)
-                            enhanced.setCustomBigContentView(rv)
-                        }
+                        val rv = buildFullBleedRemoteViews(mediaSession, meta, safeArt, dominant)
+                        enhanced.setCustomContentView(rv)
+                        enhanced.setCustomBigContentView(rv)
                     }
                     androidx.media3.session.MediaNotification(base.notificationId, enhanced.build())
                 }.getOrElse { base }
@@ -4424,6 +4430,11 @@ class PlaybackService : MediaLibraryService() {
         rv.setImageViewResource(R.id.notif_prev, android.R.drawable.ic_media_previous)
         rv.setImageViewResource(R.id.notif_play_pause, if (isPlaying) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play)
         rv.setImageViewResource(R.id.notif_next, android.R.drawable.ic_media_next)
+        runCatching {
+            rv.setInt(R.id.notif_prev, "setColorFilter", android.graphics.Color.WHITE)
+            rv.setInt(R.id.notif_play_pause, "setColorFilter", android.graphics.Color.WHITE)
+            rv.setInt(R.id.notif_next, "setColorFilter", android.graphics.Color.WHITE)
+        }
         fun keyPending(keyCode: Int, reqCode: Int): PendingIntent {
             val intent = Intent(Intent.ACTION_MEDIA_BUTTON).setPackage(packageName)
                 .putExtra(Intent.EXTRA_KEY_EVENT, android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, keyCode))
@@ -4502,13 +4513,13 @@ class PlaybackService : MediaLibraryService() {
         val artUri = mediaItem.mediaMetadata.artworkUri ?: return
         controlCenterArtworkJob?.cancel()
         controlCenterArtworkJob = scope.launch(Dispatchers.IO) {
-            val hiRes = loadSharpSquareBitmap(artUri, outSize = 640, config = android.graphics.Bitmap.Config.RGB_565)
-                ?: runCatching { fullBleedBitmapLoader().loadBitmap(artUri).get() }.getOrNull()
+            val hiRes = loadSharpSquareBitmap(artUri, outSize = 512, config = android.graphics.Bitmap.Config.RGB_565)
+                ?: runCatching { sharedBitmapLoader.loadBitmap(artUri).get() }.getOrNull()
                 ?: return@launch
             if (notifBitmapCache.get(artUri.toString()) == null && !hiRes.isRecycled) {
                 notifBitmapCache.put(
                     artUri.toString(),
-                    trimDarkBarsAndCenterCropSquare(hiRes, outSize = 256, config = android.graphics.Bitmap.Config.RGB_565),
+                    trimDarkBarsAndCenterCropSquare(hiRes, outSize = 384, config = android.graphics.Bitmap.Config.RGB_565),
                 )
             }
             val stream = java.io.ByteArrayOutputStream()
@@ -4531,46 +4542,52 @@ class PlaybackService : MediaLibraryService() {
 
     private fun trimDarkBarsAndCenterCropSquare(
         src: android.graphics.Bitmap,
-        outSize: Int = 640,
+        outSize: Int = 512,
         config: android.graphics.Bitmap.Config = android.graphics.Bitmap.Config.RGB_565,
     ): android.graphics.Bitmap {
-        val w = src.width
-        val h = src.height
-        if (w <= 4 || h <= 4) return src
-        // Only strip letterbox bars when source aspect ratio is wider/taller than square (e.g. 4:3 hqdefault or 16:9)
-        var top = 0
-        var bottom = h - 1
-        if (w != h) {
-            fun isDarkRow(y: Int): Boolean {
-                var bright = 0
-                val step = maxOf(1, w / 16)
-                var x = 0
-                while (x < w) {
-                    val p = src.getPixel(x, y)
-                    val lum = (android.graphics.Color.red(p) + android.graphics.Color.green(p) + android.graphics.Color.blue(p)) / 3
-                    if (lum > 14) bright++
-                    x += step
-                }
-                return bright == 0
+        if (src.isRecycled || src.width <= 4 || src.height <= 4) return src
+        return runCatching {
+            val work = if (src.config == android.graphics.Bitmap.Config.HARDWARE) {
+                src.copy(android.graphics.Bitmap.Config.ARGB_8888, false) ?: return@runCatching src
+            } else {
+                src
             }
-            while (top < h / 5 && isDarkRow(top)) top++
-            while (bottom > (h * 4) / 5 && isDarkRow(bottom)) bottom--
-        }
-        val contentH = (bottom - top + 1).coerceAtLeast(1)
-        val side = minOf(w, contentH)
-        val x = (w - side) / 2
-        val y = top + (contentH - side) / 2
-        val square = android.graphics.Bitmap.createBitmap(src, x, y, side, side)
-        val opaque = android.graphics.Bitmap.createBitmap(outSize, outSize, config)
-        val canvas = android.graphics.Canvas(opaque)
-        canvas.drawColor(android.graphics.Color.BLACK)
-        canvas.drawBitmap(
-            square,
-            android.graphics.Rect(0, 0, side, side),
-            android.graphics.Rect(0, 0, outSize, outSize),
-            android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG),
-        )
-        return opaque
+            val w = work.width
+            val h = work.height
+            var top = 0
+            var bottom = h - 1
+            if (w != h) {
+                fun isDarkRow(y: Int): Boolean {
+                    var bright = 0
+                    val step = maxOf(1, w / 16)
+                    var x = 0
+                    while (x < w) {
+                        val p = work.getPixel(x, y)
+                        val lum = (android.graphics.Color.red(p) + android.graphics.Color.green(p) + android.graphics.Color.blue(p)) / 3
+                        if (lum > 14) bright++
+                        x += step
+                    }
+                    return bright == 0
+                }
+                while (top < h / 5 && isDarkRow(top)) top++
+                while (bottom > (h * 4) / 5 && isDarkRow(bottom)) bottom--
+            }
+            val contentH = (bottom - top + 1).coerceAtLeast(1)
+            val side = minOf(w, contentH).coerceAtLeast(1)
+            val x = ((w - side) / 2).coerceIn(0, (w - side).coerceAtLeast(0))
+            val y = (top + (contentH - side) / 2).coerceIn(0, (h - side).coerceAtLeast(0))
+            val square = android.graphics.Bitmap.createBitmap(work, x, y, side, side)
+            val opaque = android.graphics.Bitmap.createBitmap(outSize, outSize, config)
+            val canvas = android.graphics.Canvas(opaque)
+            canvas.drawColor(android.graphics.Color.BLACK)
+            canvas.drawBitmap(
+                square,
+                android.graphics.Rect(0, 0, side, side),
+                android.graphics.Rect(0, 0, outSize, outSize),
+                android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG),
+            )
+            opaque
+        }.getOrElse { src }
     }
 
     private fun fetchBitmapViaOkHttp(url: String): android.graphics.Bitmap? = runCatching {
@@ -4588,7 +4605,7 @@ class PlaybackService : MediaLibraryService() {
 
     private fun loadSharpSquareBitmap(
         uri: Uri,
-        outSize: Int = 640,
+        outSize: Int = 512,
         config: android.graphics.Bitmap.Config = android.graphics.Bitmap.Config.RGB_565,
     ): android.graphics.Bitmap? {
         val rawUrl = uri.toString()
@@ -4598,30 +4615,42 @@ class PlaybackService : MediaLibraryService() {
         return trimDarkBarsAndCenterCropSquare(decoded, outSize, config)
     }
 
+    private val bitmapLoaderExecutor by lazy {
+        com.google.common.util.concurrent.MoreExecutors.listeningDecorator(
+            java.util.concurrent.Executors.newFixedThreadPool(2),
+        )
+    }
+
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-    private fun fullBleedBitmapLoader(): androidx.media3.common.util.BitmapLoader {
+    private val sharedBitmapLoader: androidx.media3.common.util.BitmapLoader by lazy {
         val delegate = androidx.media3.session.CacheBitmapLoader(
             androidx.media3.datasource.DataSourceBitmapLoader(this),
         )
-        val exec = com.google.common.util.concurrent.MoreExecutors.listeningDecorator(
-            java.util.concurrent.Executors.newFixedThreadPool(2),
-        )
-        return object : androidx.media3.common.util.BitmapLoader {
+        object : androidx.media3.common.util.BitmapLoader {
             override fun supportsMimeType(mimeType: String): Boolean = delegate.supportsMimeType(mimeType)
             override fun decodeBitmap(data: ByteArray): ListenableFuture<android.graphics.Bitmap> =
-                Futures.transform(delegate.decodeBitmap(data), { trimDarkBarsAndCenterCropSquare(it) }, exec)
+                Futures.transform(
+                    delegate.decodeBitmap(data),
+                    { bmp -> trimDarkBarsAndCenterCropSquare(bmp, outSize = 384, config = android.graphics.Bitmap.Config.RGB_565) },
+                    bitmapLoaderExecutor,
+                )
             override fun loadBitmap(uri: Uri): ListenableFuture<android.graphics.Bitmap> {
                 val key = uri.toString()
                 notifBitmapCache.get(key)?.takeIf { !it.isRecycled }?.let { return Futures.immediateFuture(it) }
-                return exec.submit<android.graphics.Bitmap> {
-                    val sharp = loadSharpSquareBitmap(uri, outSize = 256, config = android.graphics.Bitmap.Config.RGB_565)
-                        ?: trimDarkBarsAndCenterCropSquare(delegate.loadBitmap(uri).get(), outSize = 256, config = android.graphics.Bitmap.Config.RGB_565)
+                return bitmapLoaderExecutor.submit<android.graphics.Bitmap> {
+                    val sharp = loadSharpSquareBitmap(uri, outSize = 384, config = android.graphics.Bitmap.Config.RGB_565)
+                        ?: runCatching { delegate.loadBitmap(uri).get() }.getOrNull()
+                            ?.let { trimDarkBarsAndCenterCropSquare(it, outSize = 384, config = android.graphics.Bitmap.Config.RGB_565) }
+                        ?: android.graphics.Bitmap.createBitmap(64, 64, android.graphics.Bitmap.Config.RGB_565)
                     notifBitmapCache.put(key, sharp)
                     sharp
                 }
             }
         }
     }
+
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    private fun fullBleedBitmapLoader(): androidx.media3.common.util.BitmapLoader = sharedBitmapLoader
 
     private fun sessionActivity(): PendingIntent = PendingIntent.getActivity(
         this,

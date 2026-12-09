@@ -10,10 +10,11 @@
         android:layout_height="match_parent"
         android:scaleType="centerCrop" />
 
-    <View
+    <ImageView
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="@drawable/notification_scrim" />
+        android:scaleType="fitXY"
+        android:src="@drawable/notification_scrim" />
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -74,8 +75,7 @@
                 android:clickable="true"
                 android:contentDescription="Previous"
                 android:padding="7dp"
-                android:scaleType="fitCenter"
-                android:tint="#FFFFFFFF" />
+                android:scaleType="fitCenter" />
 
             <ImageView
                 android:id="@+id/notif_play_pause"
@@ -85,8 +85,7 @@
                 android:clickable="true"
                 android:contentDescription="Play or Pause"
                 android:padding="6dp"
-                android:scaleType="fitCenter"
-                android:tint="#FFFFFFFF" />
+                android:scaleType="fitCenter" />
 
             <ImageView
                 android:id="@+id/notif_next"
@@ -96,8 +95,7 @@
                 android:clickable="true"
                 android:contentDescription="Next"
                 android:padding="7dp"
-                android:scaleType="fitCenter"
-                android:tint="#FFFFFFFF" />
+                android:scaleType="fitCenter" />
         </LinearLayout>
     </LinearLayout>
 </FrameLayout>
