@@ -4348,13 +4348,6 @@ class PlaybackService : MediaLibraryService() {
 
     private val notifBitmapCache = android.util.LruCache<String, android.graphics.Bitmap>(16)
 
-    @Volatile
-    private var lastNotifArgs: Triple<
-        MediaSession,
-        ImmutableList<CommandButton>,
-        Pair<androidx.media3.session.MediaNotification.ActionFactory, androidx.media3.session.MediaNotification.Provider.Callback>,
-    >? = null
-
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     private fun createFullBleedNotificationProvider(
         delegate: DefaultMediaNotificationProvider,
@@ -4366,31 +4359,38 @@ class PlaybackService : MediaLibraryService() {
                 actionFactory: androidx.media3.session.MediaNotification.ActionFactory,
                 onNotificationChangedCallback: androidx.media3.session.MediaNotification.Provider.Callback,
             ): androidx.media3.session.MediaNotification {
-                lastNotifArgs = Triple(mediaSession, customLayout, actionFactory to onNotificationChangedCallback)
                 val base = delegate.createNotification(
                     mediaSession,
                     customLayout,
                     actionFactory,
                     onNotificationChangedCallback,
                 )
-                val meta = mediaSession.player.mediaMetadata
-                val cachedArt = meta.artworkUri?.toString()?.let { notifBitmapCache.get(it) }
-                    ?: (base.notification.getLargeIcon()?.loadDrawable(this@PlaybackService) as? android.graphics.drawable.BitmapDrawable)?.bitmap
-                val enhanced = androidx.core.app.NotificationCompat.Builder(this@PlaybackService, base.notification)
-                enhanced.setColorized(true)
-                if (cachedArt != null) {
-                    enhanced.setLargeIcon(cachedArt)
-                    val dominant = extractDarkVibrantColor(cachedArt)
-                    if (dominant != 0) enhanced.setColor(dominant)
-                    if (AppSettings.fullBleedNotificationCard.value ||
-                        android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU
-                    ) {
-                        val rv = buildFullBleedRemoteViews(mediaSession, meta, cachedArt, dominant)
-                        enhanced.setCustomContentView(rv)
-                        enhanced.setCustomBigContentView(rv)
+                return runCatching {
+                    val meta = mediaSession.player.mediaMetadata
+                    val rawArt = meta.artworkUri?.toString()?.let { notifBitmapCache.get(it) }
+                        ?: (base.notification.getLargeIcon()?.loadDrawable(this@PlaybackService) as? android.graphics.drawable.BitmapDrawable)?.bitmap
+                    val safeArt = rawArt?.takeIf { !it.isRecycled && it.config != android.graphics.Bitmap.Config.HARDWARE }
+                        ?.let { bmp ->
+                            if (bmp.width > 256 || bmp.height > 256 || bmp.config != android.graphics.Bitmap.Config.RGB_565) {
+                                trimDarkBarsAndCenterCropSquare(bmp, outSize = 256, config = android.graphics.Bitmap.Config.RGB_565)
+                            } else bmp
+                        }
+                    val enhanced = androidx.core.app.NotificationCompat.Builder(this@PlaybackService, base.notification)
+                    enhanced.setColorized(true)
+                    if (safeArt != null) {
+                        enhanced.setLargeIcon(safeArt)
+                        val dominant = extractDarkVibrantColor(safeArt)
+                        if (dominant != 0) enhanced.setColor(dominant)
+                        if (AppSettings.fullBleedNotificationCard.value ||
+                            android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU
+                        ) {
+                            val rv = buildFullBleedRemoteViews(mediaSession, meta, safeArt, dominant)
+                            enhanced.setCustomContentView(rv)
+                            enhanced.setCustomBigContentView(rv)
+                        }
                     }
-                }
-                return androidx.media3.session.MediaNotification(base.notificationId, enhanced.build())
+                    androidx.media3.session.MediaNotification(base.notificationId, enhanced.build())
+                }.getOrElse { base }
             }
 
             override fun handleCustomCommand(
@@ -4446,9 +4446,10 @@ class PlaybackService : MediaLibraryService() {
      * identically on HyperOS Classic, MIUI, Samsung One UI, and stock Android.
      */
     private fun compositeFullBleedCardBitmap(src: android.graphics.Bitmap, dominantColor: Int): android.graphics.Bitmap {
-        val targetW = 720
-        val targetH = 340
-        val out = android.graphics.Bitmap.createBitmap(targetW, targetH, android.graphics.Bitmap.Config.ARGB_8888)
+        // Keep total notification IPC payload well below Android's 1 MB Binder limit (~115 KB RGB_565).
+        val targetW = 360
+        val targetH = 160
+        val out = android.graphics.Bitmap.createBitmap(targetW, targetH, android.graphics.Bitmap.Config.RGB_565)
         val canvas = android.graphics.Canvas(out)
         val srcRatio = src.width.toFloat() / src.height.coerceAtLeast(1)
         val dstRatio = targetW.toFloat() / targetH
@@ -4485,6 +4486,7 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private fun extractDarkVibrantColor(bmp: android.graphics.Bitmap): Int {
+        if (bmp.isRecycled || bmp.config == android.graphics.Bitmap.Config.HARDWARE) return 0
         val cx = bmp.width / 2
         val cy = bmp.height / 2
         val p = bmp.getPixel(cx.coerceIn(0, bmp.width - 1), cy.coerceIn(0, bmp.height - 1))
@@ -4500,33 +4502,28 @@ class PlaybackService : MediaLibraryService() {
         val artUri = mediaItem.mediaMetadata.artworkUri ?: return
         controlCenterArtworkJob?.cancel()
         controlCenterArtworkJob = scope.launch(Dispatchers.IO) {
-            val hiRes = loadSharpSquareBitmap(artUri, outSize = 960, config = android.graphics.Bitmap.Config.ARGB_8888)
+            val hiRes = loadSharpSquareBitmap(artUri, outSize = 640, config = android.graphics.Bitmap.Config.RGB_565)
                 ?: runCatching { fullBleedBitmapLoader().loadBitmap(artUri).get() }.getOrNull()
                 ?: return@launch
-            notifBitmapCache.put(artUri.toString(), hiRes)
+            if (notifBitmapCache.get(artUri.toString()) == null && !hiRes.isRecycled) {
+                notifBitmapCache.put(
+                    artUri.toString(),
+                    trimDarkBarsAndCenterCropSquare(hiRes, outSize = 256, config = android.graphics.Bitmap.Config.RGB_565),
+                )
+            }
             val stream = java.io.ByteArrayOutputStream()
-            hiRes.compress(android.graphics.Bitmap.CompressFormat.JPEG, 92, stream)
+            hiRes.compress(android.graphics.Bitmap.CompressFormat.JPEG, 88, stream)
             val jpegBytes = stream.toByteArray()
             if (jpegBytes.isEmpty()) return@launch
             withContext(Dispatchers.Main) {
                 val live = this@PlaybackService.player ?: return@withContext
                 if (live != exoPlayer || live.currentMediaItem?.mediaId != targetId) return@withContext
-                live.playlistMetadata = live.mediaMetadata
-                    .buildUpon()
-                    .setArtworkUri(artUri)
-                    .setArtworkData(jpegBytes, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
-                    .build()
-                lastNotifArgs?.let { (session, layout, pair) ->
-                    runCatching {
-                        val updated = createFullBleedNotificationProvider(
-                            DefaultMediaNotificationProvider.Builder(this@PlaybackService)
-                                .setChannelId(CHANNEL_ID)
-                                .setChannelName(R.string.playback_channel_name)
-                                .build()
-                                .apply { setSmallIcon(R.drawable.ic_notification_logo) },
-                        ).createNotification(session, layout, pair.first, pair.second)
-                        pair.second.onNotificationChanged(updated)
-                    }
+                runCatching {
+                    live.playlistMetadata = live.mediaMetadata
+                        .buildUpon()
+                        .setArtworkUri(artUri)
+                        .setArtworkData(jpegBytes, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
+                        .build()
                 }
             }
         }
@@ -4615,10 +4612,10 @@ class PlaybackService : MediaLibraryService() {
                 Futures.transform(delegate.decodeBitmap(data), { trimDarkBarsAndCenterCropSquare(it) }, exec)
             override fun loadBitmap(uri: Uri): ListenableFuture<android.graphics.Bitmap> {
                 val key = uri.toString()
-                notifBitmapCache.get(key)?.let { return Futures.immediateFuture(it) }
+                notifBitmapCache.get(key)?.takeIf { !it.isRecycled }?.let { return Futures.immediateFuture(it) }
                 return exec.submit<android.graphics.Bitmap> {
-                    val sharp = loadSharpSquareBitmap(uri, outSize = 640, config = android.graphics.Bitmap.Config.RGB_565)
-                        ?: trimDarkBarsAndCenterCropSquare(delegate.loadBitmap(uri).get(), outSize = 640, config = android.graphics.Bitmap.Config.RGB_565)
+                    val sharp = loadSharpSquareBitmap(uri, outSize = 256, config = android.graphics.Bitmap.Config.RGB_565)
+                        ?: trimDarkBarsAndCenterCropSquare(delegate.loadBitmap(uri).get(), outSize = 256, config = android.graphics.Bitmap.Config.RGB_565)
                     notifBitmapCache.put(key, sharp)
                     sharp
                 }
@@ -9202,14 +9199,17 @@ class PlaybackService : MediaLibraryService() {
 
     private fun applyTrackPlaybackFeatures(exoPlayer: ExoPlayer, mediaItem: MediaItem?) {
         val id = mediaItem?.mediaId ?: return
-        val isPodcast = com.music.kinaavi.data.radio.PodcastClient.isPodcastId(id)
-        val targetSpeed = if (isPodcast) AppSettings.podcastVariableSpeed.value else AppSettings.playbackSpeed.value
-        val pitch = AppSettings.effectiveVoicePitchRatio()
-        exoPlayer.playbackParameters = androidx.media3.common.PlaybackParameters(targetSpeed, pitch)
-        if (isPodcast && AppSettings.podcastAutoResume.value) {
-            val savedMs = com.music.kinaavi.data.radio.PodcastClient.episodeResumePositionMs(id)
-            if (savedMs > 5_000L && exoPlayer.currentPosition < 4_000L) {
-                exoPlayer.seekTo(savedMs)
+        runCatching {
+            val isPodcast = com.music.kinaavi.data.radio.PodcastClient.isPodcastId(id)
+            val targetSpeed = (if (isPodcast) AppSettings.podcastVariableSpeed.value else AppSettings.playbackSpeed.value)
+                .coerceIn(0.25f, 3.0f)
+            val pitch = AppSettings.effectiveVoicePitchRatio().coerceIn(0.25f, 3.0f)
+            exoPlayer.playbackParameters = androidx.media3.common.PlaybackParameters(targetSpeed, pitch)
+            if (isPodcast && AppSettings.podcastAutoResume.value) {
+                val savedMs = com.music.kinaavi.data.radio.PodcastClient.episodeResumePositionMs(id)
+                if (savedMs > 5_000L && exoPlayer.currentPosition < 4_000L) {
+                    exoPlayer.seekTo(savedMs)
+                }
             }
         }
     }
@@ -11012,9 +11012,9 @@ class PlaybackService : MediaLibraryService() {
          */
         const val DISCORD_TEARDOWN_TIMEOUT_MS = 3_000L
 
-        /** Upper bound per range; aggressively pulls full high-speed chunks when Turbo Buffer is on. */
+        /** Upper bound per range; kept at 1 MB so YouTube/CDN range requests stay fast and reliable. */
         val STREAM_CHUNK_BYTES: Long
-            get() = if (AppSettings.turboNetworkBuffer.value) 4L * 1024 * 1024 else 1L * 1024 * 1024
+            get() = 1L * 1024 * 1024
 
         /** Shortest gap "skip silence" is allowed to touch. */
         const val MIN_SILENCE_US = 1_000_000L
@@ -11025,9 +11025,9 @@ class PlaybackService : MediaLibraryService() {
         /** Past any song, so the byte ceiling is what stops loading. */
         const val FAR_BUFFER_MS = 15 * 60 * 1000
 
-        /** 32 MB aggressive buffer for uninterrupted Hi-Res FLAC, long podcasts & 1080p Live TV. */
+        /** Safe buffer ceiling (16 MB Turbo, 8 MB standard) without OOM or read stalls. */
         val FAR_BUFFER_BYTES: Int
-            get() = if (AppSettings.turboNetworkBuffer.value) 32 * 1024 * 1024 else 16 * 1024 * 1024
+            get() = if (AppSettings.turboNetworkBuffer.value) 16 * 1024 * 1024 else 8 * 1024 * 1024
 
         /**
          * A short nudge backwards, and no more: this shares the byte ceiling

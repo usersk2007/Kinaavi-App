@@ -3,6 +3,10 @@ package com.music.kinaavi.data
 import com.music.kinaavi.data.radio.PodcastClient
 import com.music.kinaavi.data.sponsorblock.SkipSegment
 import com.music.kinaavi.data.sponsorblock.SponsorBlockClient
+import com.music.kinaavi.data.spotify.extractEmbedEntityCover
+import com.music.kinaavi.data.spotify.largestSource
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -10,6 +14,40 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SponsorBlockAndOpmlTest {
+
+    @Test
+    fun selectsLargestSpotifyPodcastCoverFromPathfinderAndEmbedShapes() {
+        val embedEntity = Json.parseToJsonElement(
+            """
+            {
+              "visualIdentity": {
+                "image": [
+                  {"url": "https://image-cdn-ak.spotifycdn.com/300", "maxWidth": 300},
+                  {"url": "https://image-cdn-ak.spotifycdn.com/640", "maxWidth": 640},
+                  {"url": "https://image-cdn-ak.spotifycdn.com/64", "maxWidth": 64}
+                ]
+              },
+              "relatedEntityCoverArt": [
+                {"url": "https://image-cdn-ak.spotifycdn.com/rel640", "maxWidth": 640}
+              ]
+            }
+            """.trimIndent(),
+        ).jsonObject
+        assertEquals("https://image-cdn-ak.spotifycdn.com/640", extractEmbedEntityCover(embedEntity))
+
+        val pathfinderCoverArt = Json.parseToJsonElement(
+            """
+            {
+              "sources": [
+                {"url": "https://i.scdn.co/ab67656300005f1f111", "width": 300},
+                {"url": "https://i.scdn.co/ab6765630000ba8a222", "width": 640},
+                {"url": "https://i.scdn.co/ab67656300005f1f064", "width": 64}
+              ]
+            }
+            """.trimIndent(),
+        ).jsonObject
+        assertEquals("https://i.scdn.co/ab6765630000ba8a222", largestSource(pathfinderCoverArt))
+    }
 
     @Test
     fun parsesSponsorBlockHashPrefixAndSkipsMatchingWindow() {

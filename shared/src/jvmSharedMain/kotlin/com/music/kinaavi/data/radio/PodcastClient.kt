@@ -564,15 +564,20 @@ object PodcastClient {
                 }
             if (bestRss != null && bestRss.feedUrl.startsWith("http")) {
                 val feedId = bestRss.id.removePrefix("pi_").takeIf { bestRss.id.startsWith("pi_") }
-                val piEps = fetchPodcastIndexEpisodes(bestRss.feedUrl, feedId, showId, show.title, bestRss.author.ifBlank { show.author }, show.artworkUrl ?: bestRss.artworkUrl)
+                val showArtwork = show.artworkUrl?.takeIf { it.isNotBlank() }
+                    ?: bestRss.artworkUrl?.takeIf { it.isNotBlank() }
+                    ?: SpotifyLibrary.fetchOembedCover("https://open.spotify.com/show/$spId")
+                val piEps = fetchPodcastIndexEpisodes(bestRss.feedUrl, feedId, showId, show.title, bestRss.author.ifBlank { show.author }, showArtwork)
                 if (piEps.isNotEmpty()) return@withContext piEps
-                val rssEps = fetchAndParseRss(bestRss.feedUrl, showId, show.title, bestRss.author.ifBlank { show.author }, show.artworkUrl ?: bestRss.artworkUrl)
+                val rssEps = fetchAndParseRss(bestRss.feedUrl, showId, show.title, bestRss.author.ifBlank { show.author }, showArtwork)
                 if (rssEps.isNotEmpty()) return@withContext rssEps
             }
 
             // 2) Spotify-Exclusive show (DRM protected full audio, no public RSS feed):
             // return all real episodes using Spotify Web/Embed metadata so user can open/play in Web Player or preview.
             val spEpisodes = runCatching { SpotifyLibrary.showEpisodes(spId, show.title) }.getOrDefault(emptyList())
+            val fallbackCover = show.artworkUrl?.takeIf { it.isNotBlank() }
+                ?: SpotifyLibrary.fetchOembedCover("https://open.spotify.com/show/$spId")
             return@withContext spEpisodes.map { ep ->
                 val epId = "$PODCAST_SPOTIFY_WEB_PREFIX${ep.id}"
                 ep.audioPreviewUrl?.let { episodeStreamUrls[epId] = it }
@@ -580,7 +585,7 @@ object PodcastClient {
                     videoId = epId,
                     title = ep.name,
                     artist = show.author.ifBlank { show.title } + " · Spotify",
-                    thumbnailUrl = ep.imageUrl ?: show.artworkUrl,
+                    thumbnailUrl = ep.imageUrl?.takeIf { it.isNotBlank() } ?: fallbackCover,
                     durationText = formatDurationText((ep.durationMs / 1000).coerceAtLeast(1)),
                     albumName = show.title,
                     sourceQuality = "SPOTIFY",
@@ -760,38 +765,42 @@ object PodcastClient {
                 "https://open.spotify.com/show/${raw.removePrefix("spotify:show:")}"
             } else raw
             val embed = SpotifyLibrary.resolveEmbedShowOrEpisode(normalizedUrl)
-            if (embed != null) {
-                val showTitle = embed.showTitle.ifBlank { embed.queryTitle }
-                val cover = embed.coverUrl
-                val spShowId = if (embed.kind == "show") {
-                    embed.id
-                } else {
-                    normalizedUrl.substringAfter("open.spotify.com/", "").split('/').getOrNull(1)?.substringBefore("?")
-                }
+            val fallbackKind = if (normalizedUrl.contains("/episode/", ignoreCase = true)) "episode" else "show"
+            val spId = embed?.id?.takeIf { it.isNotBlank() }
+                ?: normalizedUrl.substringAfter("open.spotify.com/", "").split('/').getOrNull(1)?.substringBefore("?")
+            val cover = embed?.coverUrl?.takeIf { it.isNotBlank() }
+                ?: SpotifyLibrary.fetchOembedCover("https://open.spotify.com/$fallbackKind/${spId.orEmpty()}")
+            if (embed != null || !spId.isNullOrBlank()) {
+                val showTitle = embed?.showTitle?.ifBlank { embed.queryTitle } ?: "Spotify Podcast"
+                val spShowId = if (embed?.kind == "show") embed.id else spId
                 val encodedShow = URLEncoder.encode(showTitle, "UTF-8")
-                val rssMatches = coroutineScope {
-                    val piDef = async { searchPodcastIndex(showTitle, max = 10) }
-                    val inDef = async { searchItunesPodcasts(showTitle, limit = 10) }
-                    val usDef = async { fetchItunesShows("https://itunes.apple.com/search?term=$encodedShow&country=US&media=podcast&entity=podcast&limit=10") }
-                    val fyydDef = async { fetchFyydPodcasts(showTitle) }
-                    (piDef.await() + inDef.await() + usDef.await() + fyydDef.await())
-                        .distinctBy { it.feedUrl }
-                        .filter {
-                            normalizeTitle(it.title).contains(normalizeTitle(showTitle)) ||
-                                normalizeTitle(showTitle).contains(normalizeTitle(it.title))
-                        }
-                        .map { s -> if (s.artworkUrl.isNullOrBlank() && !cover.isNullOrBlank()) s.copy(artworkUrl = cover) else s }
+                val rssMatches = if (showTitle != "Spotify Podcast") {
+                    coroutineScope {
+                        val piDef = async { searchPodcastIndex(showTitle, max = 10) }
+                        val inDef = async { searchItunesPodcasts(showTitle, limit = 10) }
+                        val usDef = async { fetchItunesShows("https://itunes.apple.com/search?term=$encodedShow&country=US&media=podcast&entity=podcast&limit=10") }
+                        val fyydDef = async { fetchFyydPodcasts(showTitle) }
+                        (piDef.await() + inDef.await() + usDef.await() + fyydDef.await())
+                            .distinctBy { it.feedUrl }
+                            .filter {
+                                normalizeTitle(it.title).contains(normalizeTitle(showTitle)) ||
+                                    normalizeTitle(showTitle).contains(normalizeTitle(it.title))
+                            }
+                            .map { s -> if (!cover.isNullOrBlank() && s.artworkUrl.isNullOrBlank()) s.copy(artworkUrl = cover) else s }
+                    }
+                } else {
+                    emptyList()
                 }
                 if (rssMatches.isNotEmpty()) {
                     rssMatches.first().let(::saveShowToHistory)
                     return@withContext rssMatches.map(::toShelfItem)
                 }
                 if (!spShowId.isNullOrBlank()) {
-                    val showKey = if (embed.kind == "episode") "sp_ep_$spShowId" else "sp_$spShowId"
+                    val showKey = if (embed?.kind == "episode" || fallbackKind == "episode") "sp_ep_$spShowId" else "sp_$spShowId"
                     val ps = PodcastShow(
                         id = showKey,
                         title = showTitle,
-                        author = embed.author.ifBlank { "Spotify Podcast" },
+                        author = embed?.author?.ifBlank { "Spotify Podcast" } ?: "Spotify Podcast",
                         feedUrl = "spotify:show:$spShowId",
                         artworkUrl = cover,
                     )
