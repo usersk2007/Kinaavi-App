@@ -2777,8 +2777,8 @@ private fun KinaaviApp(
             onPlayPause = {
                 togglePlayPause()
             },
-            onNext = { controller?.seekToNextMediaItem() },
-            onPrevious = { controller?.seekToPrevious() },
+            onNext = { runCatching { controller?.seekToNextMediaItem() } },
+            onPrevious = { runCatching { controller?.seekToPrevious() } },
             previousRestarts = {
                 controller?.let {
                     it.currentPosition > it.maxSeekToPreviousPosition || !it.hasPreviousMediaItem()
@@ -4703,8 +4703,8 @@ private fun KinaaviApp(
                         onPlayPause = {
                             togglePlayPause()
                         },
-                        onNext = { controller?.seekToNextMediaItem() },
-                        onPrevious = { controller?.seekToPrevious() },
+                        onNext = { runCatching { controller?.seekToNextMediaItem() } },
+                        onPrevious = { runCatching { controller?.seekToPrevious() } },
                         onExpand = if (reducePlayerMotion) {
                             { showNowPlaying = true }
                         } else {
@@ -4743,8 +4743,8 @@ private fun KinaaviApp(
                             onPlayPause = {
                                 togglePlayPause()
                             },
-                            onNext = { controller?.seekToNextMediaItem() },
-                            onPrevious = { controller?.seekToPrevious() },
+                            onNext = { runCatching { controller?.seekToNextMediaItem() } },
+                            onPrevious = { runCatching { controller?.seekToPrevious() } },
                             onExpand = if (reducePlayerMotion) {
                                 { showNowPlaying = true }
                             } else {
@@ -5013,7 +5013,9 @@ private fun KinaaviApp(
                             currentVideoId = player.song?.videoId,
                         )
                     ) {
-                        controller?.seekToNextMediaItem()
+                        // A released/reconnecting controller must never throw
+                        // out of a click handler and take the activity with it.
+                        runCatching { controller?.seekToNextMediaItem() }
                     }
                 },
                 onAddToPlaylist = {

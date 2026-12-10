@@ -2610,6 +2610,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * alone.
      */
     private fun startSearchPipeline() = viewModelScope.launch {
+        try {
         searchRequests
             .collectLatest { request ->
                 val key = cacheKey(request.query, request.filter)
@@ -2837,10 +2838,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // whether it succeeded or failed.
                 if (request.requestId != newestRequestId.get()) return@collectLatest
                 _results.value = result.fold(
-                    onSuccess = { page -> published(page, key, request.requestId, request.query, request.filter) },
+                    onSuccess = { page ->
+                        // Publishing must never take the search pipeline (and
+                        // with it the app) down: a throw while folding the FM
+                        // matches in would otherwise escape collectLatest and
+                        // crash on the listener's very first search.
+                        runCatching { published(page, key, request.requestId, request.query, request.filter) }
+                            .getOrElse { failure -> UiState.Error(failure.friendly()) }
+                    },
                     onFailure = { failure -> UiState.Error(failure.friendly()) },
                 )
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // The pipeline dying must look like a failed search, not a crash
+            // out of the app — above all on a fresh install's first query.
+            _results.value = UiState.Error(e.friendly())
+        }
     }
 
     /**

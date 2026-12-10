@@ -90,12 +90,16 @@ class MediaWidgetActions : BroadcastReceiver() {
             // The prepare is so the new track actually loads, and so the session
             // reports it and the widget follows.
             ACTION_NEXT -> {
-                seekToNextMediaItem()
-                prepareIfIdle()
+                runCatching {
+                    seekToNextMediaItem()
+                    prepareIfIdle()
+                }
             }
             ACTION_PREVIOUS -> {
-                seekToPreviousMediaItem()
-                prepareIfIdle()
+                runCatching {
+                    seekToPreviousMediaItem()
+                    prepareIfIdle()
+                }
             }
             // The same session commands the notification's Favorite and Shuffle
             // send, so the service does the work — optimistic like with a

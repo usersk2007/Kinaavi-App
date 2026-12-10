@@ -141,11 +141,11 @@ fun TvNowPlayingScreen(
         flashTick++
     }
     val skipNext: () -> Unit = {
-        mediaController?.seekToNextMediaItem()
+        runCatching { mediaController?.seekToNextMediaItem() }
         if (!controlsVisible) showFlash(TvFlash.Next)
     }
     val skipPrevious: () -> Unit = {
-        mediaController?.seekToPrevious()
+        runCatching { mediaController?.seekToPrevious() }
         if (!controlsVisible) showFlash(TvFlash.Previous)
     }
     val commitScrub: () -> Unit = {

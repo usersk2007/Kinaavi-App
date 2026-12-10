@@ -161,6 +161,7 @@ import com.music.kinaavi.widget.MediaWidget
 import com.music.kinaavi.widget.MediaWidgetSnapshot
 import com.music.kinaavi.wear.WearBridge
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -780,7 +781,22 @@ class PlaybackService : MediaLibraryService() {
      */
     private var discordPresenceUp = false
 
-    private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+    // A handler, not just a SupervisorJob: without one, any launch() that
+    // throws (a lyrics miss, an autoplay race while the listener is skipping
+    // furiously on a fresh install) reaches the process uncaught handler and
+    // takes the whole app out of the foreground. Log it and let the player
+    // carry on — a failed background nicety is never worth a crash.
+    private val scope = CoroutineScope(
+        Dispatchers.Main + SupervisorJob() + CoroutineExceptionHandler { _, throwable ->
+            runCatching {
+                TrackLog.w(
+                    "Kinaavi",
+                    "background playback work failed: ${throwable.message}",
+                    throwable,
+                )
+            }
+        },
+    )
 
     /** Canonical context owner for the active local bounded album/playlist. */
     private val boundedContextRegistry = ContextRegistry { snapshot ->
@@ -1149,23 +1165,36 @@ class PlaybackService : MediaLibraryService() {
             // catching up, which [CastPlayback] tells apart by track.
             // A queue inverse loads the receiver explicitly with the saved clock/play state.
             // Do not let the ordinary transition path race it with a zero-position load.
-            if (!isQueueUndoRestoring(exoPlayer)) speakers.onLocalTransition(mediaItem, reason)
+            if (!isQueueUndoRestoring(exoPlayer)) {
+                runCatching { speakers.onLocalTransition(mediaItem, reason) }
+                    .onFailure { TrackLog.w("Kinaavi", "speaker transition sync failed: ${it.message}", it) }
+            }
 
             // No crossfade case to allow for here any more. A blended advance
             // never reaches this callback — the incoming track starts as the
             // *first* item of the other player — so it is booked by
             // [adoptPlayer] instead, and what is left arriving here is only ever
             // ExoPlayer moving the queue on by itself, a repeat, or a skip.
-            onTrackBecameCurrent(
-                mediaItem,
-                previousEnded = reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO ||
-                    reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT,
-                reason = reason,
-            )
+            // Guarded end to end: this listener runs on the playback thread on
+            // every skip, and one throwing helper (history write, artwork push,
+            // queue trim) must degrade a nicety, never eject the listener from
+            // the app mid-skip.
+            runCatching {
+                onTrackBecameCurrent(
+                    mediaItem,
+                    previousEnded = reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO ||
+                        reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT,
+                    reason = reason,
+                )
+            }.onFailure { TrackLog.w("Kinaavi", "track bookkeeping failed: ${it.message}", it) }
             // Prune consumed USER_QUEUE entries when playback enters CONTEXT,
             // keeping the timeline clean and ensuring REPEAT_MODE_ALL loops only CONTEXT items.
-            if (!isQueueUndoRestoring(exoPlayer)) QueueCoordinator.consumePlayedUserQueue(exoPlayer)
-            pushControlCenterArtworkData(exoPlayer, mediaItem)
+            if (!isQueueUndoRestoring(exoPlayer)) {
+                runCatching { QueueCoordinator.consumePlayedUserQueue(exoPlayer) }
+                    .onFailure { TrackLog.w("Kinaavi", "queue prune failed: ${it.message}", it) }
+            }
+            runCatching { pushControlCenterArtworkData(exoPlayer, mediaItem) }
+                .onFailure { TrackLog.w("Kinaavi", "artwork push failed: ${it.message}", it) }
 
             // The queue moving on by itself. Nobody pressed anything, but it
             // is still this device deciding what the party plays next, and no
@@ -1178,12 +1207,20 @@ class PlaybackService : MediaLibraryService() {
             autoplayLoadJob?.cancel()
             autoplayLoadJob = null
             autoplaySeed = null
-            loadAutoplayForCurrentTrack()
-            loadLyricsForCurrentTrack()
-            loadSponsorBlockForTrack(mediaItem)
-            applyTrackPlaybackFeatures(exoPlayer, mediaItem)
-            if (exoPlayer.isPlaying) startLyricsTicker()
-            refreshCustomLayouts()
+            runCatching { loadAutoplayForCurrentTrack() }
+                .onFailure { TrackLog.w("Kinaavi", "autoplay load failed: ${it.message}", it) }
+            runCatching { loadLyricsForCurrentTrack() }
+                .onFailure { TrackLog.w("Kinaavi", "lyrics load failed: ${it.message}", it) }
+            runCatching { loadSponsorBlockForTrack(mediaItem) }
+                .onFailure { TrackLog.w("Kinaavi", "sponsorblock load failed: ${it.message}", it) }
+            runCatching { applyTrackPlaybackFeatures(exoPlayer, mediaItem) }
+                .onFailure { TrackLog.w("Kinaavi", "track features failed: ${it.message}", it) }
+            if (exoPlayer.isPlaying) {
+                runCatching { startLyricsTicker() }
+                    .onFailure { TrackLog.w("Kinaavi", "lyrics ticker failed: ${it.message}", it) }
+            }
+            runCatching { refreshCustomLayouts() }
+                .onFailure { TrackLog.w("Kinaavi", "custom layout refresh failed: ${it.message}", it) }
         }
 
         /**
@@ -1199,7 +1236,13 @@ class PlaybackService : MediaLibraryService() {
             // The player this fired on, which is by definition the one the
             // session is currently pointed at.
             val exoPlayer = player ?: return
-            recoverFrom(error, exoPlayer)
+            // Recovery itself must never become the crash: a throw here (a
+            // stale index while the listener is mid-skip, a failed item
+            // rebuild) would take the app out on the very track that merely
+            // failed to stream. Log it; the player keeps its error state,
+            // which is what puts the message in front of the listener.
+            runCatching { recoverFrom(error, exoPlayer) }
+                .onFailure { TrackLog.w("Kinaavi", "playback recovery failed: ${it.message}", it) }
         }
 
         // Nothing follows the last track, so there is no transition to
@@ -1216,7 +1259,8 @@ class PlaybackService : MediaLibraryService() {
                 // watchtime the 30-second sampler happened to have reported and
                 // is never marked finished — so the one play most likely to be
                 // a full, deliberate listen is the one recorded as abandoned.
-                PlaybackTracker.onPlaybackFinished(lastPositionSeconds)
+                runCatching { PlaybackTracker.onPlaybackFinished(lastPositionSeconds) }
+                    .onFailure { TrackLog.w("Kinaavi", "finish bookkeeping failed: ${it.message}", it) }
                 lastPositionSeconds = 0
                 // The last track finished with nothing after it, so no
                 // transition will ever close it out. Scrobble it now.
@@ -1225,7 +1269,8 @@ class PlaybackService : MediaLibraryService() {
                     val lastStart = listenBrainzStartMs
                     val lastDuration = listenBrainzDurationMs
                         ?: exoPlayer.duration.takeIf { it > 0 }
-                    submitListenBrainzFinished(lastSong, lastStart, lastDuration)
+                    runCatching { submitListenBrainzFinished(lastSong, lastStart, lastDuration) }
+                        .onFailure { TrackLog.w("Kinaavi", "listenbrainz submit failed: ${it.message}", it) }
                 }
                 listenBrainzSong = null
                 listenBrainzStartMs = 0L
@@ -1234,7 +1279,8 @@ class PlaybackService : MediaLibraryService() {
                 // track finish before anything is appended. There will be no
                 // item transition to run the ordinary refill path, so give the
                 // still-enabled empty queue another chance here.
-                refreshAutoplayIfQueueEmpty()
+                runCatching { refreshAutoplayIfQueueEmpty() }
+                    .onFailure { TrackLog.w("Kinaavi", "autoplay refill failed: ${it.message}", it) }
             }
         }
 
