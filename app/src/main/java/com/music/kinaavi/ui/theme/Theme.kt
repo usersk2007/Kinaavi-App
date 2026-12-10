@@ -23,36 +23,41 @@ import com.music.kinaavi.data.settings.AppFont
 
 val AccentRed = Color(0xFFFA2D48)
 
+/**
+ * The Kinaavi Prism identity: deep violet ink, prism violet primary, warm
+ * amber secondary and rose tertiary. Deliberately unrelated to the mint-teal
+ * scheme the app shipped under its previous names with.
+ */
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFF2AF598),
-    onPrimary = Color(0xFF04140D),
-    secondary = Color(0xFFFFB86C),
-    onSecondary = Color(0xFF1F1104),
-    tertiary = Color(0xFF38BDF8),
-    onTertiary = Color(0xFF04151F),
-    background = Color(0xFF050D0D),
-    onBackground = Color(0xFFF0FAF6),
-    surface = Color(0xFF0B1717),
-    onSurface = Color(0xFFF0FAF6),
-    surfaceVariant = Color(0xFF122323),
-    onSurfaceVariant = Color(0xFF98B5AD),
-    outline = Color(0xFF213A38),
+    primary = Color(0xFF9D8CFF),
+    onPrimary = Color(0xFF17103A),
+    secondary = Color(0xFFFFC24B),
+    onSecondary = Color(0xFF2A1A00),
+    tertiary = Color(0xFFFF6B9D),
+    onTertiary = Color(0xFF2E0A18),
+    background = Color(0xFF08060F),
+    onBackground = Color(0xFFF3F1FF),
+    surface = Color(0xFF110C21),
+    onSurface = Color(0xFFF3F1FF),
+    surfaceVariant = Color(0xFF1C1533),
+    onSurfaceVariant = Color(0xFFA79FD0),
+    outline = Color(0xFF2C2350),
 )
 
 private val LightColors = lightColorScheme(
-    primary = Color(0xFF008A5B),
+    primary = Color(0xFF5B45E0),
     onPrimary = Color.White,
-    secondary = Color(0xFFC86416),
+    secondary = Color(0xFF9A6200),
     onSecondary = Color.White,
-    tertiary = Color(0xFF0284C7),
+    tertiary = Color(0xFFC22A63),
     onTertiary = Color.White,
-    background = Color(0xFFF4FBF8),
-    onBackground = Color(0xFF091A17),
+    background = Color(0xFFF6F4FF),
+    onBackground = Color(0xFF191234),
     surface = Color.White,
-    onSurface = Color(0xFF091A17),
-    surfaceVariant = Color(0xFFE3F2EC),
-    onSurfaceVariant = Color(0xFF47645D),
-    outline = Color(0xFFC2DDD3),
+    onSurface = Color(0xFF191234),
+    surfaceVariant = Color(0xFFE9E4FF),
+    onSurfaceVariant = Color(0xFF5A5480),
+    outline = Color(0xFFCFC6F2),
 )
 
 /**
@@ -221,9 +226,9 @@ fun backgroundPaletteFor(style: AppBackgroundStyle, darkTheme: Boolean): List<Co
     }
     AppBackgroundStyle.ADAPTIVE,
     AppBackgroundStyle.CUSTOM_PHOTO -> if (darkTheme) {
-        listOf(Color(0xFF050D0D), Color(0xFF050D0D))
+        listOf(Color(0xFF08060F), Color(0xFF08060F))
     } else {
-        listOf(Color(0xFFF4FBF8), Color(0xFFF4FBF8))
+        listOf(Color(0xFFF6F4FF), Color(0xFFF6F4FF))
     }
 }
 
@@ -239,7 +244,7 @@ fun KinaaviTheme(
         val brightness = 0.299f * accentSeed.red + 0.587f * accentSeed.green + 0.114f * accentSeed.blue
         baseScheme.copy(
             primary = accentSeed,
-            onPrimary = if (brightness > 0.55f) Color(0xFF04140D) else Color.White,
+            onPrimary = if (brightness > 0.55f) Color(0xFF17103A) else Color.White,
             tertiary = accentSeed.copy(alpha = 0.82f),
         )
     } else {

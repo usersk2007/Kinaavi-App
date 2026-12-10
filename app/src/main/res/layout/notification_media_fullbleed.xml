@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="156dp"
+    android:layout_height="178dp"
     android:background="#FF111111">
 
     <ImageView
@@ -58,8 +58,18 @@
             android:layout_marginTop="2dp"
             android:ellipsize="end"
             android:maxLines="1"
-            android:textColor="#EBFFFFFF"
+            android:textColor="#D6FFFFFF"
             android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/notif_album"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="1dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="#BFFFFFFF"
+            android:textSize="11sp" />
 
         <LinearLayout
             android:layout_width="match_parent"

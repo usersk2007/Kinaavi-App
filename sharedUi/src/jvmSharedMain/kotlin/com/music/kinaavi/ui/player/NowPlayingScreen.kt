@@ -161,6 +161,10 @@ import com.music.kinaavi.ui.theme.StatusBarIcons
 import com.music.kinaavi.ui.theme.stableStatusBarInsets
 import com.music.kinaavi.ui.theme.rememberArtworkTopBandLuminance
 import com.music.kinaavi.ui.theme.topBandScrimAlpha
+import com.music.kinaavi.ui.theme.rememberArtworkBottomBandLuminance
+import com.music.kinaavi.ui.theme.adaptiveOnArtColors
+import com.music.kinaavi.ui.theme.adaptiveBottomScrimAlpha
+import com.music.kinaavi.ui.theme.adaptiveBottomScrimColor
 import com.music.kinaavi.ui.LyricsProviderState
 import com.music.kinaavi.ui.haptics.Haptic
 import com.music.kinaavi.ui.haptics.rememberHaptics
@@ -1589,6 +1593,20 @@ fun NowPlayingScreen(
     // (excludes Spotify 9:16 video Canvas which uses its own dedicated presentation).
     val fullScreenStaticArt = heroMode && !spotifyCanvasOnPhone && fullBleedArt
     val coverPalette = rememberArtworkPalette(imageUrl = remoteArt, dark = true)
+    // Letters over expanded art follow the art itself: the bottom band's
+    // luminance decides white-vs-ink by WCAG contrast, and the scrim behind
+    // the title block is sized so the winner always clears 4.5:1.
+    val artBottomLuminance = rememberArtworkBottomBandLuminance(remoteArt, ART_PX)
+    val adaptiveOnArt = adaptiveOnArtColors(artBottomLuminance)
+    val bottomScrimAlpha = adaptiveBottomScrimAlpha(artBottomLuminance, adaptiveOnArt.useLightText)
+    val bottomScrimColor = adaptiveBottomScrimColor(adaptiveOnArt.useLightText)
+    val bottomScrimBrush = remember(bottomScrimColor, bottomScrimAlpha) {
+        Brush.verticalGradient(
+            0f to Color.Transparent,
+            0.55f to bottomScrimColor.copy(alpha = bottomScrimAlpha * 0.35f),
+            1f to bottomScrimColor.copy(alpha = bottomScrimAlpha),
+        )
+    }
     val adaptiveAccent = remember(coverPalette.accent) {
         colorLerp(coverPalette.accent, Color.White, 0.28f)
     }
@@ -3030,7 +3048,10 @@ fun NowPlayingScreen(
                     showAudioPipeline || showCast || showAudioOutput || showVideoQuality || showLyricsProviders ||
                     lyricsShare != null
                 val topGradientAlpha = when {
-                    fullScreenStaticArt && !playerSubviewOpen -> 0f
+                    // Expanded art under the status bar: keep the luminance-
+                    // sized scrim so the (always light) bar glyphs stay
+                    // readable on pale covers instead of vanishing into them.
+                    fullScreenStaticArt && !playerSubviewOpen -> artworkStatusScrimAlpha
                     playerSubviewOpen -> maxOf(artworkStatusScrimAlpha, SUBVIEW_STATUS_SCRIM_MIN_ALPHA)
                     else -> artworkStatusScrimAlpha
                 }
@@ -3156,6 +3177,19 @@ fun NowPlayingScreen(
                 }
 
     // Artwork mesh backdrop stays off during static full-screen art so there is zero blur behind the sleeve.
+
+                // Contrast scrim under the title block where the sleeve runs
+                // edge-to-edge behind it: sized from the art's bottom band so
+                // the adaptive title/artist colours always clear 4.5:1.
+                if (fullScreenStaticArt && !playerSubviewOpen) {
+                    Box(
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .fillMaxHeight(0.52f)
+                            .background(bottomScrimBrush),
+                    )
+                }
 
                 Column(
                     modifier = Modifier
@@ -4276,20 +4310,30 @@ fun NowPlayingScreen(
                                 SlidingSongInfo(
                                     song = song,
                                     transition = infoTransition,
-                                    modifier = Modifier.additiveChrome(LocalPlayerChrome.current),
+                                    // Ink text over pale expanded art must not be
+                                    // additively blended — adding near-black over
+                                    // bright art erases it. White text keeps the blend.
+                                    modifier = Modifier.additiveChrome(
+                                        LocalPlayerChrome.current &&
+                                            (!fullScreenStaticArt || adaptiveOnArt.useLightText),
+                                    ),
                                 ) { infoSong ->
                                     val song = infoSong
                                     // Stagger each block's artist only if its own title crawls.
                                     var titleOverflowing by remember { mutableStateOf(false) }
                                     val scrolling = scrolls()
-                                    val artistColor = chromeWhite(0.78f)
+                                    val artistColor = if (fullScreenStaticArt) {
+                                        adaptiveOnArt.artist
+                                    } else {
+                                        chromeWhite(0.78f)
+                                    }
                                     Column {
                                         MarqueeText(
                                             text = song.title,
                                             style = MaterialTheme.typography.titleLarge.copy(
                                                 fontSize = 20.sp,
                                             ),
-                                            color = Color.White,
+                                            color = if (fullScreenStaticArt) adaptiveOnArt.title else Color.White,
                                             enabled = scrolling,
                                             // Before the title, in the artist line's
                                             // colour.

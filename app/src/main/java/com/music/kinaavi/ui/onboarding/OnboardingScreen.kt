@@ -324,7 +324,7 @@ private fun ColumnScope.NamePage(
     }
     Spacer(Modifier.height(24.dp))
     val firstName = name.trim().substringBefore(' ').takeIf { it.isNotBlank() }
-    Title(if (firstName != null) "Welcome, $firstName" else "Kinaavi Studio")
+                        Title(if (firstName != null) "Welcome, $firstName" else "Welcome to Kinaavi")
     Spacer(Modifier.height(6.dp))
     Text(
         text = "Hi-Res FLAC · Global Radio · Podcasts · Live TV",

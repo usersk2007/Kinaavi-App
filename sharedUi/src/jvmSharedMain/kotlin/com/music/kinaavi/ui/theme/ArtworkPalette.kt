@@ -152,6 +152,17 @@ fun rememberArtworkTopBandLuminance(
     artPx: Int = CARD_ART_PX,
 ): Float? = rememberArtworkSeed(imageUrl, artPx)?.topBandLuminance
 
+/**
+ * Reads bottom-band relative luminance from the cached palette decode — the
+ * band the player's title and artist sit on when the cover is expanded
+ * edge-to-edge behind them.
+ */
+@Composable
+fun rememberArtworkBottomBandLuminance(
+    imageUrl: String?,
+    artPx: Int = CARD_ART_PX,
+): Float? = rememberArtworkSeed(imageUrl, artPx)?.bottomBandLuminance
+
 @Composable
 private fun rememberArtworkSeed(imageUrl: String?, artPx: Int): Seed? {
     val context = LocalPlatformContext.current
@@ -202,6 +213,7 @@ private data class Seed(
     val vibrant: Color,
     val edge: Color,
     val topBandLuminance: Float,
+    val bottomBandLuminance: Float,
 )
 
 private fun seedOf(bitmap: ImageBitmap): Seed? {
@@ -232,6 +244,7 @@ private fun seedOf(bitmap: ImageBitmap): Seed? {
         vibrant = Color(vibrant.rgb),
         edge = bitmap.bottomEdgeColor(),
         topBandLuminance = bitmap.topBandRelativeLuminance(),
+        bottomBandLuminance = bitmap.bottomBandRelativeLuminance(),
     )
 }
 
@@ -244,6 +257,7 @@ private fun ArtworkKeyColors.toSeed() = Seed(
     vibrant = accent,
     edge = background,
     topBandLuminance = relativeLuminance(background.toArgb()),
+    bottomBandLuminance = relativeLuminance(background.toArgb()),
 )
 
 private const val SWATCH_COUNT = 24
@@ -322,6 +336,78 @@ internal fun topBandScrimAlpha(artworkLuminance: Float?): Float {
 
 private const val PLAYER_STATUS_SCRIM_MIN_ALPHA = 0.16f
 private const val PLAYER_STATUS_SCRIM_MAX_ALPHA = 0.65f
+
+/** How much of the artwork's foot the player's title block can sit on. */
+private const val BOTTOM_BAND = 0.22f
+
+private fun ImageBitmap.bottomBandRelativeLuminance(): Float {
+    val band = (height * BOTTOM_BAND).toInt().coerceIn(1, height)
+    val pixels = IntArray(width * band)
+    readPixels(pixels, startX = 0, startY = height - band, width = width, height = band)
+    return averageRelativeLuminance(pixels)
+}
+
+/** WCAG contrast ratio between two relative luminances. */
+internal fun contrastRatioOf(luminanceA: Float, luminanceB: Float): Float {
+    val hi = maxOf(luminanceA, luminanceB)
+    val lo = minOf(luminanceA, luminanceB)
+    return (hi + 0.05f) / (lo + 0.05f)
+}
+
+/** The near-black ink text over pale artwork is set in. */
+internal val OnArtInk = Color(0xFF0B0F14)
+
+/**
+ * Text colours for letters drawn directly over expanded cover art, picked by
+ * checking the artwork's bottom-band luminance: whichever of white/ink has
+ * the higher WCAG contrast against that band — with the scrim from
+ * [adaptiveBottomScrimAlpha] already blended in — is the one the title is
+ * set in, and the artist line follows at reduced alpha.
+ */
+internal data class AdaptiveOnArtColors(
+    val title: Color,
+    val artist: Color,
+    val useLightText: Boolean,
+)
+
+internal fun adaptiveOnArtColors(bottomLuminance: Float?): AdaptiveOnArtColors {
+    val bg = (bottomLuminance ?: 0.04f).coerceIn(0f, 1f)
+    val inkLuminance = relativeLuminance(OnArtInk.toArgb())
+    val useLight = contrastRatioOf(1f, bg) >= contrastRatioOf(bg, inkLuminance)
+    val base = if (useLight) Color.White else OnArtInk
+    return AdaptiveOnArtColors(
+        title = base,
+        artist = base.copy(alpha = 0.82f),
+        useLightText = useLight,
+    )
+}
+
+/**
+ * Bottom scrim colour/alpha that guarantees the chosen on-art text clears a
+ * 4.5:1 contrast ratio against the blended band: black scrim behind white
+ * text, white scrim behind ink text, with a floor so the title always sits
+ * on a separated surface. Blending black at alpha `a` scales luminance by
+ * `1 - a`; blending white lifts it toward 1 by the same proportion.
+ */
+internal fun adaptiveBottomScrimAlpha(bottomLuminance: Float?, useLightText: Boolean): Float {
+    val bg = (bottomLuminance ?: 0.04f).coerceIn(0f, 1f)
+    val required = if (useLightText) {
+        // (1 + .05) / (L + .05) >= 4.5  =>  L <= 0.1833
+        (1f + 0.05f) / 4.5f - 0.05f
+    } else {
+        // (L + .05) / (inkL + .05) >= 4.5  =>  L >= 4.5 * (inkL + .05) - .05
+        4.5f * (relativeLuminance(OnArtInk.toArgb()) + 0.05f) - 0.05f
+    }
+    val alpha = if (useLightText) {
+        if (bg <= required) 0f else 1f - required / bg
+    } else {
+        if (bg >= required) 0f else (required - bg) / (1f - bg)
+    }
+    return alpha.coerceIn(0.30f, 0.78f)
+}
+
+internal fun adaptiveBottomScrimColor(useLightText: Boolean): Color =
+    if (useLightText) Color.Black else Color.White
 
 private fun Seed.toPalette(dark: Boolean): ArtworkPalette = if (dark) {
     ArtworkPalette(

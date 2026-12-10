@@ -724,7 +724,7 @@ object AppSettings {
     val aiAccentSeedHex = MutableStateFlow<Long?>(null)
     val customBackgroundUri = MutableStateFlow("")
     val backgroundDimPercent = MutableStateFlow(30)
-    val fullBleedNotificationCard = MutableStateFlow(false)
+    val fullBleedNotificationCard = MutableStateFlow(true)
     val turboNetworkBuffer = MutableStateFlow(true)
     val sponsorBlockEnabled = MutableStateFlow(true)
     val podcastVariableSpeed = MutableStateFlow(1.25f)
@@ -1373,7 +1373,7 @@ object AppSettings {
         }
         customBackgroundUri.value = prefs.getString(KEY_CUSTOM_BACKGROUND_URI, "").orEmpty()
         backgroundDimPercent.value = prefs.getInt(KEY_BACKGROUND_DIM_PERCENT, 30).coerceIn(0, 85)
-        fullBleedNotificationCard.value = prefs.getBoolean(KEY_FULL_BLEED_NOTIF_CARD, false)
+        fullBleedNotificationCard.value = prefs.getBoolean(KEY_FULL_BLEED_NOTIF_CARD, true)
         turboNetworkBuffer.value = prefs.getBoolean(KEY_TURBO_NETWORK_BUFFER, true)
         sponsorBlockEnabled.value = prefs.getBoolean(KEY_SPONSORBLOCK_ENABLED, true)
         podcastVariableSpeed.value = prefs.getFloat(KEY_PODCAST_SPEED, 1.25f).coerceIn(0.8f, 2.5f)

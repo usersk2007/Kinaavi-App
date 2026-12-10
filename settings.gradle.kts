@@ -36,7 +36,10 @@ val androidSdk: String? = file("local.properties")
 if (androidSdk != null && file(androidSdk).isDirectory) {
     include(":app")
     include(":tv")
-    // Wear OS target disabled for v0.5.5+
+    // Wear OS companion: shares the phone's applicationId (Kinaavi) so the
+    // Data Layer pairing works, and bundles into the phone build via the
+    // app module's bundleWearProdDebugApk task.
+    include(":wearos")
     include(":audio:decent-usb-audio-driver")
 } else {
     logger.lifecycle("No Android SDK found — building the desktop targets only.")

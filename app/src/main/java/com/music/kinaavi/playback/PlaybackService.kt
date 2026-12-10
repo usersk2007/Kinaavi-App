@@ -4365,13 +4365,14 @@ class PlaybackService : MediaLibraryService() {
                     actionFactory,
                     onNotificationChangedCallback,
                 )
-                // Android 13+ (HyperOS, OneUI, Pixel) natively renders full-bleed Control Center /
-                // lock-screen media cards from MediaStyle + fullBleedBitmapLoader() + artworkData.
-                // Attaching custom RemoteViews or re-wrapping base.notification on API 33+ triggers
-                // RemoteServiceException / BadForegroundServiceNotificationException on strict ROMs.
-                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
-                    return base
-                }
+                // Full-bleed card on every API level, like other music apps:
+                // the cover art fills the notification edge to edge instead
+                // of sitting as a small thumbnail on black. The layout is
+                // restricted to RemoteViews-safe views/attrs (no android:tint,
+                // no <View> backgrounds — both crashed strict ROMs on API 33+
+                // inflation), the bitmaps stay far under the Binder limit,
+                // and any failure falls back to Media3's own notification
+                // below. Settings can still turn the card off entirely.
                 if (!AppSettings.fullBleedNotificationCard.value) {
                     return base
                 }
@@ -4381,8 +4382,8 @@ class PlaybackService : MediaLibraryService() {
                         ?: (base.notification.getLargeIcon()?.loadDrawable(this@PlaybackService) as? android.graphics.drawable.BitmapDrawable)?.bitmap
                     val safeArt = rawArt?.takeIf { !it.isRecycled && it.config != android.graphics.Bitmap.Config.HARDWARE }
                         ?.let { bmp ->
-                            if (bmp.width > 256 || bmp.height > 256 || bmp.config != android.graphics.Bitmap.Config.RGB_565) {
-                                trimDarkBarsAndCenterCropSquare(bmp, outSize = 256, config = android.graphics.Bitmap.Config.RGB_565)
+                            if (bmp.width > 384 || bmp.height > 384 || bmp.config != android.graphics.Bitmap.Config.RGB_565) {
+                                trimDarkBarsAndCenterCropSquare(bmp, outSize = 384, config = android.graphics.Bitmap.Config.RGB_565)
                             } else bmp
                         }
                     val enhanced = androidx.core.app.NotificationCompat.Builder(this@PlaybackService, base.notification)
@@ -4414,7 +4415,13 @@ class PlaybackService : MediaLibraryService() {
         dominantColor: Int,
     ): android.widget.RemoteViews {
         val rv = android.widget.RemoteViews(packageName, R.layout.notification_media_fullbleed)
-        val blendedBg = compositeFullBleedCardBitmap(art, dominantColor)
+        // The text colour follows the artwork, checked the same way the
+        // player checks it: whichever of white/ink has the higher WCAG
+        // contrast against the dominant colour wins, and the composited
+        // backdrop is scrimmed toward that choice so the letters stay
+        // readable on light sleeves as well as dark ones.
+        val fg = notificationForegroundForArt(dominantColor)
+        val blendedBg = compositeFullBleedCardBitmap(art, dominantColor, fg)
         rv.setImageViewBitmap(R.id.notif_bg_art, blendedBg)
         val currentId = mediaSession.player.currentMediaItem?.mediaId
         val sourceTag = when {
@@ -4426,14 +4433,42 @@ class PlaybackService : MediaLibraryService() {
         rv.setTextViewText(R.id.notif_app_label, sourceTag)
         rv.setTextViewText(R.id.notif_title, meta.title?.toString().orEmpty().ifBlank { "Kinaavi" })
         rv.setTextViewText(R.id.notif_artist, meta.artist?.toString().orEmpty())
+        val album = meta.albumTitle?.toString().orEmpty()
+        rv.setTextViewText(R.id.notif_album, album)
+        rv.setViewVisibility(
+            R.id.notif_album,
+            if (album.isBlank()) android.view.View.GONE else android.view.View.VISIBLE,
+        )
+        runCatching {
+            rv.setTextColor(R.id.notif_app_label, fg)
+            rv.setTextColor(R.id.notif_title, fg)
+            rv.setTextColor(
+                R.id.notif_artist,
+                android.graphics.Color.argb(
+                    214,
+                    android.graphics.Color.red(fg),
+                    android.graphics.Color.green(fg),
+                    android.graphics.Color.blue(fg),
+                ),
+            )
+            rv.setTextColor(
+                R.id.notif_album,
+                android.graphics.Color.argb(
+                    191,
+                    android.graphics.Color.red(fg),
+                    android.graphics.Color.green(fg),
+                    android.graphics.Color.blue(fg),
+                ),
+            )
+        }
         val isPlaying = mediaSession.player.isPlaying
         rv.setImageViewResource(R.id.notif_prev, android.R.drawable.ic_media_previous)
         rv.setImageViewResource(R.id.notif_play_pause, if (isPlaying) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play)
         rv.setImageViewResource(R.id.notif_next, android.R.drawable.ic_media_next)
         runCatching {
-            rv.setInt(R.id.notif_prev, "setColorFilter", android.graphics.Color.WHITE)
-            rv.setInt(R.id.notif_play_pause, "setColorFilter", android.graphics.Color.WHITE)
-            rv.setInt(R.id.notif_next, "setColorFilter", android.graphics.Color.WHITE)
+            rv.setInt(R.id.notif_prev, "setColorFilter", fg)
+            rv.setInt(R.id.notif_play_pause, "setColorFilter", fg)
+            rv.setInt(R.id.notif_next, "setColorFilter", fg)
         }
         fun keyPending(keyCode: Int, reqCode: Int): PendingIntent {
             val intent = Intent(Intent.ACTION_MEDIA_BUTTON).setPackage(packageName)
@@ -4452,11 +4487,42 @@ class PlaybackService : MediaLibraryService() {
     }
 
     /**
+     * White or ink, whichever reads better on [dominantColor] — compared by
+     * WCAG contrast ratio in linear light, so a pale sleeve gets dark letters
+     * instead of the white-on-white the card used to force.
+     */
+    private fun notificationForegroundForArt(dominantColor: Int): Int {
+        val ink = android.graphics.Color.rgb(0x10, 0x13, 0x1A)
+        if (dominantColor == 0) return android.graphics.Color.WHITE
+        val bg = relativeLuminanceOf(dominantColor)
+        val withWhite = (1f + 0.05f) / (bg + 0.05f)
+        val withInk = (bg + 0.05f) / (relativeLuminanceOf(ink) + 0.05f)
+        return if (withInk > withWhite) ink else android.graphics.Color.WHITE
+    }
+
+    private fun relativeLuminanceOf(argb: Int): Float {
+        fun linear(channel: Int): Float {
+            val srgb = channel / 255f
+            return if (srgb <= 0.04045f) srgb / 12.92f
+            else Math.pow(((srgb + 0.055f) / 1.055f).toDouble(), 2.4).toFloat()
+        }
+        return 0.2126f * linear(android.graphics.Color.red(argb)) +
+            0.7152f * linear(android.graphics.Color.green(argb)) +
+            0.0722f * linear(android.graphics.Color.blue(argb))
+    }
+
+    /**
      * Composites an edge-to-edge full-bleed 2:1 notification backdrop with a rich
      * dominant-color horizontal scrim wash so album artwork blends smoothly behind text
      * identically on HyperOS Classic, MIUI, Samsung One UI, and stock Android.
+     * With dark [foregroundColor] the wash turns to a light one, so ink letters
+     * keep their contrast on pale sleeves.
      */
-    private fun compositeFullBleedCardBitmap(src: android.graphics.Bitmap, dominantColor: Int): android.graphics.Bitmap {
+    private fun compositeFullBleedCardBitmap(
+        src: android.graphics.Bitmap,
+        dominantColor: Int,
+        foregroundColor: Int = android.graphics.Color.WHITE,
+    ): android.graphics.Bitmap {
         // Keep total notification IPC payload well below Android's 1 MB Binder limit (~115 KB RGB_565).
         val targetW = 360
         val targetH = 160
@@ -4475,7 +4541,12 @@ class PlaybackService : MediaLibraryService() {
         }
         val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG)
         canvas.drawBitmap(src, null, drawRect, paint)
-        val baseColor = if (dominantColor != 0) dominantColor else 0xFF1A1A1A.toInt()
+        val lightText = foregroundColor == android.graphics.Color.WHITE
+        val baseColor = if (lightText) {
+            if (dominantColor != 0) dominantColor else 0xFF1A1A1A.toInt()
+        } else {
+            android.graphics.Color.WHITE
+        }
         val r = android.graphics.Color.red(baseColor)
         val g = android.graphics.Color.green(baseColor)
         val b = android.graphics.Color.blue(baseColor)
@@ -4519,7 +4590,7 @@ class PlaybackService : MediaLibraryService() {
             if (notifBitmapCache.get(artUri.toString()) == null && !hiRes.isRecycled) {
                 notifBitmapCache.put(
                     artUri.toString(),
-                    trimDarkBarsAndCenterCropSquare(hiRes, outSize = 384, config = android.graphics.Bitmap.Config.RGB_565),
+                    trimDarkBarsAndCenterCropSquare(hiRes, outSize = 512, config = android.graphics.Bitmap.Config.RGB_565),
                 )
             }
             val stream = java.io.ByteArrayOutputStream()
@@ -4631,16 +4702,16 @@ class PlaybackService : MediaLibraryService() {
             override fun decodeBitmap(data: ByteArray): ListenableFuture<android.graphics.Bitmap> =
                 Futures.transform(
                     delegate.decodeBitmap(data),
-                    { bmp -> trimDarkBarsAndCenterCropSquare(bmp, outSize = 384, config = android.graphics.Bitmap.Config.RGB_565) },
+                    { bmp -> trimDarkBarsAndCenterCropSquare(bmp, outSize = 512, config = android.graphics.Bitmap.Config.RGB_565) },
                     bitmapLoaderExecutor,
                 )
             override fun loadBitmap(uri: Uri): ListenableFuture<android.graphics.Bitmap> {
                 val key = uri.toString()
                 notifBitmapCache.get(key)?.takeIf { !it.isRecycled }?.let { return Futures.immediateFuture(it) }
                 return bitmapLoaderExecutor.submit<android.graphics.Bitmap> {
-                    val sharp = loadSharpSquareBitmap(uri, outSize = 384, config = android.graphics.Bitmap.Config.RGB_565)
+                    val sharp = loadSharpSquareBitmap(uri, outSize = 512, config = android.graphics.Bitmap.Config.RGB_565)
                         ?: runCatching { delegate.loadBitmap(uri).get() }.getOrNull()
-                            ?.let { trimDarkBarsAndCenterCropSquare(it, outSize = 384, config = android.graphics.Bitmap.Config.RGB_565) }
+                            ?.let { trimDarkBarsAndCenterCropSquare(it, outSize = 512, config = android.graphics.Bitmap.Config.RGB_565) }
                         ?: android.graphics.Bitmap.createBitmap(64, 64, android.graphics.Bitmap.Config.RGB_565)
                     notifBitmapCache.put(key, sharp)
                     sharp
