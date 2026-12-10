@@ -330,8 +330,8 @@ fun MixesScreen(
                             .padding(horizontal = PAGE_GUTTER)
                             .padding(bottom = 12.dp)
                             .clip(RoundedCornerShape(16.dp))
-                            .background(Color(0xFF1DB954).copy(alpha = if (spotifyConnected) 0.16f else 0.24f))
-                            .border(0.9.dp, Color(0xFF1DB954).copy(alpha = 0.55f), RoundedCornerShape(16.dp))
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = if (spotifyConnected) 0.16f else 0.24f))
+                            .border(0.9.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
                             .clickable(onClick = onConnectSpotify)
                             .padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -352,7 +352,7 @@ fun MixesScreen(
                         Text(
                             text = if (spotifyConnected) "Sync" else "Sign In",
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                            color = Color(0xFF1DB954),
+                            color = MaterialTheme.colorScheme.primary,
                         )
                     }
                 }

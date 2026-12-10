@@ -16,6 +16,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.music.kinaavi.R
 import com.music.kinaavi.data.settings.AppBackgroundStyle
@@ -24,40 +25,56 @@ import com.music.kinaavi.data.settings.AppFont
 val AccentRed = Color(0xFFFA2D48)
 
 /**
- * The Kinaavi Prism identity: deep violet ink, prism violet primary, warm
- * amber secondary and rose tertiary. Deliberately unrelated to the mint-teal
- * scheme the app shipped under its previous names with.
+ * The Kinaavi Aurora Glass identity (0.10.0): deep-ink glass slate, glacier
+ * cyan primary, indigo secondary and warm amber tertiary. A cool, translucent
+ * look built for the liquid-glass surfaces — deliberately unrelated to the
+ * violet Prism scheme before it and to the mint-teal scheme the app shipped
+ * under its previous names with.
  */
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFF9D8CFF),
-    onPrimary = Color(0xFF17103A),
-    secondary = Color(0xFFFFC24B),
-    onSecondary = Color(0xFF2A1A00),
-    tertiary = Color(0xFFFF6B9D),
-    onTertiary = Color(0xFF2E0A18),
-    background = Color(0xFF08060F),
-    onBackground = Color(0xFFF3F1FF),
-    surface = Color(0xFF110C21),
-    onSurface = Color(0xFFF3F1FF),
-    surfaceVariant = Color(0xFF1C1533),
-    onSurfaceVariant = Color(0xFFA79FD0),
-    outline = Color(0xFF2C2350),
+    primary = Color(0xFF5EE7FF),
+    onPrimary = Color(0xFF04222E),
+    secondary = Color(0xFF8B7CFF),
+    onSecondary = Color(0xFF150C38),
+    tertiary = Color(0xFFFFB35C),
+    onTertiary = Color(0xFF331A00),
+    background = Color(0xFF05080F),
+    onBackground = Color(0xFFEAF6FF),
+    surface = Color(0xFF0A111E),
+    onSurface = Color(0xFFEAF6FF),
+    surfaceVariant = Color(0xFF142238),
+    onSurfaceVariant = Color(0xFF9DB4D0),
+    outline = Color(0xFF24384F),
 )
 
 private val LightColors = lightColorScheme(
-    primary = Color(0xFF5B45E0),
+    primary = Color(0xFF0073C7),
     onPrimary = Color.White,
-    secondary = Color(0xFF9A6200),
+    secondary = Color(0xFF5B45E0),
     onSecondary = Color.White,
-    tertiary = Color(0xFFC22A63),
+    tertiary = Color(0xFF9A6200),
     onTertiary = Color.White,
-    background = Color(0xFFF6F4FF),
-    onBackground = Color(0xFF191234),
+    background = Color(0xFFEFF6FF),
+    onBackground = Color(0xFF0A1B2E),
     surface = Color.White,
-    onSurface = Color(0xFF191234),
-    surfaceVariant = Color(0xFFE9E4FF),
-    onSurfaceVariant = Color(0xFF5A5480),
-    outline = Color(0xFFCFC6F2),
+    onSurface = Color(0xFF0A1B2E),
+    surfaceVariant = Color(0xFFDCEBFA),
+    onSurfaceVariant = Color(0xFF46617E),
+    outline = Color(0xFFB9D2E8),
+)
+
+/**
+ * The liquid-glass shape scale: rounder at every step than Material's
+ * defaults, so cards, sheets and menus read as poured glass rather than
+ * cut panels. Applied app-wide through [KinaaviTheme]; components that set
+ * their own shape keep it.
+ */
+private val KinaaviShapes = androidx.compose.material3.Shapes(
+    extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
+    small = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+    medium = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+    large = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
+    extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(36.dp),
 )
 
 /**
@@ -95,13 +112,13 @@ val SFProDisplay = FontFamily(
  * measure against and follow the same trend.
  */
 private val KinaaviTypography = Typography(
-    displayLarge = TextStyle(fontWeight = FontWeight.W800, fontSize = 34.sp, letterSpacing = (-0.5).sp),
-    headlineLarge = TextStyle(fontWeight = FontWeight.W800, fontSize = 30.sp, letterSpacing = (-0.4).sp),
-    headlineMedium = TextStyle(fontWeight = FontWeight.W700, fontSize = 22.sp, letterSpacing = (-0.25).sp),
-    titleLarge = TextStyle(fontWeight = FontWeight.W700, fontSize = 20.sp, letterSpacing = (-0.2).sp),
+    displayLarge = TextStyle(fontWeight = FontWeight.W800, fontSize = 34.sp, letterSpacing = (-0.7).sp),
+    headlineLarge = TextStyle(fontWeight = FontWeight.W800, fontSize = 30.sp, letterSpacing = (-0.55).sp),
+    headlineMedium = TextStyle(fontWeight = FontWeight.W700, fontSize = 22.sp, letterSpacing = (-0.35).sp),
+    titleLarge = TextStyle(fontWeight = FontWeight.W700, fontSize = 20.sp, letterSpacing = (-0.25).sp),
     titleMedium = TextStyle(fontWeight = FontWeight.W600, fontSize = 16.sp, letterSpacing = 0.05.sp),
-    bodyLarge = TextStyle(fontWeight = FontWeight.W400, fontSize = 16.sp, letterSpacing = 0.2.sp),
-    bodyMedium = TextStyle(fontWeight = FontWeight.W400, fontSize = 14.sp, letterSpacing = 0.3.sp),
+    bodyLarge = TextStyle(fontWeight = FontWeight.W400, fontSize = 16.sp, letterSpacing = 0.15.sp),
+    bodyMedium = TextStyle(fontWeight = FontWeight.W400, fontSize = 14.sp, letterSpacing = 0.25.sp),
     labelMedium = TextStyle(fontWeight = FontWeight.W600, fontSize = 12.sp, letterSpacing = 0.25.sp),
     labelSmall = TextStyle(fontWeight = FontWeight.W600, fontSize = 11.sp, letterSpacing = 0.3.sp),
 ).withFamily(SFProDisplay)
@@ -195,9 +212,9 @@ private val ArtisticScriptTypography = KinaaviTypography.scaledFor(FontFamily.Cu
 
 fun backgroundPaletteFor(style: AppBackgroundStyle, darkTheme: Boolean): List<Color> = when (style) {
     AppBackgroundStyle.PRISM_AURORA -> if (darkTheme) {
-        listOf(Color(0xFF0A0818), Color(0xFF17103A), Color(0xFF091B2C), Color(0xFF06060C))
+        listOf(Color(0xFF05080F), Color(0xFF0A1E33), Color(0xFF0E2A44), Color(0xFF04070C))
     } else {
-        listOf(Color(0xFFF3F5FF), Color(0xFFE7E2FF), Color(0xFFE0F4FF))
+        listOf(Color(0xFFEFF6FF), Color(0xFFD9ECFF), Color(0xFFE3F2FF))
     }
     AppBackgroundStyle.OBSIDIAN_GOLD -> if (darkTheme) {
         listOf(Color(0xFF100C08), Color(0xFF281B0D), Color(0xFF141118), Color(0xFF070709))
@@ -226,9 +243,9 @@ fun backgroundPaletteFor(style: AppBackgroundStyle, darkTheme: Boolean): List<Co
     }
     AppBackgroundStyle.ADAPTIVE,
     AppBackgroundStyle.CUSTOM_PHOTO -> if (darkTheme) {
-        listOf(Color(0xFF08060F), Color(0xFF08060F))
+        listOf(Color(0xFF05080F), Color(0xFF05080F))
     } else {
-        listOf(Color(0xFFF6F4FF), Color(0xFFF6F4FF))
+        listOf(Color(0xFFEFF6FF), Color(0xFFEFF6FF))
     }
 }
 
@@ -244,7 +261,7 @@ fun KinaaviTheme(
         val brightness = 0.299f * accentSeed.red + 0.587f * accentSeed.green + 0.114f * accentSeed.blue
         baseScheme.copy(
             primary = accentSeed,
-            onPrimary = if (brightness > 0.55f) Color(0xFF17103A) else Color.White,
+            onPrimary = if (brightness > 0.55f) Color(0xFF04222E) else Color.White,
             tertiary = accentSeed.copy(alpha = 0.82f),
         )
     } else {
@@ -252,6 +269,7 @@ fun KinaaviTheme(
     }
     MaterialTheme(
         colorScheme = colorScheme,
+        shapes = KinaaviShapes,
         typography = when (font) {
             AppFont.DEFAULT -> KinaaviTypography
             AppFont.LEGACY -> LegacyTypography

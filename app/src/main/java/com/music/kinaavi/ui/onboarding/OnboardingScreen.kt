@@ -19,7 +19,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import com.music.kinaavi.data.sources.SourceHealth
 import com.music.kinaavi.data.sources.SourceRegistry
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -65,6 +68,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
@@ -88,7 +92,8 @@ import com.music.kinaavi.ui.player.WelcomeMeshPalettes
 import com.music.kinaavi.ui.player.cyclingMeshPalette
 
 /**
- * The two welcome pages: a name for Listen Together, then the YouTube sign-in.
+ * The welcome pages: a name for Listen Together, an optional plugin (addon)
+ * link, an optional personal Musixmatch key, then the YouTube sign-in.
  *
  * Shown once — to new installs and, because the flag it sets is new, to anyone
  * updating from a build without it. The second page is skipped for an account
@@ -117,6 +122,7 @@ fun OnboardingScreen(
     var musixmatchKey by rememberSaveable { mutableStateOf(initialMusixmatchKey) }
     var customAddonUrl by rememberSaveable { mutableStateOf("") }
     var pluginSetupStatus by rememberSaveable { mutableStateOf<String?>(null) }
+    var pluginStatusGood by rememberSaveable { mutableStateOf(false) }
     var pluginSaving by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
@@ -227,8 +233,10 @@ fun OnboardingScreen(
                         onAddonUrlChange = {
                             customAddonUrl = it.trim()
                             pluginSetupStatus = null
+                            pluginStatusGood = false
                         },
                         status = pluginSetupStatus,
+                        statusIsGood = pluginStatusGood,
                         saving = pluginSaving,
                         onBack = { page = PAGE_NAME },
                         onContinue = {
@@ -239,14 +247,61 @@ fun OnboardingScreen(
                             } else if (!pluginSaving) {
                                 pluginSaving = true
                                 scope.launch {
-                                    val result = SourceRegistry.identify(url)
+                                    // The same identify -> duplicate -> probe
+                                    // the Settings editor runs, so a link pasted
+                                    // here is judged exactly as one pasted there
+                                    // would be: a manifest spelling of an addon
+                                    // already added says so instead of adding it
+                                    // twice, and a server that refuses is named
+                                    // before the welcome moves on.
+                                    val identified = withContext(Dispatchers.IO) {
+                                        runCatching { SourceRegistry.identify(url) }
+                                            .getOrElse { Result.failure(it) }
+                                    }
+                                    val found = identified.getOrNull()
                                     pluginSaving = false
-                                    result.onSuccess { cfg ->
-                                        SourceRegistry.add(cfg.copy(enabled = true))
-                                        pluginSetupStatus = "Connected: ${cfg.label.ifBlank { "Custom Addon" }}"
-                                        page = PAGE_MUSIXMATCH
-                                    }.onFailure { err ->
-                                        pluginSetupStatus = err.message ?: "Invalid addon URL — continuing with Free FLAC"
+                                    if (found == null) {
+                                        pluginStatusGood = false
+                                        pluginSetupStatus =
+                                            identified.exceptionOrNull()?.message
+                                                ?: "That link could not be read as a plugin. Paste the plugin's manifest link and try again."
+                                        return@launch
+                                    }
+                                    SourceRegistry.duplicateOf(found.baseUrl)?.let { existing ->
+                                        pluginStatusGood = false
+                                        pluginSetupStatus =
+                                            "Already added as ${existing.displayName}"
+                                        return@launch
+                                    }
+                                    val health = withContext(Dispatchers.IO) {
+                                        runCatching { SourceRegistry.probeCandidate(found) }
+                                            .getOrElse {
+                                                SourceHealth.Unreachable(it.message ?: "Failed")
+                                            }
+                                    }
+                                    // Stored even when the probe is unhappy — a
+                                    // sleeping server is still worth keeping,
+                                    // as in Settings — but the welcome only
+                                    // moves on by itself when it answered.
+                                    SourceRegistry.add(found.copy(enabled = true))
+                                    when (health) {
+                                        is SourceHealth.Ok -> {
+                                            pluginStatusGood = true
+                                            pluginSetupStatus = listOfNotNull(
+                                                "Connected",
+                                                found.label.ifBlank { "Custom Addon" },
+                                                health.detail,
+                                            ).joinToString(" · ")
+                                            page = PAGE_MUSIXMATCH
+                                        }
+                                        is SourceHealth.Rejected -> {
+                                            pluginStatusGood = false
+                                            pluginSetupStatus = health.reason
+                                        }
+                                        is SourceHealth.Unreachable -> {
+                                            pluginStatusGood = false
+                                            pluginSetupStatus = health.reason
+                                        }
                                     }
                                 }
                             }
@@ -407,11 +462,13 @@ private fun ColumnScope.PluginsSetupPage(
     addonUrl: String,
     onAddonUrlChange: (String) -> Unit,
     status: String?,
+    statusIsGood: Boolean = false,
     saving: Boolean,
     onBack: () -> Unit,
     onContinue: () -> Unit,
     onSkipWithFree: () -> Unit,
 ) {
+    val clipboard = LocalClipboardManager.current
     Spacer(Modifier.height(16.dp))
     BackButton(onBack)
     Spacer(Modifier.height(20.dp))
@@ -429,7 +486,7 @@ private fun ColumnScope.PluginsSetupPage(
             Text(
                 text = "FREE LOSSLESS ACTIVE",
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                color = Color(0xFF8EF7C5),
+                color = Color(0xFF5EE7FF),
             )
             Text(
                 text = "Monochrome FLAC + YouTube Music",
@@ -456,10 +513,10 @@ private fun ColumnScope.PluginsSetupPage(
             Text(
                 text = "OPTIONAL · CUSTOM ADDON / HI-RES 24-BIT",
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                color = Color(0xFFA7B8FF),
+                color = Color(0xFF8FD8FF),
             )
             Text(
-                text = "Have your own Tidal / Qobuz / Muzo addon manifest URL? Paste it below for dedicated 24-bit / Atmos tiers (you can also edit later under Settings -> Miscellaneous).",
+                text = "Have your own Tidal / Qobuz / Muzo addon? Copy its manifest link from your plugin provider's website or README, then paste it below — you can also edit it later under Settings -> Add-ons & Hi-Res Servers.",
                 style = MaterialTheme.typography.bodySmall,
                 color = Color.White.copy(alpha = 0.72f),
             )
@@ -470,7 +527,7 @@ private fun ColumnScope.PluginsSetupPage(
         Text(
             text = status,
             style = MaterialTheme.typography.bodySmall,
-            color = Color(0xFFFFD580),
+            color = if (statusIsGood) Color(0xFF5EE7FF) else Color(0xFFFFD580),
             modifier = Modifier.padding(bottom = 8.dp),
         )
     }
@@ -504,6 +561,29 @@ private fun ColumnScope.PluginsSetupPage(
             keyboardActions = KeyboardActions(onDone = { onContinue() }),
             modifier = Modifier.fillMaxWidth(),
         )
+    }
+    if (addonUrl.isBlank()) {
+        // One tap instead of a hunt for long-press paste: the link a plugin
+        // provider just handed over is already on the clipboard.
+        Spacer(Modifier.height(10.dp))
+        Box(
+            modifier = Modifier
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.16f))
+                .border(0.8.dp, Color.White.copy(alpha = 0.28f), CircleShape)
+                .clickable {
+                    clipboard.getText()?.text?.trim()
+                        ?.takeIf { it.isNotEmpty() }
+                        ?.let(onAddonUrlChange)
+                }
+                .padding(horizontal = 18.dp, vertical = 9.dp),
+        ) {
+            Text(
+                text = "Paste plugin link from clipboard",
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                color = Color.White,
+            )
+        }
     }
     Spacer(Modifier.height(12.dp))
     PillButton(
@@ -749,19 +829,19 @@ private const val PAGE_CONNECT = 3
 private const val NAME_LIMIT = 40
 
 private val PluginsPalettes = listOf(
-    MeshPalette(listOf(Color(0xFF0B3B36), Color(0xFF00796B), Color(0xFF1565C0), Color(0xFF0A192F))),
-    MeshPalette(listOf(Color(0xFF1A237E), Color(0xFF00838F), Color(0xFF283593), Color(0xFF0D47A1))),
+    MeshPalette(listOf(Color(0xFF062A3A), Color(0xFF0E7490), Color(0xFF2563EB), Color(0xFF050B18))),
+    MeshPalette(listOf(Color(0xFF0B1B33), Color(0xFF155E8A), Color(0xFF38BDF8), Color(0xFF0A1226))),
 )
 
 private val MusixmatchPalettes = listOf(
-    MeshPalette(listOf(Color(0xFFFF6D00), Color(0xFFFF1744), Color(0xFF8E24AA), Color(0xFF1A237E))),
-    MeshPalette(listOf(Color(0xFF00BFA5), Color(0xFF1E88E5), Color(0xFF5E35B1), Color(0xFF283593))),
+    MeshPalette(listOf(Color(0xFFFFB35C), Color(0xFF5EE7FF), Color(0xFF2563EB), Color(0xFF0A1428))),
+    MeshPalette(listOf(Color(0xFF38BDF8), Color(0xFF8B7CFF), Color(0xFF0891B2), Color(0xFF050B18))),
 )
 
-/** The account page keeps leaning into YouTube's red while it moves. */
+/** The account page in the same aurora-glass family as the pages before it. */
 private val ConnectPalettes = listOf(
-    MeshPalette(listOf(Color(0xFFFF1E3C), Color(0xFFC2185B), Color(0xFFFF8F3D), Color(0xFF4A1C8C))),
-    MeshPalette(listOf(Color(0xFFE53935), Color(0xFFFF6E40), Color(0xFFAD1457), Color(0xFF311B92))),
-    MeshPalette(listOf(Color(0xFFFF3D00), Color(0xFFD81B60), Color(0xFF8E24AA), Color(0xFFB71C1C))),
-    MeshPalette(listOf(Color(0xFFF50057), Color(0xFFFF9100), Color(0xFFC51162), Color(0xFF4527A0))),
+    MeshPalette(listOf(Color(0xFF5EE7FF), Color(0xFF2962FF), Color(0xFF8B7CFF), Color(0xFF0A1030))),
+    MeshPalette(listOf(Color(0xFF38BDF8), Color(0xFF2563EB), Color(0xFFFFB35C), Color(0xFF081426))),
+    MeshPalette(listOf(Color(0xFF2BD9C7), Color(0xFF1E9BE0), Color(0xFF3D5AFE), Color(0xFF06222E))),
+    MeshPalette(listOf(Color(0xFF4F7CFF), Color(0xFF8B7CFF), Color(0xFF2BD9FF), Color(0xFF0A0F24))),
 )

@@ -4438,9 +4438,24 @@ class PlaybackService : MediaLibraryService() {
                         enhanced.setLargeIcon(safeArt)
                         val dominant = extractDarkVibrantColor(safeArt)
                         if (dominant != 0) enhanced.setColor(dominant)
-                        val rv = buildFullBleedRemoteViews(mediaSession, meta, safeArt, dominant)
-                        enhanced.setCustomContentView(rv)
-                        enhanced.setCustomBigContentView(rv)
+                        // Xiaomi's HyperOS/MIUI shade discards custom-content
+                        // RemoteViews on media notifications — the full-bleed
+                        // card silently never renders on Redmi/Poco, however
+                        // correct the layout is. There the system MediaStyle
+                        // is the big-artwork surface it does honour: square
+                        // sleeve as the large icon, colourised to the art.
+                        val maker = "${android.os.Build.MANUFACTURER} ${android.os.Build.BRAND}".lowercase()
+                        val isXiaomi = "xiaomi" in maker || "redmi" in maker || "poco" in maker
+                        if (isXiaomi) {
+                            enhanced.setStyle(
+                                androidx.media3.session.MediaStyleNotificationHelper.MediaStyle(mediaSession)
+                                    .setShowActionsInCompactView(0, 1, 2),
+                            )
+                        } else {
+                            val rv = buildFullBleedRemoteViews(mediaSession, meta, safeArt, dominant)
+                            enhanced.setCustomContentView(rv)
+                            enhanced.setCustomBigContentView(rv)
+                        }
                     }
                     androidx.media3.session.MediaNotification(base.notificationId, enhanced.build())
                 }.getOrElse { base }
@@ -4558,11 +4573,18 @@ class PlaybackService : MediaLibraryService() {
     }
 
     /**
-     * Composites an edge-to-edge full-bleed 2:1 notification backdrop with a rich
+     * Composites an edge-to-edge full-bleed notification backdrop with a rich
      * dominant-color horizontal scrim wash so album artwork blends smoothly behind text
      * identically on HyperOS Classic, MIUI, Samsung One UI, and stock Android.
      * With dark [foregroundColor] the wash turns to a light one, so ink letters
      * keep their contrast on pale sleeves.
+     *
+     * The artwork itself is never cropped: a heavily blurred copy fills the
+     * whole card (cropping is invisible once blurred past recognition), and
+     * the sharp sleeve sits contained, whole, anchored right where the text
+     * does not read. The old composite centre-cropped square sleeves into
+     * the 2.25:1 card, cutting roughly half of the cover away vertically —
+     * the "Cutter" crop listeners saw on Samsung.
      */
     private fun compositeFullBleedCardBitmap(
         src: android.graphics.Bitmap,
@@ -4574,20 +4596,47 @@ class PlaybackService : MediaLibraryService() {
         val targetH = 160
         val out = android.graphics.Bitmap.createBitmap(targetW, targetH, android.graphics.Bitmap.Config.RGB_565)
         val canvas = android.graphics.Canvas(out)
-        val srcRatio = src.width.toFloat() / src.height.coerceAtLeast(1)
-        val dstRatio = targetW.toFloat() / targetH
-        val drawRect = if (srcRatio > dstRatio) {
-            val scaledW = targetH * srcRatio
-            val left = (targetW - scaledW) / 2f
-            android.graphics.RectF(left, 0f, left + scaledW, targetH.toFloat())
-        } else {
-            val scaledH = targetW / srcRatio
-            val top = (targetH - scaledH) / 2f
-            android.graphics.RectF(0f, top, targetW.toFloat(), top + scaledH)
-        }
         val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG)
-        canvas.drawBitmap(src, null, drawRect, paint)
         val lightText = foregroundColor == android.graphics.Color.WHITE
+
+        // Blurred fill: the sleeve shrunk to a postage stamp and stretched
+        // back over the card. Bilinear upscale at this ratio is a soft blur
+        // on every API level, no RenderEffect needed, and any crop in it is
+        // underneath the blur where nobody can see it.
+        val small = android.graphics.Bitmap.createScaledBitmap(src, 45, 20, true)
+        canvas.drawBitmap(
+            small, null,
+            android.graphics.RectF(0f, 0f, targetW.toFloat(), targetH.toFloat()),
+            paint,
+        )
+        if (small !== src) small.recycle()
+        // Tone the fill toward the text choice so contrast holds over busy art.
+        canvas.drawColor(
+            if (lightText) {
+                android.graphics.Color.argb(110, 0, 0, 0)
+            } else {
+                android.graphics.Color.argb(120, 255, 255, 255)
+            },
+        )
+
+        // The sharp sleeve, contained whole. Fit by height first (a square
+        // sleeve stands 160x160 at the card's right edge), capped at 62% of
+        // the width so very wide art shrinks instead of being cropped.
+        val srcRatio = src.width.toFloat() / src.height.coerceAtLeast(1)
+        var artH = targetH.toFloat()
+        var artW = artH * srcRatio
+        val maxArtW = targetW * 0.62f
+        if (artW > maxArtW) {
+            artW = maxArtW
+            artH = artW / srcRatio
+        }
+        val artLeft = targetW - artW
+        val artTop = (targetH - artH) / 2f
+        canvas.drawBitmap(
+            src, null,
+            android.graphics.RectF(artLeft, artTop, artLeft + artW, artTop + artH),
+            paint,
+        )
         val baseColor = if (lightText) {
             if (dominantColor != 0) dominantColor else 0xFF1A1A1A.toInt()
         } else {

@@ -10,12 +10,13 @@ import java.time.LocalDate
 class ReplaySeasonGateTest {
 
     @Test
-    fun `yearly replay button appears strictly from Dec 31 through Jan 7`() {
+    fun `yearly replay button appears strictly from Dec 31 through Jan 3`() {
         assertNull(ReplayYear.yearShown(LocalDate.of(2026, 6, 15)))
         assertNull(ReplayYear.yearShown(LocalDate.of(2026, 12, 30)))
         assertEquals(2026, ReplayYear.yearShown(LocalDate.of(2026, 12, 31)))
         assertEquals(2026, ReplayYear.yearShown(LocalDate.of(2027, 1, 1)))
-        assertEquals(2026, ReplayYear.yearShown(LocalDate.of(2027, 1, 7)))
+        assertEquals(2026, ReplayYear.yearShown(LocalDate.of(2027, 1, 3)))
+        assertNull(ReplayYear.yearShown(LocalDate.of(2027, 1, 4)))
         assertNull(ReplayYear.yearShown(LocalDate.of(2027, 1, 8)))
     }
 

@@ -50,12 +50,13 @@ class ReplayYearModelTest {
     }
 
     @Test
-    fun theButtonIsUpFromDec31ThroughJan7() {
+    fun theButtonIsUpFromDec31ThroughJan3() {
         assertNull(ReplayYear.yearShown(LocalDate.of(2026, 12, 1)))
         assertEquals(2026, ReplayYear.yearShown(LocalDate.of(2026, 12, 31)))
         assertNull(ReplayYear.yearShown(LocalDate.of(2026, 11, 30)))
         assertEquals(2026, ReplayYear.yearShown(LocalDate.of(2027, 1, 1)))
-        assertEquals(2026, ReplayYear.yearShown(LocalDate.of(2027, 1, 7)))
+        assertEquals(2026, ReplayYear.yearShown(LocalDate.of(2027, 1, 3)))
+        assertNull(ReplayYear.yearShown(LocalDate.of(2027, 1, 4)))
         assertNull(ReplayYear.yearShown(LocalDate.of(2027, 1, 8)))
     }
 

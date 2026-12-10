@@ -146,11 +146,15 @@ class ReplayYear(val data: ReplayYearData) {
     companion object {
         /**
          * Which year's story the button opens on [today], or null when it isn't
-         * up: only December, 1st to 31st, for the year that is ending.
+         * up: the last day of December for the year that is ending, then the
+         * New Year window — January 1st from midnight through the 3rd — for
+         * the year just closed. A short, sharp window on purpose: the story
+         * is a New Year ritual, and three days of prominence is what keeps
+         * it one. The monthly Replay card carries the rest of January.
          */
         fun yearShown(today: LocalDate): Int? = when {
             today.month == Month.DECEMBER && today.dayOfMonth == 31 -> today.year
-            today.month == Month.JANUARY && today.dayOfMonth in 1..7 -> today.year - 1
+            today.month == Month.JANUARY && today.dayOfMonth in 1..3 -> today.year - 1
             else -> null
         }
 
