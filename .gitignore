@@ -54,3 +54,7 @@ AGENTS.md
 gradle_extracted/
 
 .dyad/
+
+# Web landing page (Vite/React at repo root) — dependencies are installed, never committed
+node_modules/
+dist/
