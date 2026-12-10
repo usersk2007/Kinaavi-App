@@ -321,6 +321,7 @@ import com.music.kinaavi.ui.components.ServerEditorHost
 import com.music.kinaavi.ui.components.UpdateAvailableDialog
 import com.music.kinaavi.ui.components.WebDavConflictAlert
 import com.music.kinaavi.ui.components.FieldConfig
+import com.music.kinaavi.ui.icons.AuroraIcons
 import com.music.kinaavi.ui.icons.KinaaviIcons
 import androidx.media3.common.Player
 import com.music.kinaavi.data.YtMusicRepository
@@ -1462,12 +1463,12 @@ private fun KinaaviApp(
     val openedFileLabel = stringResource(R.string.opened_file)
     val tabs = remember(homeLabel, exploreLabel, radioLabel, libraryLabel) {
         listOf(
-            BottomTab(homeLabel, KinaaviIcons.Home),
-            BottomTab(exploreLabel, KinaaviIcons.TabExplore),
-            BottomTab(radioLabel, KinaaviIcons.TabRadio),
-            BottomTab("Podcast", Icons.Rounded.Mic),
-            BottomTab("TV", KinaaviIcons.TabExplore),
-            BottomTab(libraryLabel, KinaaviIcons.TabLibrary),
+            BottomTab(homeLabel, AuroraIcons.Home),
+            BottomTab(exploreLabel, AuroraIcons.Compass),
+            BottomTab(radioLabel, AuroraIcons.RadioTower),
+            BottomTab("Podcast", AuroraIcons.PodcastMic),
+            BottomTab("TV", AuroraIcons.TvMonitor),
+            BottomTab(libraryLabel, AuroraIcons.LibraryLayers),
         )
     }
 
@@ -4585,7 +4586,7 @@ private fun KinaaviApp(
                                     },
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.Mic,
+                                        imageVector = AuroraIcons.Mic,
                                         contentDescription = stringResource(R.string.voice_ai_ask_now, aiAssistantName),
                                         tint = if (voiceUiState.wakeServiceRunning || voiceUiState.sheetVisible) {
                                             MaterialTheme.colorScheme.primary
@@ -4606,7 +4607,7 @@ private fun KinaaviApp(
                                     },
                                 ) {
                                     Icon(
-                                        imageVector = KinaaviIcons.TabSearch,
+                                        imageVector = AuroraIcons.Search,
                                         contentDescription = searchLabel,
                                         tint = MaterialTheme.colorScheme.onSurface,
                                     )
@@ -5972,6 +5973,12 @@ private fun KinaaviApp(
                     ListenTogether.nickname().ifBlank { account?.name.orEmpty() }
                 },
                 initialMusixmatchKey = AppSettings.musixmatchApiKey.collectAsStateWithLifecycle().value,
+                initialThemeMode = AppSettings.themeMode.collectAsStateWithLifecycle().value,
+                initialAppFont = AppSettings.appFont.collectAsStateWithLifecycle().value,
+                initialLiquidGlass = AppSettings.liquidGlass.collectAsStateWithLifecycle().value,
+                onThemeModeChosen = AppSettings::setThemeMode,
+                onAppFontChosen = AppSettings::setAppFont,
+                onLiquidGlassChanged = AppSettings::setLiquidGlass,
                 onNameChosen = ListenTogether::setNickname,
                 onMusixmatchKeySaved = AppSettings::setMusixmatchApiKey,
                 onSignIn = { webSession = WebSessionMode.SIGN_IN },

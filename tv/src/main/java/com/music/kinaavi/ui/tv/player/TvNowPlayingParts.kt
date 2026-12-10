@@ -93,6 +93,7 @@ import com.music.kinaavi.sharedui.resources.ic_player_next
 import com.music.kinaavi.sharedui.resources.ic_player_pause
 import com.music.kinaavi.sharedui.resources.ic_player_play
 import com.music.kinaavi.sharedui.resources.ic_player_previous
+import com.music.kinaavi.ui.icons.AuroraIcons
 import com.music.kinaavi.ui.icons.KinaaviIcons
 import com.music.kinaavi.data.settings.TvPlayerStyle
 import com.music.kinaavi.ui.player.ArtworkMeshBackdrop
@@ -368,19 +369,19 @@ internal fun TvTransport(
             }
             Row(horizontalArrangement = Arrangement.spacedBy(11.dp)) {
                 TvTransportButton(
-                    icon = if (isLiked) KinaaviIcons.StarFilled else KinaaviIcons.Star,
+                    icon = if (isLiked) AuroraIcons.StarFill else AuroraIcons.Star,
                     contentDescription = if (isLiked) "Unfavorite" else "Favorite",
                     onClick = onToggleLike,
                 )
                 TvTransportButton(
-                    icon = KinaaviIcons.LyricsQuote,
+                    icon = AuroraIcons.LyricsLines,
                     contentDescription = "Lyrics",
                     active = lyricsOn,
                     enabled = lyricsAvailable,
                     onClick = onToggleLyrics,
                 )
                 TvTransportButton(
-                    icon = KinaaviIcons.Queue,
+                    icon = AuroraIcons.QueueList,
                     contentDescription = "Up Next",
                     active = upNextOpen,
                     onClick = onToggleUpNext,
@@ -699,14 +700,14 @@ internal fun TvUpNext(
             )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 TvTransportButton(
-                    icon = KinaaviIcons.Shuffle,
+                    icon = AuroraIcons.Shuffle,
                     contentDescription = "Shuffle",
                     active = shuffle,
                     size = 32.dp,
                     onClick = onToggleShuffle,
                 )
                 TvTransportButton(
-                    icon = if (repeatMode == Player.REPEAT_MODE_ONE) null else KinaaviIcons.Repeat,
+                    icon = if (repeatMode == Player.REPEAT_MODE_ONE) null else AuroraIcons.Repeat,
                     contentDescription = when (repeatMode) {
                         Player.REPEAT_MODE_ONE -> "Repeat One"
                         Player.REPEAT_MODE_ALL -> "Repeat All"
@@ -718,7 +719,7 @@ internal fun TvUpNext(
                     onClick = onCycleRepeat,
                 )
                 TvTransportButton(
-                    icon = KinaaviIcons.Infinity,
+                    icon = AuroraIcons.Infinity,
                     contentDescription = "Autoplay",
                     active = autoplay,
                     size = 32.dp,

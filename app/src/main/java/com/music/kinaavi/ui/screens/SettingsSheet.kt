@@ -1,5 +1,6 @@
 package com.music.kinaavi.ui.screens
 
+import com.music.kinaavi.ui.icons.AuroraIcons
 import com.music.kinaavi.ui.icons.SfIcons
 import com.music.kinaavi.wear.WatchInstaller
 import android.Manifest
@@ -3029,7 +3030,7 @@ enum class SettingsCategory(@param:StringRes val title: Int) {
             YOUR_DATA -> SfIcons.YourData
             MISCELLANEOUS -> SfIcons.Miscellaneous
             LANGUAGE -> SfIcons.Language
-            VOICE_AI -> Icons.Rounded.Mic
+            VOICE_AI -> AuroraIcons.Mic
         }
 }
 

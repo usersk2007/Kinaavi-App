@@ -4573,68 +4573,46 @@ class PlaybackService : MediaLibraryService() {
     }
 
     /**
-     * Composites an edge-to-edge full-bleed notification backdrop with a rich
-     * dominant-color horizontal scrim wash so album artwork blends smoothly behind text
-     * identically on HyperOS Classic, MIUI, Samsung One UI, and stock Android.
-     * With dark [foregroundColor] the wash turns to a light one, so ink letters
-     * keep their contrast on pale sleeves.
-     *
-     * The artwork itself is never cropped: a heavily blurred copy fills the
-     * whole card (cropping is invisible once blurred past recognition), and
-     * the sharp sleeve sits contained, whole, anchored right where the text
-     * does not read. The old composite centre-cropped square sleeves into
-     * the 2.25:1 card, cutting roughly half of the cover away vertically —
-     * the "Cutter" crop listeners saw on Samsung.
+     * Composites an edge-to-edge full-bleed notification backdrop: the sharp
+     * sleeve fills the whole card (cropped to the card ratio with the window
+     * biased toward the upper-middle where faces and titles sit), under a
+     * left-heavy scrim wash tinted from the dominant colour so the text zone
+     * stays readable while the art itself remains fully visible on the right.
+     * With dark [foregroundColor] the wash turns light, so ink letters keep
+     * their contrast on pale sleeves.
      */
     private fun compositeFullBleedCardBitmap(
         src: android.graphics.Bitmap,
         dominantColor: Int,
         foregroundColor: Int = android.graphics.Color.WHITE,
     ): android.graphics.Bitmap {
-        // Keep total notification IPC payload well below Android's 1 MB Binder limit (~115 KB RGB_565).
-        val targetW = 360
-        val targetH = 160
+        // 540x240 RGB_565 is ~259 KB, still well under the 1 MB Binder limit.
+        val targetW = 540
+        val targetH = 240
         val out = android.graphics.Bitmap.createBitmap(targetW, targetH, android.graphics.Bitmap.Config.RGB_565)
         val canvas = android.graphics.Canvas(out)
         val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG)
         val lightText = foregroundColor == android.graphics.Color.WHITE
 
-        // Blurred fill: the sleeve shrunk to a postage stamp and stretched
-        // back over the card. Bilinear upscale at this ratio is a soft blur
-        // on every API level, no RenderEffect needed, and any crop in it is
-        // underneath the blur where nobody can see it.
-        val small = android.graphics.Bitmap.createScaledBitmap(src, 45, 20, true)
-        canvas.drawBitmap(
-            small, null,
-            android.graphics.RectF(0f, 0f, targetW.toFloat(), targetH.toFloat()),
-            paint,
-        )
-        if (small !== src) small.recycle()
-        // Tone the fill toward the text choice so contrast holds over busy art.
-        canvas.drawColor(
-            if (lightText) {
-                android.graphics.Color.argb(110, 0, 0, 0)
-            } else {
-                android.graphics.Color.argb(120, 255, 255, 255)
-            },
-        )
-
-        // The sharp sleeve, contained whole. Fit by height first (a square
-        // sleeve stands 160x160 at the card's right edge), capped at 62% of
-        // the width so very wide art shrinks instead of being cropped.
+        // Full-bleed sharp cover: the sleeve fills the whole card, cropped
+        // to the card's 2.25:1 ratio. The vertical crop window sits at 28%
+        // of the cropped-out height instead of dead centre — faces and
+        // titles on square sleeves live in the upper middle, so a centred
+        // window slices heads off, while 28% keeps the subject in frame.
         val srcRatio = src.width.toFloat() / src.height.coerceAtLeast(1)
-        var artH = targetH.toFloat()
-        var artW = artH * srcRatio
-        val maxArtW = targetW * 0.62f
-        if (artW > maxArtW) {
-            artW = maxArtW
-            artH = artW / srcRatio
+        val cardRatio = targetW.toFloat() / targetH
+        val srcRect = if (srcRatio > cardRatio) {
+            val visibleW = (src.height * cardRatio).toInt().coerceIn(1, src.width)
+            val left = (src.width - visibleW) / 2
+            android.graphics.Rect(left, 0, left + visibleW, src.height)
+        } else {
+            val visibleH = (src.width / cardRatio).toInt().coerceIn(1, src.height)
+            val top = ((src.height - visibleH) * 0.28f).toInt()
+            android.graphics.Rect(0, top, src.width, top + visibleH)
         }
-        val artLeft = targetW - artW
-        val artTop = (targetH - artH) / 2f
         canvas.drawBitmap(
-            src, null,
-            android.graphics.RectF(artLeft, artTop, artLeft + artW, artTop + artH),
+            src, srcRect,
+            android.graphics.RectF(0f, 0f, targetW.toFloat(), targetH.toFloat()),
             paint,
         )
         val baseColor = if (lightText) {
@@ -4651,9 +4629,9 @@ class PlaybackService : MediaLibraryService() {
             targetW.toFloat(),
             0f,
             intArrayOf(
-                android.graphics.Color.argb(235, r, g, b),
-                android.graphics.Color.argb(175, r, g, b),
-                android.graphics.Color.argb(55, r, g, b),
+                android.graphics.Color.argb(165, r, g, b),
+                android.graphics.Color.argb(80, r, g, b),
+                android.graphics.Color.argb(0, r, g, b),
             ),
             floatArrayOf(0f, 0.48f, 1f),
             android.graphics.Shader.TileMode.CLAMP,

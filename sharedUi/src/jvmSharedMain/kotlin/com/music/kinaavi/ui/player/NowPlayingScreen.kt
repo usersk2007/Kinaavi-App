@@ -168,6 +168,7 @@ import com.music.kinaavi.ui.theme.adaptiveBottomScrimColor
 import com.music.kinaavi.ui.LyricsProviderState
 import com.music.kinaavi.ui.haptics.Haptic
 import com.music.kinaavi.ui.haptics.rememberHaptics
+import com.music.kinaavi.ui.icons.AuroraIcons
 import com.music.kinaavi.ui.icons.KinaaviIcons
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.kinaavi.data.canvas.CanvasArtwork
@@ -4382,7 +4383,7 @@ fun NowPlayingScreen(
                                 if (signedIn || song.localUri != null) {
                                     val liked = likeStatus == LikeStatus.LIKE
                                     CircleGlyph(
-                                        icon = if (liked) KinaaviIcons.StarFilled else KinaaviIcons.Star,
+                                        icon = if (liked) AuroraIcons.StarFill else AuroraIcons.Star,
                                         contentDescription = stringResource(
                                             if (liked) Res.string.remove_from_liked else Res.string.like,
                                         ),

@@ -26,9 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Settings
+import com.music.kinaavi.ui.icons.AuroraIcons
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -608,14 +606,14 @@ private fun TvTopBar(
                 onClick = onOpenNowPlaying,
             )
             TvTabIcon(
-                icon = Icons.Rounded.Search,
+                icon = AuroraIcons.Search,
                 contentDescription = "Search",
                 selected = destination == TvDestination.SEARCH,
                 onClick = { onSelect(TvDestination.SEARCH) },
                 modifier = downToContent.then(if (destination == TvDestination.SEARCH) Modifier.focusRequester(tabFocus) else Modifier),
             )
             TvTabIcon(
-                icon = Icons.Rounded.Settings,
+                icon = AuroraIcons.Sliders,
                 contentDescription = "Settings",
                 selected = destination == TvDestination.SETTINGS,
                 onClick = { onSelect(TvDestination.SETTINGS) },
@@ -643,7 +641,7 @@ private fun TvAvatarButton(
     ) {
         if (imageUrl.isNullOrBlank()) {
             Icon(
-                imageVector = Icons.Rounded.Person,
+                imageVector = AuroraIcons.Person,
                 contentDescription = "Account",
                 tint = TvGlass.TextSecondary,
                 modifier = Modifier.size(18.dp),

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.runtime.LaunchedEffect
@@ -42,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -63,6 +65,7 @@ import com.music.kinaavi.sharedui.resources.ic_logo
 import com.music.kinaavi.sharedui.resources.mixes_none
 import com.music.kinaavi.sharedui.resources.mixes_yours
 import com.music.kinaavi.sharedui.resources.retry
+import com.music.kinaavi.ui.components.ArtworkFallback
 import com.music.kinaavi.ui.components.MessageState
 import com.music.kinaavi.ui.components.PAGE_GUTTER
 import com.music.kinaavi.ui.components.PullToRefresh
@@ -72,6 +75,7 @@ import com.music.kinaavi.ui.components.contextClick
 import com.music.kinaavi.ui.components.feedSkeleton
 import com.music.kinaavi.ui.components.longPressMenuClickable
 import com.music.kinaavi.ui.components.thumbnailBorder
+import com.music.kinaavi.ui.icons.AuroraIcons
 import com.music.kinaavi.ui.theme.rememberArtworkPalette
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -373,6 +377,7 @@ fun MixesScreen(
                                 items = rowItems,
                                 onItemClick = onItemClick,
                                 onItemLongPress = onItemLongPress,
+                                fallbackIcon = AuroraIcons.PodcastMic,
                             )
                         }
                     }
@@ -400,6 +405,11 @@ fun MixesScreen(
                             items = rowItems,
                             onItemClick = onItemClick,
                             onItemLongPress = onItemLongPress,
+                            fallbackIcon = when (selectedSection) {
+                                "Live TV" -> AuroraIcons.TvMonitor
+                                "Radio" -> AuroraIcons.RadioTower
+                                else -> AuroraIcons.PodcastMic
+                            },
                         )
                     }
                 }
@@ -421,6 +431,11 @@ fun MixesScreen(
                                 items = rowItems,
                                 onItemClick = onItemClick,
                                 onItemLongPress = onItemLongPress,
+                                fallbackIcon = when (selectedSection) {
+                                    "Live TV" -> AuroraIcons.TvMonitor
+                                    "Radio" -> AuroraIcons.RadioTower
+                                    else -> AuroraIcons.PodcastMic
+                                },
                             )
                         }
                     }
@@ -485,6 +500,18 @@ fun MixesScreen(
                                             .padding(14.dp),
                                         contentAlignment = Alignment.BottomStart,
                                     ) {
+                                        Icon(
+                                            when (selectedSection) {
+                                                "Radio" -> AuroraIcons.RadioTower
+                                                "Podcasts" -> AuroraIcons.PodcastMic
+                                                else -> AuroraIcons.TvMonitor
+                                            },
+                                            contentDescription = null,
+                                            tint = boxAccent.copy(alpha = 0.5f),
+                                            modifier = Modifier
+                                                .align(Alignment.TopEnd)
+                                                .size(40.dp),
+                                        )
                                         Text(
                                             text = boxName,
                                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
@@ -557,6 +584,11 @@ fun MixesScreen(
                                     items = rowItems,
                                     onItemClick = onItemClick,
                                     onItemLongPress = onItemLongPress,
+                                    fallbackIcon = when (selectedSection) {
+                                        "Live TV" -> AuroraIcons.TvMonitor
+                                        "Radio" -> AuroraIcons.RadioTower
+                                        else -> AuroraIcons.PodcastMic
+                                    },
                                 )
                             }
                         }
@@ -618,6 +650,7 @@ private fun ThreeColumnGridRow(
     items: List<ShelfItem>,
     onItemClick: (ShelfItem) -> Unit,
     onItemLongPress: ((ShelfItem) -> Unit)?,
+    fallbackIcon: ImageVector = AuroraIcons.MusicNote,
 ) {
     Row(
         modifier = Modifier
@@ -640,14 +673,22 @@ private fun ThreeColumnGridRow(
                         .fillMaxWidth()
                         .aspectRatio(1f)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
                         .thumbnailBorder(RoundedCornerShape(14.dp)),
                     contentAlignment = Alignment.Center,
                 ) {
+                    ArtworkFallback(
+                        title = item.title,
+                        icon = fallbackIcon,
+                        iconSize = 34.dp,
+                        modifier = Modifier.matchParentSize(),
+                    )
+                    // Fit, not Crop: a TV channel logo or a wide podcast cover
+                    // letterboxes whole over the generated wash instead of
+                    // being centre-cropped into an unreadable slice.
                     AsyncImage(
                         model = item.thumbnailUrl.artworkAt(CARD_ART_PX),
                         contentDescription = item.title,
-                        contentScale = ContentScale.Crop,
+                        contentScale = ContentScale.Fit,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -740,6 +781,11 @@ private fun StationTile(
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .contextClick(onLongPress),
     ) {
+        ArtworkFallback(
+            title = item.title,
+            iconSize = 36.dp,
+            modifier = Modifier.matchParentSize(),
+        )
         AsyncImage(
             model = item.thumbnailUrl.artworkAt(CARD_ART_PX),
             contentDescription = null,
@@ -822,15 +868,19 @@ private fun FeatureCard(
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .contextClick(onLongPress),
     ) {
-        AsyncImage(
-            model = item.thumbnailUrl.artworkAt(HEADER_ART_PX),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(1f)
-                .background(MaterialTheme.colorScheme.surfaceVariant),
-        )
+        Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
+            ArtworkFallback(
+                title = item.title,
+                iconSize = 44.dp,
+                modifier = Modifier.matchParentSize(),
+            )
+            AsyncImage(
+                model = item.thumbnailUrl.artworkAt(HEADER_ART_PX),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
         Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
             Text(
                 text = item.title,

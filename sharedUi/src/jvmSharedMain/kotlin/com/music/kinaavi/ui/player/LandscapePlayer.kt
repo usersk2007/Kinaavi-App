@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import com.music.kinaavi.ui.components.ExplicitBadge
 import com.music.kinaavi.ui.components.menuAnchor
 import com.music.kinaavi.ui.haptics.Haptic
+import com.music.kinaavi.ui.icons.AuroraIcons
 import com.music.kinaavi.ui.icons.KinaaviIcons
 import com.music.kinaavi.ui.theme.stableStatusBarInsets
 import com.music.kinaavi.data.canvas.CanvasArtwork
@@ -514,7 +515,7 @@ internal fun LandscapeCredits(
             if (signedIn || song.localUri != null) {
                 val liked = likeStatus == LikeStatus.LIKE
                 CircleGlyph(
-                    icon = if (liked) KinaaviIcons.StarFilled else KinaaviIcons.Star,
+                    icon = if (liked) AuroraIcons.StarFill else AuroraIcons.Star,
                     contentDescription = stringResource(
                         if (liked) Res.string.remove_from_liked else Res.string.like,
                     ),

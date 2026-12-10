@@ -51,6 +51,8 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -80,10 +82,13 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.music.kinaavi.R
+import com.music.kinaavi.data.settings.AppFont
+import com.music.kinaavi.data.settings.ThemeMode
 import com.music.kinaavi.sharedui.resources.Res
 import com.music.kinaavi.sharedui.resources.ic_google_g
 import com.music.kinaavi.sharedui.resources.ic_logo
 import org.jetbrains.compose.resources.painterResource
+import com.music.kinaavi.ui.icons.AuroraIcons
 import com.music.kinaavi.ui.icons.KinaaviIcons
 import com.music.kinaavi.ui.player.MeshGradientBackground
 import com.music.kinaavi.ui.player.MESH_CYCLE_MILLIS
@@ -108,8 +113,14 @@ fun OnboardingScreen(
     signedIn: Boolean,
     initialName: String,
     initialMusixmatchKey: String = "",
-    /** Saves the party name. Called on Next, before the second page. */
+    initialThemeMode: ThemeMode = ThemeMode.DARK,
+    initialAppFont: AppFont = AppFont.DEFAULT,
+    initialLiquidGlass: Boolean = true,
+    /** Saves the party name. Called on Next, before the preferences page. */
     onNameChosen: (String) -> Unit,
+    onThemeModeChosen: (ThemeMode) -> Unit = {},
+    onAppFontChosen: (AppFont) -> Unit = {},
+    onLiquidGlassChanged: (Boolean) -> Unit = {},
     /** Saves the listener's own personal Musixmatch developer API key. */
     onMusixmatchKeySaved: (String) -> Unit = {},
     /** Opens the Google sign-in. The caller finishes onboarding once it lands. */
@@ -132,6 +143,7 @@ fun OnboardingScreen(
         page = when (page) {
             PAGE_CONNECT -> PAGE_MUSIXMATCH
             PAGE_MUSIXMATCH -> PAGE_PLUGINS
+            PAGE_PLUGINS -> PAGE_PREFS
             else -> PAGE_NAME
         }
     }
@@ -146,6 +158,7 @@ fun OnboardingScreen(
     val palette = cyclingMeshPalette(
         when (page) {
             PAGE_NAME -> WelcomeMeshPalettes
+            PAGE_PREFS -> PrefsPalettes
             PAGE_PLUGINS -> PluginsPalettes
             PAGE_MUSIXMATCH -> MusixmatchPalettes
             else -> ConnectPalettes
@@ -225,6 +238,19 @@ fun OnboardingScreen(
                             if (chosen.isEmpty()) return@next
                             focusManager.clearFocus()
                             onNameChosen(chosen)
+                            page = PAGE_PREFS
+                        },
+                    )
+                    PAGE_PREFS -> PreferencesPage(
+                        themeMode = initialThemeMode,
+                        appFont = initialAppFont,
+                        liquidGlass = initialLiquidGlass,
+                        onThemeModeChosen = onThemeModeChosen,
+                        onAppFontChosen = onAppFontChosen,
+                        onLiquidGlassChanged = onLiquidGlassChanged,
+                        onBack = { page = PAGE_NAME },
+                        onNext = {
+                            focusManager.clearFocus()
                             page = PAGE_PLUGINS
                         },
                     )
@@ -238,7 +264,7 @@ fun OnboardingScreen(
                         status = pluginSetupStatus,
                         statusIsGood = pluginStatusGood,
                         saving = pluginSaving,
-                        onBack = { page = PAGE_NAME },
+                        onBack = { page = PAGE_PREFS },
                         onContinue = {
                             focusManager.clearFocus()
                             val url = customAddonUrl.trim()
@@ -382,9 +408,9 @@ private fun ColumnScope.NamePage(
                         Title(if (firstName != null) "Welcome, $firstName" else "Welcome to Kinaavi")
     Spacer(Modifier.height(6.dp))
     Text(
-        text = "Hi-Res FLAC · Global Radio · Podcasts · Live TV",
+        text = "Lossless sound, live radio, podcasts and TV — tuned to you.",
         style = MaterialTheme.typography.labelLarge,
-        color = Color(0xFF8EF7C5),
+        color = Color(0xFF5EE7FF),
     )
 
     Spacer(Modifier.weight(1f))
@@ -458,6 +484,165 @@ private fun ColumnScope.ConnectPage(
 }
 
 @Composable
+private fun ColumnScope.PreferencesPage(
+    themeMode: ThemeMode,
+    appFont: AppFont,
+    liquidGlass: Boolean,
+    onThemeModeChosen: (ThemeMode) -> Unit,
+    onAppFontChosen: (AppFont) -> Unit,
+    onLiquidGlassChanged: (Boolean) -> Unit,
+    onBack: () -> Unit,
+    onNext: () -> Unit,
+) {
+    Spacer(Modifier.height(16.dp))
+    BackButton(onBack)
+    Spacer(Modifier.height(20.dp))
+    Title("Make it yours")
+    Spacer(Modifier.height(12.dp))
+    Text(
+        text = "Set the look once, here — every choice stays editable in Settings.",
+        style = MaterialTheme.typography.bodyLarge,
+        fontSize = 16.sp,
+        lineHeight = 22.sp,
+        color = Color.White.copy(alpha = 0.72f),
+    )
+    Spacer(Modifier.height(24.dp))
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(28.dp))
+            .background(Color.White.copy(alpha = 0.08f))
+            .border(0.8.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(28.dp))
+            .padding(20.dp),
+    ) {
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(AuroraIcons.HalfCircle, contentDescription = null, tint = Color(0xFF5EE7FF), modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = "Appearance",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = Color.White,
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(
+                    ThemeMode.SYSTEM to AuroraIcons.HalfCircle,
+                    ThemeMode.LIGHT to AuroraIcons.Sun,
+                    ThemeMode.DARK to AuroraIcons.Moon,
+                ).forEach { (mode, icon) ->
+                    val selected = themeMode == mode
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(CircleShape)
+                            .background(if (selected) Color.White else Color.White.copy(alpha = 0.12f))
+                            .clickable { onThemeModeChosen(mode) }
+                            .padding(vertical = 10.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                icon,
+                                contentDescription = null,
+                                tint = if (selected) Color.Black else Color.White,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = mode.label,
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                color = if (selected) Color.Black else Color.White,
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(20.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(AuroraIcons.TypeAa, contentDescription = null, tint = Color(0xFF5EE7FF), modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = "Type face",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = Color.White,
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(
+                    AppFont.DEFAULT to ("Outfit" to "Geometric glass sans · new default"),
+                    AppFont.LEGACY to ("SF Pro Classic" to "The original Kinaavi face"),
+                    AppFont.EDITORIAL_SERIF to ("Editorial Serif" to "Warm book serif"),
+                    AppFont.GEOMETRIC_SANS to ("Geometric Sans" to "Clean, wide letterforms"),
+                    AppFont.ROUNDED_SOFT to ("Rounded Soft" to "Friendly rounded terminals"),
+                ).forEach { (font, labelAndSub) ->
+                    val selected = appFont == font
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(CircleShape)
+                            .background(if (selected) Color.White else Color.White.copy(alpha = 0.12f))
+                            .clickable { onAppFontChosen(font) }
+                            .padding(horizontal = 18.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = labelAndSub.first,
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = if (selected) Color.Black else Color.White,
+                            )
+                            Text(
+                                text = labelAndSub.second,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (selected) Color.Black.copy(alpha = 0.62f) else Color.White.copy(alpha = 0.58f),
+                            )
+                        }
+                        if (selected) {
+                            Icon(AuroraIcons.Check, contentDescription = null, tint = Color.Black, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(20.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(AuroraIcons.DropletHalf, contentDescription = null, tint = Color(0xFF5EE7FF), modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = "Liquid glass",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = Color.White,
+                    )
+                    Text(
+                        text = "Frosted blur on cards, bars and the player",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White.copy(alpha = 0.58f),
+                    )
+                }
+                Switch(
+                    checked = liquidGlass,
+                    onCheckedChange = onLiquidGlassChanged,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Color.White,
+                        checkedTrackColor = Color(0xFF38BDF8),
+                        uncheckedThumbColor = Color.White.copy(alpha = 0.7f),
+                        uncheckedTrackColor = Color.White.copy(alpha = 0.18f),
+                        uncheckedBorderColor = Color.Transparent,
+                        checkedBorderColor = Color.Transparent,
+                    ),
+                )
+            }
+        }
+    }
+    Spacer(Modifier.weight(1f))
+    PillButton(label = stringResource(R.string.onboarding_next), onClick = onNext, primary = true)
+    Spacer(Modifier.height(16.dp))
+}
+
+@Composable
 private fun ColumnScope.PluginsSetupPage(
     addonUrl: String,
     onAddonUrlChange: (String) -> Unit,
@@ -469,6 +654,7 @@ private fun ColumnScope.PluginsSetupPage(
     onSkipWithFree: () -> Unit,
 ) {
     val clipboard = LocalClipboardManager.current
+    val uriHandler = LocalUriHandler.current
     Spacer(Modifier.height(16.dp))
     BackButton(onBack)
     Spacer(Modifier.height(20.dp))
@@ -519,6 +705,25 @@ private fun ColumnScope.PluginsSetupPage(
                 text = "Have your own Tidal / Qobuz / Muzo addon? Copy its manifest link from your plugin provider's website or README, then paste it below — you can also edit it later under Settings -> Add-ons & Hi-Res Servers.",
                 style = MaterialTheme.typography.bodySmall,
                 color = Color.White.copy(alpha = 0.72f),
+            )
+        }
+    }
+    Spacer(Modifier.height(12.dp))
+    Box(
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = 0.16f))
+            .border(0.8.dp, Color.White.copy(alpha = 0.28f), CircleShape)
+            .clickable { runCatching { uriHandler.openUri("https://data.kouzu.in") } }
+            .padding(horizontal = 18.dp, vertical = 10.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(AuroraIcons.Globe, contentDescription = null, tint = Color(0xFF5EE7FF), modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = "Where do I get a plugin link?",
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                color = Color.White,
             )
         }
     }
@@ -718,31 +923,43 @@ private fun NameField(value: String, onValueChange: (String) -> Unit, onDone: ()
             .height(64.dp)
             .clip(CircleShape)
             .background(Color.White.copy(alpha = 0.14f))
+            .border(0.8.dp, Color.White.copy(alpha = 0.22f), CircleShape)
             .padding(horizontal = 24.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
-        if (value.isEmpty()) {
-            Text(
-                text = stringResource(R.string.onboarding_name_hint),
-                style = style,
-                color = Color.White.copy(alpha = 0.38f),
-                maxLines = 1,
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                AuroraIcons.Person,
+                contentDescription = null,
+                tint = Color.White.copy(alpha = 0.55f),
+                modifier = Modifier.size(22.dp),
             )
+            Spacer(Modifier.width(14.dp))
+            Box(Modifier.weight(1f)) {
+                if (value.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.onboarding_name_hint),
+                        style = style,
+                        color = Color.White.copy(alpha = 0.38f),
+                        maxLines = 1,
+                    )
+                }
+                BasicTextField(
+                    value = value,
+                    onValueChange = onValueChange,
+                    singleLine = true,
+                    textStyle = style,
+                    cursorBrush = SolidColor(Color.White),
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Words,
+                        autoCorrectEnabled = false,
+                        imeAction = ImeAction.Next,
+                    ),
+                    keyboardActions = KeyboardActions(onNext = { onDone() }),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            singleLine = true,
-            textStyle = style,
-            cursorBrush = SolidColor(Color.White),
-            keyboardOptions = KeyboardOptions(
-                capitalization = KeyboardCapitalization.Words,
-                autoCorrectEnabled = false,
-                imeAction = ImeAction.Next,
-            ),
-            keyboardActions = KeyboardActions(onNext = { onDone() }),
-            modifier = Modifier.fillMaxWidth(),
-        )
     }
 }
 
@@ -821,12 +1038,18 @@ private fun BackButton(onClick: () -> Unit) {
 }
 
 private const val PAGE_NAME = 0
-private const val PAGE_PLUGINS = 1
-private const val PAGE_MUSIXMATCH = 2
-private const val PAGE_CONNECT = 3
+private const val PAGE_PREFS = 1
+private const val PAGE_PLUGINS = 2
+private const val PAGE_MUSIXMATCH = 3
+private const val PAGE_CONNECT = 4
 
 /** Long enough for a full name; the party server keeps the first 80. */
 private const val NAME_LIMIT = 40
+
+private val PrefsPalettes = listOf(
+    MeshPalette(listOf(Color(0xFF8B7CFF), Color(0xFF5EE7FF), Color(0xFF1D4ED8), Color(0xFF070B16))),
+    MeshPalette(listOf(Color(0xFFFFB35C), Color(0xFF38BDF8), Color(0xFF6D28D9), Color(0xFF081426))),
+)
 
 private val PluginsPalettes = listOf(
     MeshPalette(listOf(Color(0xFF062A3A), Color(0xFF0E7490), Color(0xFF2563EB), Color(0xFF050B18))),

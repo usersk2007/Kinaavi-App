@@ -2822,10 +2822,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                                 } else emptyList()
                             }
                             val ytRes = ytDef.await()
-                            val extra = spotifyLinkDef.await() + podDef.await() + tvDef.await()
+                            val spotifyLink = spotifyLinkDef.await()
+                            val podRows = podDef.await()
+                            val tvRows = tvDef.await()
+                            val extra = spotifyLink + podRows + tvRows
                             val ytPage = ytRes.getOrNull()
                             if (ytPage != null || extra.isNotEmpty()) {
-                                val combined = (spotifyLinkDef.await() + ytPage?.rows.orEmpty() + podDef.await() + tvDef.await())
+                                val combined = (spotifyLink + ytPage?.rows.orEmpty() + podRows + tvRows)
                                     .distinctBy(::searchResultKey)
                                 Result.success(YtMusicRepository.SearchPage(combined, ytPage?.continuation))
                             } else {

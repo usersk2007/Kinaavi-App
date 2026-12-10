@@ -85,7 +85,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.text.style.TextAlign
@@ -97,6 +99,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.music.kinaavi.ui.icons.AuroraIcons
 import com.music.kinaavi.data.model.ROW_ART_PX
 import com.music.kinaavi.data.model.Song
 import com.music.kinaavi.data.model.isMatchPending
@@ -254,6 +257,42 @@ fun libraryGrid(available: Dp): LibraryGridSpec {
     val columns = raw.coerceIn(LIBRARY_GRID_MIN_COLUMNS, LIBRARY_GRID_MAX_COLUMNS)
     val cardWidth = (available - LIBRARY_GRID_SPACING * (columns - 1)) / columns
     return LibraryGridSpec(columns, cardWidth)
+}
+
+/**
+ * Generated cover shown while artwork loads and when a station, show or
+ * channel has none: a diagonal aurora wash seeded by the title (so the same
+ * name always gets the same colours) with the kind's mark in white on top.
+ * Drawn *under* the real image, so a loaded cover simply covers it.
+ */
+@Composable
+fun ArtworkFallback(
+    title: String,
+    modifier: Modifier = Modifier,
+    icon: ImageVector = AuroraIcons.MusicNote,
+    iconSize: Dp = 28.dp,
+) {
+    val palettes = remember {
+        listOf(
+            Color(0xFF0E7490) to Color(0xFF2563EB),
+            Color(0xFF6D28D9) to Color(0xFF8B7CFF),
+            Color(0xFFB45309) to Color(0xFFFF5E7E),
+            Color(0xFF065F46) to Color(0xFF0EA5E9),
+            Color(0xFF9D174D) to Color(0xFFA855F7),
+            Color(0xFF1E40AF) to Color(0xFF38BDF8),
+            Color(0xFF92400E) to Color(0xFFF59E0B),
+            Color(0xFF134E4A) to Color(0xFF2AF598),
+        )
+    }
+    val (from, to) = palettes[abs(title.hashCode()) % palettes.size]
+    Box(modifier.background(Brush.linearGradient(listOf(from, to))), contentAlignment = Alignment.Center) {
+        Icon(
+            icon,
+            contentDescription = null,
+            tint = Color.White.copy(alpha = 0.9f),
+            modifier = Modifier.size(iconSize),
+        )
+    }
 }
 
 /**
@@ -551,6 +590,11 @@ private fun SongRowContent(
             }
         } else {
             Box(Modifier.trackArtSize(52.dp, song.isVideo)) {
+                ArtworkFallback(
+                    title = song.title,
+                    iconSize = 24.dp,
+                    modifier = Modifier.matchParentSize().clip(RoundedCornerShape(8.dp)),
+                )
                 AsyncImage(
                     model = com.music.kinaavi.ui.player.rememberRemoteArtworkUrl(song)?.artworkAt(ROW_ART_PX),
                     contentDescription = null,
@@ -558,8 +602,7 @@ private fun SongRowContent(
                     modifier = Modifier
                         .matchParentSize()
                         .clip(RoundedCornerShape(8.dp))
-                        .thumbnailBorder(RoundedCornerShape(8.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                        .thumbnailBorder(RoundedCornerShape(8.dp)),
                 )
                 if (searchPlayingStyle && isCurrent && isPlaying) {
                     SearchPlayingBars(Modifier.align(Alignment.Center))

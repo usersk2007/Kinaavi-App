@@ -382,7 +382,7 @@
     <string name="font">Font</string>
     <string name="font_default">Default</string>
     <string name="font_legacy">Legacy</string>
-    <string name="font_default_subtitle">SF Pro Display &#183; Apple Music weights</string>
+    <string name="font_default_subtitle">Outfit &#183; geometric glass sans</string>
     <string name="font_legacy_subtitle">SF Pro Display &#183; Original heavy weights</string>
     <string name="font_footer">Legacy brings back the heavier, tighter type the app used before it was matched to Apple Music.</string>
     <string name="reduce_animation">Reduce animation</string>
@@ -1319,9 +1319,9 @@
     <string name="spotify_import_language_hint" translatable="false">e.g. Punjabi, Marathi, Korean&#8230;</string>
     <string name="spotify_library_subtitle">Your Spotify playlists</string>
     <string name="onboarding_title">Welcome to Kinaavi</string>
-    <string name="onboarding_name_prompt">Studio FLAC, world radio, podcasts &amp; live TV — what should we call you?</string>
+    <string name="onboarding_name_prompt">Lossless sound, live radio, podcasts &amp; live TV — what should we call you?</string>
     <string name="onboarding_name_hint">Your name</string>
-    <string name="onboarding_name_footer">Shown on your profile &amp; Listen Together sessions. Change anytime in Settings.</string>
+    <string name="onboarding_name_footer">Shown on your profile &amp; Listen Together sessions. Pick your look next — change anything anytime in Settings.</string>
     <string name="onboarding_next">Next</string>
     <string name="onboarding_connect_title">Sync your library</string>
     <string name="onboarding_connect_body">Sign in for personal playlists, mixes, and Listen Together — or start streaming free right away.</string>

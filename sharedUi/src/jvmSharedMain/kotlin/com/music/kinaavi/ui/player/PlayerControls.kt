@@ -127,6 +127,7 @@ import com.music.kinaavi.ui.components.LINE_FADE
 import com.music.kinaavi.ui.graphics.fadingEdges
 import com.music.kinaavi.ui.haptics.Haptic
 import com.music.kinaavi.ui.haptics.rememberHaptics
+import com.music.kinaavi.ui.icons.AuroraIcons
 import com.music.kinaavi.ui.icons.KinaaviIcons
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.kinaavi.data.NerdStats
@@ -606,7 +607,7 @@ internal fun BestPartPill(
                 modifier = Modifier.padding(start = 12.dp, end = 15.dp, top = 7.dp, bottom = 7.dp),
             ) {
                 Icon(
-                    imageVector = KinaaviIcons.MusicNote,
+                    imageVector = AuroraIcons.MusicNote,
                     contentDescription = null,
                     tint = Color.White,
                     modifier = Modifier.size(15.dp),
@@ -851,7 +852,7 @@ internal fun PlayerActionRow(
                     .offset { IntOffset((closeIn.toPx() * compactness.value).roundToInt(), 0) },
             ) {
                 BottomGlyph(
-                    icon = KinaaviIcons.LyricsQuote,
+                    icon = AuroraIcons.LyricsLines,
                     contentDescription = stringResource(if (lyricsOpen) Res.string.close_lyrics else Res.string.open_lyrics),
                     // Lyrics and the queue are two things to show in one place, so
                     // opening either closes the other; lit to say which is up.
@@ -876,7 +877,7 @@ internal fun PlayerActionRow(
                     // read as one control growing a segment.
                     Pill {
                         PillSegment(
-                            icon = KinaaviIcons.Shuffle,
+                            icon = AuroraIcons.Shuffle,
                             contentDescription = stringResource(
                                 if (shuffleEnabled) Res.string.shuffle_on else Res.string.shuffle_off,
                             ),
@@ -887,7 +888,7 @@ internal fun PlayerActionRow(
                         )
                         PillDivider()
                         PillSegment(
-                            icon = if (repeatMode == RepeatModes.ONE) null else KinaaviIcons.Repeat,
+                            icon = if (repeatMode == RepeatModes.ONE) null else AuroraIcons.Repeat,
                             label = if (repeatMode == RepeatModes.ONE) "1" else null,
                             contentDescription = when (repeatMode) {
                                 RepeatModes.ONE -> stringResource(Res.string.repeat_one)
@@ -908,7 +909,7 @@ internal fun PlayerActionRow(
                         )
                         PillDivider()
                         PillSegment(
-                            icon = KinaaviIcons.Infinity,
+                            icon = AuroraIcons.Infinity,
                             contentDescription = stringResource(
                                 if (autoplayEnabled) Res.string.autoplay_on else Res.string.autoplay_off,
                             ),
@@ -932,7 +933,7 @@ internal fun PlayerActionRow(
                     .offset { IntOffset(-(closeIn.toPx() * compactness.value).roundToInt(), 0) },
             ) {
                 BottomGlyph(
-                    icon = KinaaviIcons.Queue,
+                    icon = AuroraIcons.QueueList,
                     contentDescription = stringResource(Res.string.up_next),
                     onClick = onToggleQueue,
                     highlighted = queueOpen,
@@ -1032,7 +1033,7 @@ private fun sliderInk(): SliderInk? =
  * [active] brightens the disc rather than only the glyph: this sits on album
  * artwork of any colour, and a white icon on a white-ish sleeve has no tint
  * change left to make. The filled star carries the state as a shape too —
- * see [KinaaviIcons.StarFilled].
+ * see [AuroraIcons.StarFill].
  */
 @Composable
 internal fun CircleGlyph(

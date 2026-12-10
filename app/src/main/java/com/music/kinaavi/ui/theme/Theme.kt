@@ -78,28 +78,17 @@ private val KinaaviShapes = androidx.compose.material3.Shapes(
 )
 
 /**
- * SF Pro Display, the face Apple Music itself is set in, drawn one weight
- * lighter than it is asked for.
- *
- * Measured against Apple Music's own screens, every weight here came out a
- * cut heavier than the same text there: its titles are Semibold where these
- * asked for Bold, its metadata Medium where these asked for Semibold. The
- * shift is made once, in the family, so it reaches the type scale and every
- * weight set in place alike and keeps the steps between them: Heavy draws
- * Bold, Bold draws Semibold, Semibold draws Medium, Medium draws Regular.
- * Regular stays Regular — no lighter cut is bundled, and Apple's body text is
- * Regular too. A FontWeight in this app therefore names the step it sits at in
- * the scale, not the cut it draws.
- *
- * Compose synthesises nothing, so a weight outside these falls back to the
- * nearest one listed.
+ * Outfit, Kinaavi's default face since 0.10.1 (Open Font License, bundled
+ * from Google Fonts). A geometric sans with true cuts per weight, chosen so
+ * the app's voice stops reading as SF Pro with a violet coat of paint:
+ * [AppFont.LEGACY] keeps the old SF Pro Display scale for anyone who wants it.
  */
-val SFProDisplay = FontFamily(
-    Font(R.font.sf_pro_display_regular, FontWeight.W400),
-    Font(R.font.sf_pro_display_regular, FontWeight.W500),
-    Font(R.font.sf_pro_display_medium, FontWeight.W600),
-    Font(R.font.sf_pro_display_semibold, FontWeight.W700),
-    Font(R.font.sf_pro_display_bold, FontWeight.W800),
+val OutfitDisplay = FontFamily(
+    Font(R.font.outfit_regular, FontWeight.W400),
+    Font(R.font.outfit_medium, FontWeight.W500),
+    Font(R.font.outfit_semibold, FontWeight.W600),
+    Font(R.font.outfit_bold, FontWeight.W700),
+    Font(R.font.outfit_extrabold, FontWeight.W800),
 )
 
 /*
@@ -121,11 +110,11 @@ private val KinaaviTypography = Typography(
     bodyMedium = TextStyle(fontWeight = FontWeight.W400, fontSize = 14.sp, letterSpacing = 0.25.sp),
     labelMedium = TextStyle(fontWeight = FontWeight.W600, fontSize = 12.sp, letterSpacing = 0.25.sp),
     labelSmall = TextStyle(fontWeight = FontWeight.W600, fontSize = 11.sp, letterSpacing = 0.3.sp),
-).withFamily(SFProDisplay)
+).withFamily(OutfitDisplay)
 
 /**
- * SF Pro Display as the app first shipped it, before [SFProDisplay] moved every
- * weight a cut lighter: each weight draws its own cut, Heavy included. Kept for
+ * SF Pro Display as the app first shipped it, before the default face moved
+ * to [OutfitDisplay]: each weight draws its own cut, Heavy included. Kept for
  * [AppFont.LEGACY].
  */
 val SFProDisplayLegacy = FontFamily(

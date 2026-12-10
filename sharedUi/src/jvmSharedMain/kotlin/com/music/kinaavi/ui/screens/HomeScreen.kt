@@ -1,5 +1,6 @@
 package com.music.kinaavi.ui.screens
 
+import com.music.kinaavi.ui.components.ArtworkFallback
 import com.music.kinaavi.ui.components.trackArtSize
 import com.music.kinaavi.ui.components.contextClick
 import com.music.kinaavi.ui.AppUi
@@ -434,6 +435,11 @@ fun CompactTrackRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.trackArtSize(48.dp, isVideo)) {
+            ArtworkFallback(
+                title = title,
+                iconSize = 22.dp,
+                modifier = Modifier.matchParentSize().clip(RoundedCornerShape(7.dp)),
+            )
             AsyncImage(
                 model = thumbnailUrl.artworkAt(ROW_ART_PX),
                 contentDescription = null,
@@ -441,8 +447,7 @@ fun CompactTrackRow(
                 modifier = Modifier
                     .matchParentSize()
                     .clip(RoundedCornerShape(7.dp))
-                    .thumbnailBorder(RoundedCornerShape(7.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                    .thumbnailBorder(RoundedCornerShape(7.dp)),
             )
             if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
         }
@@ -841,6 +846,11 @@ private fun ArtistPodCard(
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.surfaceVariant),
         ) {
+            ArtworkFallback(
+                title = item.title,
+                iconSize = 30.dp,
+                modifier = Modifier.matchParentSize(),
+            )
             AsyncImage(
                 model = item.thumbnailUrl.artworkAt(CARD_ART_PX),
                 contentDescription = null,
@@ -924,6 +934,11 @@ fun VideoShelfCard(
                 )
                 .background(placeholderColor),
         ) {
+            ArtworkFallback(
+                title = item.title,
+                iconSize = 30.dp,
+                modifier = Modifier.matchParentSize(),
+            )
             AsyncImage(
                 model = item.thumbnailUrl,
                 contentDescription = null,
@@ -1141,6 +1156,11 @@ internal fun ShelfCard(
                         )
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                 ) {
+                    ArtworkFallback(
+                        title = item.title,
+                        iconSize = 34.dp,
+                        modifier = Modifier.matchParentSize(),
+                    )
                     AsyncImage(
                         model = item.thumbnailUrl.artworkAt(CARD_ART_PX),
                         contentDescription = null,
