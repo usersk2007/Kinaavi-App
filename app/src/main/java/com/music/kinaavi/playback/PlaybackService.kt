@@ -4435,15 +4435,31 @@ class PlaybackService : MediaLibraryService() {
                     val enhanced = androidx.core.app.NotificationCompat.Builder(this@PlaybackService, base.notification)
                     enhanced.setColorized(true)
                     if (safeArt != null) {
-                        enhanced.setLargeIcon(safeArt)
+                        // System-drawn surfaces (HyperOS wide card, One UI and
+                        // stock media cards, square lock-screen thumbs) all
+                        // centre-crop the large icon, so a raw square sleeve
+                        // is zoom-cropped on every OEM. The safe-zone canvas
+                        // keeps the whole sleeve intact under any of those
+                        // crops; scaled to 704px wide to stay binder-friendly.
+                        val zoneSource = rawArt?.takeIf { !it.isRecycled && it.config != android.graphics.Bitmap.Config.HARDWARE } ?: safeArt
+                        val zone = runCatching { createSafeZoneCoverBitmap(zoneSource) }.getOrNull()
+                        enhanced.setLargeIcon(
+                            if (zone != null && zone.width > 704) {
+                                android.graphics.Bitmap.createScaledBitmap(zone, 704, 320, true)
+                            } else {
+                                zone ?: safeArt
+                            },
+                        )
                         val dominant = extractDarkVibrantColor(safeArt)
                         if (dominant != 0) enhanced.setColor(dominant)
                         // Xiaomi's HyperOS/MIUI shade discards custom-content
                         // RemoteViews on media notifications — the full-bleed
                         // card silently never renders on Redmi/Poco, however
                         // correct the layout is. There the system MediaStyle
-                        // is the big-artwork surface it does honour: square
-                        // sleeve as the large icon, colourised to the art.
+                        // is the big-artwork surface it does honour: the
+                        // safe-zone cover as the large icon (its wide card
+                        // centre-crops raw squares top and bottom), colourised
+                        // to the art.
                         val maker = "${android.os.Build.MANUFACTURER} ${android.os.Build.BRAND}".lowercase()
                         val isXiaomi = "xiaomi" in maker || "redmi" in maker || "poco" in maker
                         if (isXiaomi) {
@@ -4640,6 +4656,82 @@ class PlaybackService : MediaLibraryService() {
         return out
     }
 
+    /**
+     * Universal OEM-safe cover for the surfaces the *system* draws — the
+     * notification large icon and the session artworkData that HyperOS,
+     * One UI, OxygenOS/Realme UI and stock SystemUI each centre-crop to
+     * their own container (wide 2.1-2.3:1 cards, square lock-screen thumbs,
+     * everything between). A raw 1:1 sleeve gets zoom-cropped on every one
+     * of them: top and bottom sliced off in wide cards, sides sliced in
+     * square thumbs.
+     *
+     * The fix is geometric, not per-brand: a 2.2:1 canvas whose exact
+     * centre square is the untouched sleeve, with the wings filled by a
+     * blurred, dimmed extension of the same art (never transparent — OEMs
+     * render transparent wings as black or white bars). Any centre crop
+     * keeps the whole square; the 1:1 crops land exactly on its edges;
+     * narrower crops eat blurred wing first. A baked left-to-right
+     * gradient keeps the white system text readable over bright sleeves
+     * without dimming the centre of the art.
+     *
+     * The custom RemoteViews card does not use this: there the layout is
+     * ours, so [compositeFullBleedCardBitmap]'s sharp cover fill is crisper.
+     */
+    private fun createSafeZoneCoverBitmap(src: android.graphics.Bitmap): android.graphics.Bitmap {
+        if (src.isRecycled || src.width <= 4 || src.height <= 4 ||
+            src.config == android.graphics.Bitmap.Config.HARDWARE
+        ) {
+            return src
+        }
+        val w = 1100
+        val h = 500
+        val out = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.RGB_565)
+        val canvas = android.graphics.Canvas(out)
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG)
+
+        // Blurred bleed: shrink to a postage stamp and stretch back over
+        // the whole canvas — a soft, seamless colour wash on every API
+        // level, no RenderEffect needed and no hard seams at the square.
+        val tiny = android.graphics.Bitmap.createScaledBitmap(src, 24, 24, true)
+        canvas.drawBitmap(tiny, null, android.graphics.RectF(0f, 0f, w.toFloat(), h.toFloat()), paint)
+        if (tiny !== src) tiny.recycle()
+        canvas.drawColor(android.graphics.Color.argb(56, 0, 0, 0))
+
+        // The sleeve itself, square-cropped (28% vertical bias for tall
+        // sources, as in compositeFullBleedCardBitmap), in the exact
+        // centre safe zone.
+        val side = minOf(src.width, src.height).coerceAtLeast(1)
+        val sx = ((src.width - side) / 2).coerceIn(0, src.width - side)
+        val sy = if (src.height > src.width) {
+            ((src.height - side) * 0.28f).toInt().coerceIn(0, src.height - side)
+        } else {
+            0
+        }
+        val left = (w - h) / 2
+        canvas.drawBitmap(
+            src,
+            android.graphics.Rect(sx, sy, sx + side, sy + side),
+            android.graphics.RectF(left.toFloat(), 0f, (left + h).toFloat(), h.toFloat()),
+            paint,
+        )
+
+        // Text protection for the white system titles/icons: strong at the
+        // far left where every OEM puts them, gone before the centre of
+        // the sleeve so the art itself stays vibrant.
+        val grad = android.graphics.LinearGradient(
+            0f, 0f, w * 0.48f, 0f,
+            intArrayOf(
+                android.graphics.Color.argb(205, 0, 0, 0),
+                android.graphics.Color.argb(110, 0, 0, 0),
+                android.graphics.Color.argb(0, 0, 0, 0),
+            ),
+            floatArrayOf(0f, 0.55f, 1f),
+            android.graphics.Shader.TileMode.CLAMP,
+        )
+        canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), android.graphics.Paint().apply { shader = grad })
+        return out
+    }
+
     private fun extractDarkVibrantColor(bmp: android.graphics.Bitmap): Int {
         if (bmp.isRecycled || bmp.config == android.graphics.Bitmap.Config.HARDWARE) return 0
         val cx = bmp.width / 2
@@ -4666,8 +4758,14 @@ class PlaybackService : MediaLibraryService() {
                     trimDarkBarsAndCenterCropSquare(hiRes, outSize = 512, config = android.graphics.Bitmap.Config.RGB_565),
                 )
             }
+            // Session artworkData is what SystemUI / OEM media cards and
+            // lock-screen thumbs centre-crop — send the safe-zone canvas,
+            // not the raw square, and drop the Uri below so no controller
+            // can bypass the processed art by fetching the unpadded
+            // original itself (HyperOS/OxygenOS do exactly that).
+            val zone = runCatching { createSafeZoneCoverBitmap(hiRes) }.getOrElse { hiRes }
             val stream = java.io.ByteArrayOutputStream()
-            hiRes.compress(android.graphics.Bitmap.CompressFormat.JPEG, 88, stream)
+            zone.compress(android.graphics.Bitmap.CompressFormat.JPEG, 88, stream)
             val jpegBytes = stream.toByteArray()
             if (jpegBytes.isEmpty()) return@launch
             withContext(Dispatchers.Main) {
@@ -4676,7 +4774,7 @@ class PlaybackService : MediaLibraryService() {
                 runCatching {
                     live.playlistMetadata = live.mediaMetadata
                         .buildUpon()
-                        .setArtworkUri(artUri)
+                        .setArtworkUri(null)
                         .setArtworkData(jpegBytes, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
                         .build()
                 }
