@@ -4442,7 +4442,16 @@ class PlaybackService : MediaLibraryService() {
                         // keeps the whole sleeve intact under any of those
                         // crops; scaled to 704px wide to stay binder-friendly.
                         val zoneSource = rawArt?.takeIf { !it.isRecycled && it.config != android.graphics.Bitmap.Config.HARDWARE } ?: safeArt
-                        val zone = runCatching { createSafeZoneCoverBitmap(zoneSource) }.getOrNull()
+                        val zone = runCatching {
+                            // The cache may already hold a safe-zone canvas
+                            // (loader/push paths store those now): reuse it
+                            // whole instead of nesting a canvas in a canvas.
+                            if (zoneSource.width > zoneSource.height * 1.4f) {
+                                zoneSource
+                            } else {
+                                createSafeZoneCoverBitmap(zoneSource)
+                            }
+                        }.getOrNull()
                         enhanced.setLargeIcon(
                             if (zone != null && zone.width > 704) {
                                 android.graphics.Bitmap.createScaledBitmap(zone, 704, 320, true)
@@ -4732,6 +4741,36 @@ class PlaybackService : MediaLibraryService() {
         return out
     }
 
+    /**
+     * [createSafeZoneCoverBitmap] capped at 704px wide — the form the
+     * bitmap cache and the session [androidx.media3.common.util.BitmapLoader]
+     * hand out. Media3 materializes every controller/notification bitmap
+     * through that loader (loadBitmap for the Uri, decodeBitmap for the
+     * data), so returning the *square* there was silently undoing the
+     * safe-zone for HyperOS/SystemUI even when the metadata data is right:
+     * decodeBitmap used to re-trim our composite JPEG back to a square.
+     * Both paths now pass the wide canvas through whole.
+     */
+    private fun scaledSafeZoneCover(src: android.graphics.Bitmap): android.graphics.Bitmap {
+        if (src.isRecycled || src.width <= 4 || src.height <= 4) return src
+        // Already a wide safe-zone canvas: cap width, keep whole.
+        if (src.width > src.height * 1.4f) {
+            return if (src.width > 704) {
+                android.graphics.Bitmap.createScaledBitmap(
+                    src, 704, (704f * src.height / src.width).toInt().coerceAtLeast(1), true,
+                )
+            } else {
+                src
+            }
+        }
+        val zone = createSafeZoneCoverBitmap(src)
+        return if (zone.width > 704) {
+            android.graphics.Bitmap.createScaledBitmap(zone, 704, 320, true)
+        } else {
+            zone
+        }
+    }
+
     private fun extractDarkVibrantColor(bmp: android.graphics.Bitmap): Int {
         if (bmp.isRecycled || bmp.config == android.graphics.Bitmap.Config.HARDWARE) return 0
         val cx = bmp.width / 2
@@ -4752,18 +4791,25 @@ class PlaybackService : MediaLibraryService() {
             val hiRes = loadSharpSquareBitmap(artUri, outSize = 512, config = android.graphics.Bitmap.Config.RGB_565)
                 ?: runCatching { sharedBitmapLoader.loadBitmap(artUri).get() }.getOrNull()
                 ?: return@launch
-            if (notifBitmapCache.get(artUri.toString()) == null && !hiRes.isRecycled) {
-                notifBitmapCache.put(
-                    artUri.toString(),
-                    trimDarkBarsAndCenterCropSquare(hiRes, outSize = 512, config = android.graphics.Bitmap.Config.RGB_565),
-                )
-            }
             // Session artworkData is what SystemUI / OEM media cards and
             // lock-screen thumbs centre-crop — send the safe-zone canvas,
             // not the raw square, and drop the Uri below so no controller
             // can bypass the processed art by fetching the unpadded
             // original itself (HyperOS/OxygenOS do exactly that).
             val zone = runCatching { createSafeZoneCoverBitmap(hiRes) }.getOrElse { hiRes }
+            // Cache the same canvas the loader hands out, so a cache hit in
+            // the notification provider or loader cannot resurrect the
+            // square this push just replaced.
+            if (notifBitmapCache.get(artUri.toString()) == null && !zone.isRecycled) {
+                notifBitmapCache.put(
+                    artUri.toString(),
+                    if (zone.width > 704) {
+                        android.graphics.Bitmap.createScaledBitmap(zone, 704, 320, true)
+                    } else {
+                        zone
+                    },
+                )
+            }
             val stream = java.io.ByteArrayOutputStream()
             zone.compress(android.graphics.Bitmap.CompressFormat.JPEG, 88, stream)
             val jpegBytes = stream.toByteArray()
@@ -4873,7 +4919,29 @@ class PlaybackService : MediaLibraryService() {
             override fun decodeBitmap(data: ByteArray): ListenableFuture<android.graphics.Bitmap> =
                 Futures.transform(
                     delegate.decodeBitmap(data),
-                    { bmp -> trimDarkBarsAndCenterCropSquare(bmp, outSize = 512, config = android.graphics.Bitmap.Config.RGB_565) },
+                    { bmp ->
+                        // Wide bitmaps are already safe-zone canvases (our
+                        // pushed artworkData): pass them through whole —
+                        // square-trimming here was silently re-cropping the
+                        // art before HyperOS/SystemUI ever saw it. Only
+                        // near-square bitmaps get the square trim.
+                        if (bmp.width > bmp.height * 1.4f) {
+                            val capped = if (bmp.width > 1100) {
+                                android.graphics.Bitmap.createScaledBitmap(
+                                    bmp, 1100, (1100f * bmp.height / bmp.width).toInt().coerceAtLeast(1), true,
+                                )
+                            } else {
+                                bmp
+                            }
+                            if (capped.config == android.graphics.Bitmap.Config.RGB_565) {
+                                capped
+                            } else {
+                                capped.copy(android.graphics.Bitmap.Config.RGB_565, false) ?: capped
+                            }
+                        } else {
+                            trimDarkBarsAndCenterCropSquare(bmp, outSize = 512, config = android.graphics.Bitmap.Config.RGB_565)
+                        }
+                    },
                     bitmapLoaderExecutor,
                 )
             override fun loadBitmap(uri: Uri): ListenableFuture<android.graphics.Bitmap> {
@@ -4884,8 +4952,13 @@ class PlaybackService : MediaLibraryService() {
                         ?: runCatching { delegate.loadBitmap(uri).get() }.getOrNull()
                             ?.let { trimDarkBarsAndCenterCropSquare(it, outSize = 512, config = android.graphics.Bitmap.Config.RGB_565) }
                         ?: android.graphics.Bitmap.createBitmap(64, 64, android.graphics.Bitmap.Config.RGB_565)
-                    notifBitmapCache.put(key, sharp)
-                    sharp
+                    // Hand controllers the safe-zone canvas, not the square:
+                    // this loader is how Media3 materializes ALBUM_ART for
+                    // SystemUI/HyperOS media cards and lock-screen players,
+                    // and a square here gets centre-cropped by every OEM.
+                    val result = if (sharp.width > 64) scaledSafeZoneCover(sharp) else sharp
+                    notifBitmapCache.put(key, result)
+                    result
                 }
             }
         }
