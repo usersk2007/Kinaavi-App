@@ -4428,48 +4428,33 @@ class PlaybackService : MediaLibraryService() {
                         ?: (base.notification.getLargeIcon()?.loadDrawable(this@PlaybackService) as? android.graphics.drawable.BitmapDrawable)?.bitmap
                     val safeArt = rawArt?.takeIf { !it.isRecycled && it.config != android.graphics.Bitmap.Config.HARDWARE }
                         ?.let { bmp ->
-                            if (bmp.width > 384 || bmp.height > 384 || bmp.config != android.graphics.Bitmap.Config.RGB_565) {
-                                trimDarkBarsAndCenterCropSquare(bmp, outSize = 384, config = android.graphics.Bitmap.Config.RGB_565)
+                            if (bmp.width > 512 || bmp.height > 512 || bmp.config != android.graphics.Bitmap.Config.RGB_565) {
+                                trimDarkBarsAndCenterCropSquare(bmp, outSize = 512, config = android.graphics.Bitmap.Config.RGB_565)
                             } else bmp
                         }
                     val enhanced = androidx.core.app.NotificationCompat.Builder(this@PlaybackService, base.notification)
                     enhanced.setColorized(true)
                     if (safeArt != null) {
-                        // System-drawn surfaces (HyperOS wide card, One UI and
-                        // stock media cards, square lock-screen thumbs) all
-                        // centre-crop the large icon, so a raw square sleeve
-                        // is zoom-cropped on every OEM. The sharp full-bleed
-                        // canvas fills the whole background edge to edge
-                        // under any of those crops; scaled to 704px wide to
-                        // stay binder-friendly.
-                        val zoneSource = rawArt?.takeIf { !it.isRecycled && it.config != android.graphics.Bitmap.Config.HARDWARE } ?: safeArt
-                        val zone = runCatching {
-                            // The cache may already hold a wide full-bleed
-                            // canvas (loader/push paths store those now):
-                            // reuse it whole instead of nesting a canvas.
-                            if (zoneSource.width > zoneSource.height * 1.4f) {
-                                zoneSource
-                            } else {
-                                createFullBleedCoverBitmap(zoneSource)
-                            }
-                        }.getOrNull()
-                        enhanced.setLargeIcon(
-                            if (zone != null && zone.width > 704) {
-                                android.graphics.Bitmap.createScaledBitmap(zone, 704, 320, true)
-                            } else {
-                                zone ?: safeArt
-                            },
-                        )
+                        // The square sleeve, exactly as every reference player
+                        // (InnerTune/Metrolist/ViMusic/Auxio) feeds it: the
+                        // shade/QS/lock-screen media cards on One UI, HyperOS
+                        // and stock show the large icon in a square thumb
+                        // region scaled fit-centre, so a square fills it
+                        // completely — while a wide canvas is shrunk into
+                        // that thumb (small art) or centre-cropped (zoomed
+                        // art). Wide full-bleed belongs only to our own
+                        // RemoteViews card below, whose layout actually is wide.
+                        enhanced.setLargeIcon(safeArt)
                         val dominant = extractDarkVibrantColor(safeArt)
                         if (dominant != 0) enhanced.setColor(dominant)
                         // Xiaomi's HyperOS/MIUI shade discards custom-content
                         // RemoteViews on media notifications — the full-bleed
                         // card silently never renders on Redmi/Poco, however
                         // correct the layout is. There the system MediaStyle
-                        // is the big-artwork surface it does honour: the
-                        // sharp full-bleed cover as the large icon (its wide
-                        // card centre-crops raw squares top and bottom),
-                        // colourised to the art.
+                        // is the big-artwork surface it does honour: the square
+                        // sleeve as the large icon, colourised to the art.
+                        // (HyperOS shows it in its square thumb and blurs it
+                        // for the card background itself.)
                         val maker = "${android.os.Build.MANUFACTURER} ${android.os.Build.BRAND}".lowercase()
                         val isXiaomi = "xiaomi" in maker || "redmi" in maker || "poco" in maker
                         if (isXiaomi) {
@@ -4666,103 +4651,6 @@ class PlaybackService : MediaLibraryService() {
         return out
     }
 
-    /**
-     * Sharp full-bleed cover for the surfaces the *system* draws — the
-     * notification large icon and the session artworkData that HyperOS,
-     * One UI, OxygenOS/Realme UI and stock SystemUI centre-crop to their
-     * own containers. The requirement, in order: the cover art itself
-     * fills the whole notification background edge to edge, sharp, with
-     * no padding, blur, dimmed wings or black anywhere — a padded canvas
-     * reads as a small picture on a dark backdrop, which is exactly what
-     * listeners rejected.
-     *
-     * So: a 2.2:1 canvas (1100x500, the widest OEM media-card ratio)
-     * filled entirely by the sleeve cover-cropped into it, the window
-     * biased to the upper-middle (28%) where faces and titles sit. A wide
-     * card centre-crops this by almost nothing; a square thumb crops the
-     * middle of it — either way sharp art fills every pixel with the
-     * subject in frame, and no black bars are possible because there is
-     * no padding to show. Only a whisper of left gradient for the white
-     * system text; HyperOS and One UI add their own scrim over
-     * background art.
-     */
-    private fun createFullBleedCoverBitmap(src: android.graphics.Bitmap): android.graphics.Bitmap {
-        if (src.isRecycled || src.width <= 4 || src.height <= 4 ||
-            src.config == android.graphics.Bitmap.Config.HARDWARE
-        ) {
-            return src
-        }
-        val w = 1100
-        val h = 500
-        val out = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.RGB_565)
-        val canvas = android.graphics.Canvas(out)
-        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG)
-
-        // The sleeve itself, sharp, cover-cropped to the card ratio with
-        // the 28% subject-biased window (same math as the custom card).
-        val srcRatio = src.width.toFloat() / src.height.coerceAtLeast(1)
-        val cardRatio = w.toFloat() / h
-        val srcRect = if (srcRatio > cardRatio) {
-            val visibleW = (src.height * cardRatio).toInt().coerceIn(1, src.width)
-            val left = (src.width - visibleW) / 2
-            android.graphics.Rect(left, 0, left + visibleW, src.height)
-        } else {
-            val visibleH = (src.width / cardRatio).toInt().coerceIn(1, src.height)
-            val top = ((src.height - visibleH) * 0.28f).toInt()
-            android.graphics.Rect(0, top, src.width, top + visibleH)
-        }
-        canvas.drawBitmap(
-            src, srcRect,
-            android.graphics.RectF(0f, 0f, w.toFloat(), h.toFloat()),
-            paint,
-        )
-
-        // Whisper-light text protection at the far left only — enough for
-        // white titles over bright sleeves, nowhere near a dark wash.
-        val grad = android.graphics.LinearGradient(
-            0f, 0f, w * 0.5f, 0f,
-            intArrayOf(
-                android.graphics.Color.argb(120, 0, 0, 0),
-                android.graphics.Color.argb(55, 0, 0, 0),
-                android.graphics.Color.argb(0, 0, 0, 0),
-            ),
-            floatArrayOf(0f, 0.55f, 1f),
-            android.graphics.Shader.TileMode.CLAMP,
-        )
-        canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), android.graphics.Paint().apply { shader = grad })
-        return out
-    }
-
-    /**
-     * [createFullBleedCoverBitmap] capped at 704px wide — the form the
-     * bitmap cache and the session [androidx.media3.common.util.BitmapLoader]
-     * hand out. Media3 materializes every controller/notification bitmap
-     * through that loader (loadBitmap for the Uri, decodeBitmap for the
-     * data), so returning the *square* there was silently undoing the
-     * full-bleed fill for HyperOS/SystemUI even when the metadata data is
-     * right: decodeBitmap used to re-trim our wide JPEG back to a square.
-     * Both paths now pass the wide canvas through whole.
-     */
-    private fun scaledFullBleedCover(src: android.graphics.Bitmap): android.graphics.Bitmap {
-        if (src.isRecycled || src.width <= 4 || src.height <= 4) return src
-        // Already a wide full-bleed canvas: cap width, keep whole.
-        if (src.width > src.height * 1.4f) {
-            return if (src.width > 704) {
-                android.graphics.Bitmap.createScaledBitmap(
-                    src, 704, (704f * src.height / src.width).toInt().coerceAtLeast(1), true,
-                )
-            } else {
-                src
-            }
-        }
-        val bleed = createFullBleedCoverBitmap(src)
-        return if (bleed.width > 704) {
-            android.graphics.Bitmap.createScaledBitmap(bleed, 704, 320, true)
-        } else {
-            bleed
-        }
-    }
-
     private fun extractDarkVibrantColor(bmp: android.graphics.Bitmap): Int {
         if (bmp.isRecycled || bmp.config == android.graphics.Bitmap.Config.HARDWARE) return 0
         val cx = bmp.width / 2
@@ -4783,27 +4671,18 @@ class PlaybackService : MediaLibraryService() {
             val hiRes = loadSharpSquareBitmap(artUri, outSize = 512, config = android.graphics.Bitmap.Config.RGB_565)
                 ?: runCatching { sharedBitmapLoader.loadBitmap(artUri).get() }.getOrNull()
                 ?: return@launch
-            // Session artworkData is what SystemUI / OEM media cards and
-            // lock-screen thumbs centre-crop — send the sharp full-bleed
-            // canvas, not the raw square, and drop the Uri below so no
-            // controller can bypass the processed art by fetching the
-            // unpadded original itself (HyperOS/OxygenOS do exactly that).
-            val zone = runCatching { createFullBleedCoverBitmap(hiRes) }.getOrElse { hiRes }
-            // Cache the same canvas the loader hands out, so a cache hit in
-            // the notification provider or loader cannot resurrect the
-            // square this push just replaced.
-            if (notifBitmapCache.get(artUri.toString()) == null && !zone.isRecycled) {
+            // Session artworkData is what SystemUI / HyperOS materialize as
+            // ALBUM_ART for the shade/lock-screen media cards: the square
+            // sleeve (as in every reference player), with the Uri attached
+            // so controllers that load by Uri get the same square.
+            if (notifBitmapCache.get(artUri.toString()) == null && !hiRes.isRecycled) {
                 notifBitmapCache.put(
                     artUri.toString(),
-                    if (zone.width > 704) {
-                        android.graphics.Bitmap.createScaledBitmap(zone, 704, 320, true)
-                    } else {
-                        zone
-                    },
+                    trimDarkBarsAndCenterCropSquare(hiRes, outSize = 512, config = android.graphics.Bitmap.Config.RGB_565),
                 )
             }
             val stream = java.io.ByteArrayOutputStream()
-            zone.compress(android.graphics.Bitmap.CompressFormat.JPEG, 88, stream)
+            hiRes.compress(android.graphics.Bitmap.CompressFormat.JPEG, 88, stream)
             val jpegBytes = stream.toByteArray()
             if (jpegBytes.isEmpty()) return@launch
             withContext(Dispatchers.Main) {
@@ -4812,7 +4691,7 @@ class PlaybackService : MediaLibraryService() {
                 runCatching {
                     live.playlistMetadata = live.mediaMetadata
                         .buildUpon()
-                        .setArtworkUri(null)
+                        .setArtworkUri(artUri)
                         .setArtworkData(jpegBytes, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
                         .build()
                 }
@@ -4912,27 +4791,12 @@ class PlaybackService : MediaLibraryService() {
                 Futures.transform(
                     delegate.decodeBitmap(data),
                     { bmp ->
-                        // Wide bitmaps are already full-bleed canvases (our
-                        // pushed artworkData): pass them through whole —
-                        // square-trimming here was silently re-cropping the
-                        // art before HyperOS/SystemUI ever saw it. Only
-                        // near-square bitmaps get the square trim.
-                        if (bmp.width > bmp.height * 1.4f) {
-                            val capped = if (bmp.width > 1100) {
-                                android.graphics.Bitmap.createScaledBitmap(
-                                    bmp, 1100, (1100f * bmp.height / bmp.width).toInt().coerceAtLeast(1), true,
-                                )
-                            } else {
-                                bmp
-                            }
-                            if (capped.config == android.graphics.Bitmap.Config.RGB_565) {
-                                capped
-                            } else {
-                                capped.copy(android.graphics.Bitmap.Config.RGB_565, false) ?: capped
-                            }
-                        } else {
-                            trimDarkBarsAndCenterCropSquare(bmp, outSize = 512, config = android.graphics.Bitmap.Config.RGB_565)
-                        }
+                        // Square sleeve materialization, as in every
+                        // reference player: SystemUI/HyperOS show ALBUM_ART
+                        // in square thumb regions scaled fit-centre, which a
+                        // square fills completely and a wide canvas shrinks
+                        // into. Our pushed artworkData is square too.
+                        trimDarkBarsAndCenterCropSquare(bmp, outSize = 512, config = android.graphics.Bitmap.Config.RGB_565)
                     },
                     bitmapLoaderExecutor,
                 )
@@ -4944,14 +4808,13 @@ class PlaybackService : MediaLibraryService() {
                         ?: runCatching { delegate.loadBitmap(uri).get() }.getOrNull()
                             ?.let { trimDarkBarsAndCenterCropSquare(it, outSize = 512, config = android.graphics.Bitmap.Config.RGB_565) }
                         ?: android.graphics.Bitmap.createBitmap(64, 64, android.graphics.Bitmap.Config.RGB_565)
-                    // Hand controllers the sharp full-bleed canvas, not the
-                    // square: this loader is how Media3 materializes
-                    // ALBUM_ART for SystemUI/HyperOS media cards and
-                    // lock-screen players, and a square here gets
-                    // centre-cropped by every OEM.
-                    val result = if (sharp.width > 64) scaledFullBleedCover(sharp) else sharp
-                    notifBitmapCache.put(key, result)
-                    result
+                    // Hand controllers the square sleeve: this loader is how
+                    // Media3 materializes ALBUM_ART for SystemUI/HyperOS
+                    // media cards and lock-screen players, whose square
+                    // thumb regions (fit-centre) a wide canvas only shrinks
+                    // into. Matches every reference streaming player.
+                    notifBitmapCache.put(key, sharp)
+                    sharp
                 }
             }
         }
