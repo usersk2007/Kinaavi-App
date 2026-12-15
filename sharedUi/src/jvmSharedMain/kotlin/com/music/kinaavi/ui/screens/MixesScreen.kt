@@ -87,9 +87,17 @@ import org.jetbrains.compose.resources.stringResource
  * The page is a single flat list of mixes, and it sorts itself into three kinds
  * by name (see [groupMixes]): the handful of named mixes everyone gets, the
  * My Mixes made from this listener's taste, and the mood mixes. Each kind gets
- * the shape that suits how many there are and how personal they are — tiles,
+ * the shape that suits how many there are and how personal they are â€” tiles,
  * a feature carousel, and a shelf per mood.
  */
+private val RADIO_BOX_NAMES = listOf(
+    "Tamil", "Hindi", "English", "Telugu", "Malayalam", "Kannada",
+    "Punjabi", "Bengali", "Marathi", "Gujarati", "Urdu", "Spanish",
+    "Arabic", "French", "Japanese", "Tamil Nadu", "India", "South Asia",
+    "Asia Pacific", "Europe", "Americas", "Africa", "Middle East",
+    "World", "FLAC Radio", "All Radio",
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MixesScreen(
@@ -216,6 +224,43 @@ fun MixesScreen(
         }
     }
 
+    val boxArtwork = remember(selectedSection, radioShelves, savedSectionShelves, spotifySyncedShelves) {
+        val byBox = mutableMapOf<String, String>()
+        fun firstArt(items: List<ShelfItem>): String? =
+            items.firstOrNull { !it.thumbnailUrl.isNullOrBlank() }?.thumbnailUrl
+        when (selectedSection) {
+            "Radio" -> radioShelves
+                .filter { shelf ->
+                    val lower = shelf.title.lowercase()
+                    "podcast" !in lower && "tv" !in lower && "iptv" !in lower
+                }
+                .forEach { shelf ->
+                    RADIO_BOX_NAMES.forEach { name ->
+                        if (name !in byBox &&
+                            com.music.kinaavi.data.radio.RadioBrowserClient.matchesRegion(shelf.title, name)
+                        ) {
+                            firstArt(shelf.items)?.let { byBox[name] = it }
+                        }
+                    }
+                }
+            "Podcasts" -> (savedSectionShelves + spotifySyncedShelves).forEach { shelf ->
+                com.music.kinaavi.data.radio.PodcastClient.WORLD_LANGUAGES.forEach { (lang, _) ->
+                    if (lang !in byBox && shelf.title.contains(lang, ignoreCase = true)) {
+                        firstArt(shelf.items)?.let { byBox[lang] = it }
+                    }
+                }
+            }
+            "Live TV" -> savedSectionShelves.forEach { shelf ->
+                com.music.kinaavi.data.radio.IptvClient.IPTV_CATEGORIES.forEach { (name, _, _) ->
+                    if (name !in byBox && shelf.title.contains(name.substringBefore(" TV"), ignoreCase = true)) {
+                        firstArt(shelf.items)?.let { byBox[name] = it }
+                    }
+                }
+            }
+        }
+        byBox
+    }
+
     PullToRefresh(
         refreshing = refreshing,
         onRefresh = onRefresh,
@@ -227,6 +272,11 @@ fun MixesScreen(
             modifier = Modifier.fillMaxSize(),
             contentPadding = contentPadding,
         ) {
+            if (fixedSection != null) {
+                item(key = "kinaavi_brand") {
+                    HomeTitle(title = "Kinaavi")
+                }
+            }
             if (title != null) {
                 item(key = "title") {
                     Text(
@@ -245,9 +295,9 @@ fun MixesScreen(
             if (fixedSection == null) {
                 item(key = "live_hub_tabs") {
                     val hubTabs = listOf(
-                        Triple("Radio", "Radio", Color(0xFF38BDF8)),
-                        Triple("Podcasts", "Podcasts", Color(0xFFFFB86C)),
-                        Triple("Live TV", "Live TV", Color(0xFFFF5E7E)),
+                        Triple("Radio", "Radio", Color(0xFF7A8B99)),
+                        Triple("Podcasts", "Podcasts", Color(0xFFC9A227)),
+                        Triple("Live TV", "Live TV", Color(0xFFB0764F)),
                     )
                     Row(
                         modifier = Modifier
@@ -281,7 +331,7 @@ fun MixesScreen(
                                 Text(
                                     text = label,
                                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = if (active) accent else Color.White,
+                                    color = if (active) accent else MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1,
                                 )
                             }
@@ -343,14 +393,14 @@ fun MixesScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = if (spotifyConnected) "Spotify Connected · Podcasts Synced" else "Connect Spotify Account",
+                                text = if (spotifyConnected) "Spotify Connected Â· Podcasts Synced" else "Connect Spotify Account",
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                color = Color.White,
+                                color = MaterialTheme.colorScheme.onSurface,
                             )
                             Text(
                                 text = if (spotifyConnected) "Tap to re-sync or switch Spotify account" else "Sign in to sync your Spotify shows, history & search",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = Color.White.copy(alpha = 0.78f),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                         Text(
@@ -361,7 +411,10 @@ fun MixesScreen(
                     }
                 }
             }
-            if (selectedSection == "Podcasts" && activeBoxTitle == null && spotifySyncedShelves.isNotEmpty()) {
+            // Boxes first on the dedicated Radio/Podcast/TV tabs: no synced or
+            // saved lists at the root â€” a list only appears once a box (or a
+            // search) is opened. The hub (fixedSection == null) keeps them.
+            if (selectedSection == "Podcasts" && activeBoxTitle == null && spotifySyncedShelves.isNotEmpty() && fixedSection == null) {
                 spotifySyncedShelves.forEachIndexed { idx, spShelf ->
                     item(key = "sp_synced_hdr_$idx") {
                         Text(
@@ -415,7 +468,7 @@ fun MixesScreen(
                 }
             }
 
-            if (savedSectionShelves.isNotEmpty()) {
+            if (savedSectionShelves.isNotEmpty() && fixedSection == null) {
                 savedSectionShelves.forEachIndexed { idx, sShelf ->
                     item(key = "saved_hdr_${selectedSection}_$idx") {
                         Text(
@@ -444,22 +497,15 @@ fun MixesScreen(
 
             if (activeBoxTitle == null) {
                 val boxes: List<Pair<String, Color>> = when (selectedSection) {
-                    "Radio" -> listOf(
-                        "Tamil" to Color(0xFF2AF598),
-                        "English" to Color(0xFF38BDF8),
-                        "Hindi" to Color(0xFFFFB86C),
-                        "Telugu" to Color(0xFFFF5E7E),
-                        "Malayalam" to Color(0xFFA855F7),
-                        "Kannada" to Color(0xFF10B981),
-                        "Spanish" to Color(0xFFF43F5E),
-                        "Arabic" to Color(0xFF0EA5E9),
-                        "French" to Color(0xFF8B5CF6),
-                        "Japanese" to Color(0xFFEC4899),
-                        "World" to Color(0xFF38BDF8),
-                        "FLAC Radio" to Color(0xFFA855F7),
-                    )
+                    "Radio" -> RADIO_BOX_NAMES.mapIndexed { idx, name ->
+                        val palette = listOf(
+                            Color(0xFF7D8C6F), Color(0xFFC9A227), Color(0xFF7A8B99),
+                            Color(0xFFA9714B), Color(0xFF8B7D6B), Color(0xFF87748F),
+                        )
+                        name to palette[idx % palette.size]
+                    }
                     "Podcasts" -> com.music.kinaavi.data.radio.PodcastClient.WORLD_LANGUAGES.mapIndexed { idx, (lang, _) ->
-                        val palette = listOf(Color(0xFF2AF598), Color(0xFF38BDF8), Color(0xFFFFB86C), Color(0xFFFF5E7E), Color(0xFFA855F7))
+                        val palette = listOf(Color(0xFF7D8C6F), Color(0xFF7A8B99), Color(0xFFC9A227), Color(0xFFA9714B), Color(0xFF87748F))
                         lang to palette[idx % palette.size]
                     }
                     "Live TV" -> com.music.kinaavi.data.radio.IptvClient.IPTV_CATEGORIES.map { (name, _, hex) ->
@@ -468,64 +514,96 @@ fun MixesScreen(
                     }
                     else -> emptyList()
                 }
-                item(key = "explore_style_boxes_$selectedSection") {
-                    Column(
+                // Vertical language boxes, Explore-style: one full-width row per
+                // language, scrolling down â€” these are all the tab shows first.
+                items(boxes, key = { (boxName, _) -> "box_${selectedSection}_$boxName" }) { (boxName, boxAccent) ->
+                    val artworkUrl = boxArtwork[boxName]
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = PAGE_GUTTER)
-                            .padding(bottom = 18.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                            .padding(bottom = 12.dp)
+                            .height(96.dp)
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(
+                                        boxAccent.copy(alpha = 0.34f),
+                                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+                                    ),
+                                ),
+                            )
+                            .border(0.9.dp, boxAccent.copy(alpha = 0.55f), RoundedCornerShape(20.dp))
+                            .clickable { activeBoxTitle = boxName },
+                        contentAlignment = Alignment.BottomStart,
                     ) {
-                        boxes.chunked(2).forEach { pair ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                pair.forEach { (boxName, boxAccent) ->
-                                    Box(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(92.dp)
-                                            .clip(RoundedCornerShape(18.dp))
-                                            .background(
-                                                Brush.linearGradient(
-                                                    listOf(
-                                                        boxAccent.copy(alpha = 0.34f),
-                                                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
-                                                    ),
-                                                ),
-                                            )
-                                            .border(0.9.dp, boxAccent.copy(alpha = 0.55f), RoundedCornerShape(18.dp))
-                                            .clickable { activeBoxTitle = boxName }
-                                            .padding(14.dp),
-                                        contentAlignment = Alignment.BottomStart,
-                                    ) {
-                                        Icon(
-                                            when (selectedSection) {
-                                                "Radio" -> AuroraIcons.RadioTower
-                                                "Podcasts" -> AuroraIcons.PodcastMic
-                                                else -> AuroraIcons.TvMonitor
-                                            },
-                                            contentDescription = null,
-                                            tint = boxAccent.copy(alpha = 0.5f),
-                                            modifier = Modifier
-                                                .align(Alignment.TopEnd)
-                                                .size(40.dp),
-                                        )
-                                        Text(
-                                            text = boxName,
-                                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                            color = Color.White,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    }
-                                }
-                                if (pair.size == 1) Spacer(Modifier.weight(1f))
-                            }
+                        if (artworkUrl != null) {
+                            AsyncImage(
+                                model = artworkUrl,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                            Box(
+                                Modifier
+                                    .fillMaxSize()
+                                    .background(
+                                        Brush.verticalGradient(
+                                            listOf(
+                                                Color.Transparent,
+                                                Color.Black.copy(alpha = 0.62f),
+                                            ),
+                                        ),
+                                    ),
+                            )
+                        } else {
+                            Icon(
+                                when (selectedSection) {
+                                    "Radio" -> AuroraIcons.RadioTower
+                                    "Podcasts" -> AuroraIcons.PodcastMic
+                                    else -> AuroraIcons.TvMonitor
+                                },
+                                contentDescription = null,
+                                tint = boxAccent.copy(alpha = 0.5f),
+                                modifier = Modifier
+                                    .align(Alignment.CenterEnd)
+                                    .padding(end = 44.dp)
+                                    .size(44.dp),
+                            )
                         }
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Text(
+                                text = boxName,
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = if (artworkUrl != null) Color.White else MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = when (selectedSection) {
+                                    "Radio" -> "Live FM & web radio"
+                                    "Podcasts" -> "Shows & episodes"
+                                    else -> "Live channels"
+                                },
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (artworkUrl != null) Color.White.copy(alpha = 0.85f)
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                            )
+                        }
+                        Icon(
+                            AuroraIcons.ChevronRight,
+                            contentDescription = null,
+                            tint = if (artworkUrl != null) Color.White.copy(alpha = 0.9f)
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier
+                                .align(Alignment.CenterEnd)
+                                .padding(end = 14.dp)
+                                .size(22.dp),
+                        )
                     }
                 }
+                item(key = "boxes_end_spacer") { Spacer(Modifier.height(6.dp)) }
             } else {
                 item(key = "box_back_bar") {
                     Row(
@@ -542,7 +620,7 @@ fun MixesScreen(
                                 .clickable { activeBoxTitle = null }
                                 .padding(horizontal = 14.dp, vertical = 7.dp),
                         ) {
-                            Text("← All $selectedSection", style = MaterialTheme.typography.labelLarge, color = Color.White)
+                            Text("â† All $selectedSection", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
                         }
                         Text(
                             text = activeBoxTitle.orEmpty(),
@@ -624,7 +702,7 @@ fun MixesScreen(
                                         )
                                     }
                                 }
-                                // A shelf per mood, its Supermix first — Home's own shelf,
+                                // A shelf per mood, its Supermix first â€” Home's own shelf,
                                 // so these rows read exactly like the feed's.
                                 sections.moods.forEach { mood ->
                                     item(key = "mood:${mood.key}") {
@@ -758,7 +836,7 @@ private fun StationGrid(
  * Kinaavi mark in the middle, and its name along the foot.
  *
  * The blur is had twice over. The artwork is loaded tiny, so stretching it to
- * the tile already loses every edge — which is the whole effect on Android
+ * the tile already loses every edge â€” which is the whole effect on Android
  * below 12, where [blur] draws nothing. On 12 and up the blur on top smooths
  * the stretched pixels into a wash. It is scaled past the tile so the blur's
  * soft rim falls outside the clip.
@@ -822,7 +900,7 @@ private fun StationTile(
 
 /**
  * Cards a size up from Home's, each with its caption on a band tinted from its
- * own artwork — Apple Music's On Air Now, at a fixed width so a tablet shows
+ * own artwork â€” Apple Music's On Air Now, at a fixed width so a tablet shows
  * more of them rather than the same few blown up.
  */
 @Composable
@@ -906,7 +984,7 @@ private fun FeatureCard(
 /**
  * One mood's mixes: its Supermix first, then the numbered ones in order.
  *
- * @property key the mood's English name, lower-case — stable across languages.
+ * @property key the mood's English name, lower-case â€” stable across languages.
  * @property name the heading, in the language the mixes are shown in.
  */
 internal data class MoodMixes(val key: String, val name: String, val items: List<ShelfItem>)
@@ -928,8 +1006,8 @@ internal class MixSections(
  * every language the app is shown in; the cards keep their own titles to show.
  *
  * - The named mixes ([SIGNATURE_MIXES]) become the tiles, in a fixed order.
- * - A mood's mixes — "Feel Good Supermix", "Feel Good Mix 1", "Feel Good Mix
- *   2" — are gathered under the name in front of them, in the order the page
+ * - A mood's mixes â€” "Feel Good Supermix", "Feel Good Mix 1", "Feel Good Mix
+ *   2" â€” are gathered under the name in front of them, in the order the page
  *   first names each mood; the heading is worked out from the shown titles
  *   (see [moodHeading]).
  * - Everything else is the listener's own: the My Mixes, which YouTube titles
@@ -981,8 +1059,8 @@ internal fun groupMixes(mixes: List<KeyedMix>): MixSections {
  * Shown in English, it is the mood's own name ("Feel Good"). In any other
  * language there is no word list to look the mood up in, so it is read off
  * the mixes themselves: what their shown titles have in common up to the
- * number — "Chill-Mix 1" and "Chill-Mix 2" give "Chill-Mix", "Mix Détente 1"
- * and "Mix Détente 2" give "Mix Détente". Wherever the language puts the
+ * number â€” "Chill-Mix 1" and "Chill-Mix 2" give "Chill-Mix", "Mix DÃ©tente 1"
+ * and "Mix DÃ©tente 2" give "Mix DÃ©tente". Wherever the language puts the
  * mood's name, the numbered mixes all carry it and differ only in the number.
  * With one numbered mix, its title loses the number; with none, the
  * Supermix's title is the heading as it stands.
@@ -1000,7 +1078,7 @@ private fun moodHeading(
         numbered.size == 1 -> numbered.single()
         else -> members.firstOrNull()?.second?.title?.trim().orEmpty()
     }.trimEnd { !it.isLetter() }
-    // Too little left to name anything — titles that differ before the
+    // Too little left to name anything â€” titles that differ before the
     // number does. The first mix's own title still says which mood it is.
     return heading.takeIf { it.length >= 2 }
         ?: members.firstOrNull()?.second?.title?.trim()
@@ -1012,10 +1090,10 @@ private val SIGNATURE_MIXES = listOf(
     "my supermix", "discover mix", "new release mix", "replay mix", "archive mix", "liked music",
 )
 
-/** "Feel Good Supermix" → "Feel Good". "My Supermix" is a tile, matched before this. */
+/** "Feel Good Supermix" â†’ "Feel Good". "My Supermix" is a tile, matched before this. */
 private val MOOD_SUPERMIX = Regex("""^(.+?)\s+supermix$""", RegexOption.IGNORE_CASE)
 
-/** "Feel Good Mix 2" → "Feel Good", 2. */
+/** "Feel Good Mix 2" â†’ "Feel Good", 2. */
 private val NUMBERED_MIX = Regex("""^(.+?)\s+mix\s*(\d+)$""", RegexOption.IGNORE_CASE)
 
 private val TILE_SPACING = 12.dp
@@ -1033,7 +1111,7 @@ private const val TILE_VEIL_ALPHA = 0.18f
 /** The mark's width against the tile's. */
 private const val TILE_LOGO_FRACTION = 0.42f
 
-/** ic_logo's viewport, 730 x 484 — see HomeTitle. */
+/** ic_logo's viewport, 730 x 484 â€” see HomeTitle. */
 private const val LOGO_ASPECT = 730f / 484f
 
 /** One fixed width on every screen; about one and a half Home cards. */

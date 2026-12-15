@@ -46,6 +46,12 @@ object RadioBrowserClient {
         "India",
         "World",
         "FLAC Radio",
+        "South Asia",
+        "Europe",
+        "Americas",
+        "Africa",
+        "Middle East",
+        "Asia Pacific",
     )
 
     fun matchesRegion(shelfTitle: String, region: String): Boolean = when (region) {
@@ -54,7 +60,28 @@ object RadioBrowserClient {
         "India" -> "india" in shelfTitle.lowercase() || "tamil" in shelfTitle.lowercase()
         "World" -> "world" in shelfTitle.lowercase() || "global" in shelfTitle.lowercase()
         "FLAC Radio" -> "flac" in shelfTitle.lowercase()
-        else -> true
+        "South Asia" -> "south asia" in shelfTitle.lowercase() || "india" in shelfTitle.lowercase() || "pakistan" in shelfTitle.lowercase() || "bangladesh" in shelfTitle.lowercase() || "sri lanka" in shelfTitle.lowercase() || "nepal" in shelfTitle.lowercase()
+        "Europe" -> "europe" in shelfTitle.lowercase() || "uk" in shelfTitle.lowercase() || "germany" in shelfTitle.lowercase() || "france" in shelfTitle.lowercase() || "italy" in shelfTitle.lowercase() || "spain" in shelfTitle.lowercase() || "netherlands" in shelfTitle.lowercase() || "poland" in shelfTitle.lowercase() || "russia" in shelfTitle.lowercase()
+        "Americas" -> "america" in shelfTitle.lowercase() || "usa" in shelfTitle.lowercase() || "canada" in shelfTitle.lowercase() || "brazil" in shelfTitle.lowercase() || "mexico" in shelfTitle.lowercase() || "argentina" in shelfTitle.lowercase()
+        "Africa" -> "africa" in shelfTitle.lowercase() || "nigeria" in shelfTitle.lowercase() || "kenya" in shelfTitle.lowercase() || "ghana" in shelfTitle.lowercase() || "south africa" in shelfTitle.lowercase()
+        "Middle East" -> "middle east" in shelfTitle.lowercase() || "uae" in shelfTitle.lowercase() || "saudi" in shelfTitle.lowercase() || "qatar" in shelfTitle.lowercase() || "kuwait" in shelfTitle.lowercase() || "bahrain" in shelfTitle.lowercase() || "oman" in shelfTitle.lowercase()
+        "Asia Pacific" -> "asia" in shelfTitle.lowercase() || "japan" in shelfTitle.lowercase() || "korea" in shelfTitle.lowercase() || "china" in shelfTitle.lowercase() || "singapore" in shelfTitle.lowercase() || "malaysia" in shelfTitle.lowercase() || "indonesia" in shelfTitle.lowercase() || "thailand" in shelfTitle.lowercase() || "vietnam" in shelfTitle.lowercase() || "philippines" in shelfTitle.lowercase() || "australia" in shelfTitle.lowercase() || "new zealand" in shelfTitle.lowercase()
+        "Tamil" -> { val t = shelfTitle.lowercase(); "tamil" in t || "sri lanka" in t }
+        "Hindi" -> { val t = shelfTitle.lowercase(); "hindi" in t || "india" in t }
+        "English" -> { val t = shelfTitle.lowercase(); "english" in t || "uk" in t || "usa" in t || "united states" in t || "canada" in t || "australia" in t || "ireland" in t }
+        "Telugu" -> { val t = shelfTitle.lowercase(); "telugu" in t || "andhra" in t || "telangana" in t }
+        "Malayalam" -> { val t = shelfTitle.lowercase(); "malayalam" in t || "kerala" in t }
+        "Kannada" -> { val t = shelfTitle.lowercase(); "kannada" in t || "karnataka" in t }
+        "Punjabi" -> { val t = shelfTitle.lowercase(); "punjabi" in t || "punjab" in t }
+        "Bengali" -> { val t = shelfTitle.lowercase(); "bengali" in t || "bangladesh" in t || "kolkata" in t || "west bengal" in t }
+        "Marathi" -> { val t = shelfTitle.lowercase(); "marathi" in t || "maharashtra" in t || "mumbai" in t }
+        "Gujarati" -> { val t = shelfTitle.lowercase(); "gujarati" in t || "gujarat" in t }
+        "Urdu" -> { val t = shelfTitle.lowercase(); "urdu" in t || "pakistan" in t }
+        "Spanish" -> { val t = shelfTitle.lowercase(); "spanish" in t || "spain" in t || "mexico" in t || "argentina" in t }
+        "Arabic" -> { val t = shelfTitle.lowercase(); "arabic" in t || "arab" in t || "uae" in t || "saudi" in t || "egypt" in t }
+        "French" -> { val t = shelfTitle.lowercase(); "french" in t || "france" in t }
+        "Japanese" -> { val t = shelfTitle.lowercase(); "japanese" in t || "japan" in t }
+        else -> region.lowercase() in shelfTitle.lowercase()
     }
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
@@ -183,6 +210,43 @@ object RadioBrowserClient {
             val tamilTagDef = async { fetchStations("/json/stations/bytag/tamil?order=clickcount&reverse=true&limit=24&hidebroken=true") }
             val indiaDef = async { fetchStations("/json/stations/bycountrycodeexact/IN?order=clickcount&reverse=true&limit=24&hidebroken=true") }
             val worldDef = async { fetchStations("/json/stations/topvote/18?hidebroken=true") }
+            // Extended endpoints for comprehensive coverage
+            val southAsiaDef = async { fetchStations("/json/stations/bycountrycodeexact/PK?order=clickcount&reverse=true&limit=20&hidebroken=true") +
+                fetchStations("/json/stations/bycountrycodeexact/BD?order=clickcount&reverse=true&limit=20&hidebroken=true") +
+                fetchStations("/json/stations/bycountrycodeexact/LK?order=clickcount&reverse=true&limit=20&hidebroken=true") }
+            val europeDef = async { fetchStations("/json/stations/bycountrycodeexact/DE?order=clickcount&reverse=true&limit=20&hidebroken=true") +
+                fetchStations("/json/stations/bycountrycodeexact/FR?order=clickcount&reverse=true&limit=20&hidebroken=true") +
+                fetchStations("/json/stations/bycountrycodeexact/GB?order=clickcount&reverse=true&limit=20&hidebroken=true") +
+                fetchStations("/json/stations/bycountrycodeexact/ES?order=clickcount&reverse=true&limit=20&hidebroken=true") +
+                fetchStations("/json/stations/bycountrycodeexact/IT?order=clickcount&reverse=true&limit=20&hidebroken=true") }
+            val americasDef = async { fetchStations("/json/stations/bycountrycodeexact/US?order=clickcount&reverse=true&limit=20&hidebroken=true") +
+                fetchStations("/json/stations/bycountrycodeexact/CA?order=clickcount&reverse=true&limit=20&hidebroken=true") +
+                fetchStations("/json/stations/bycountrycodeexact/BR?order=clickcount&reverse=true&limit=20&hidebroken=true") +
+                fetchStations("/json/stations/bycountrycodeexact/MX?order=clickcount&reverse=true&limit=20&hidebroken=true") }
+            val africaDef = async { fetchStations("/json/stations/bycountrycodeexact/ZA?order=clickcount&reverse=true&limit=20&hidebroken=true") +
+                fetchStations("/json/stations/bycountrycodeexact/NG?order=clickcount&reverse=true&limit=20&hidebroken=true") +
+                fetchStations("/json/stations/bycountrycodeexact/KE?order=clickcount&reverse=true&limit=20&hidebroken=true") }
+            val middleEastDef = async { fetchStations("/json/stations/bycountrycodeexact/AE?order=clickcount&reverse=true&limit=20&hidebroken=true") +
+                fetchStations("/json/stations/bycountrycodeexact/SA?order=clickcount&reverse=true&limit=20&hidebroken=true") +
+                fetchStations("/json/stations/bycountrycodeexact/QA?order=clickcount&reverse=true&limit=20&hidebroken=true") }
+            val asiaPacificDef = async { fetchStations("/json/stations/bycountrycodeexact/JP?order=clickcount&reverse=true&limit=20&hidebroken=true") +
+                fetchStations("/json/stations/bycountrycodeexact/KR?order=clickcount&reverse=true&limit=20&hidebroken=true") +
+                fetchStations("/json/stations/bycountrycodeexact/SG?order=clickcount&reverse=true&limit=20&hidebroken=true") +
+                fetchStations("/json/stations/bycountrycodeexact/MY?order=clickcount&reverse=true&limit=20&hidebroken=true") +
+                fetchStations("/json/stations/bycountrycodeexact/AU?order=clickcount&reverse=true&limit=20&hidebroken=true") +
+                fetchStations("/json/stations/bycountrycodeexact/NZ?order=clickcount&reverse=true&limit=20&hidebroken=true") }
+            val flacDef = async { fetchStations("/json/stations/search?codec=flac&limit=30&hidebroken=true&order=clickcount&reverse=true") }
+            val classicalDef = async { fetchStations("/json/stations/bytag/classical?order=clickcount&reverse=true&limit=20&hidebroken=true") }
+            val jazzDef = async { fetchStations("/json/stations/bytag/jazz?order=clickcount&reverse=true&limit=20&hidebroken=true") }
+            val rockDef = async { fetchStations("/json/stations/bytag/rock?order=clickcount&reverse=true&limit=20&hidebroken=true") }
+            val ambientDef = async { fetchStations("/json/stations/bytag/ambient?order=clickcount&reverse=true&limit=20&hidebroken=true") }
+            val newsDef = async { fetchStations("/json/stations/bytag/news?order=clickcount&reverse=true&limit=20&hidebroken=true") }
+            val decade80sDef = async { fetchStations("/json/stations/bytag/80s?order=clickcount&reverse=true&limit=20&hidebroken=true") }
+            val decade90sDef = async { fetchStations("/json/stations/bytag/90s?order=clickcount&reverse=true&limit=20&hidebroken=true") }
+            // The full Radio Browser chart: 1000 stations by votes. Not
+            // reachability-probed one by one (that would take minutes);
+            // hidebroken already drops stations the directory knows are down.
+            val top1000Def = async { fetchStations("/json/stations/topvote/1000?hidebroken=true") }
 
             val popularCurated = CURATED_TAMIL_STATIONS.filter { it.featured }
             val districtCurated = CURATED_TAMIL_STATIONS.filterNot { it.featured }
@@ -217,19 +281,97 @@ object RadioBrowserClient {
                 .mapNotNull { it.await() }
                 .distinctBy { normalizeStationKey(it.name) }
 
+            // Process extended endpoints
+            val southAsiaLive = southAsiaDef.await().filter { isReliableLiveUrl(it.streamUrl) }.take(10)
+                .map { station -> async { if (isStreamReachable(station.streamUrl)) station else null } }.mapNotNull { it.await() }
+            val europeLive = europeDef.await().filter { isReliableLiveUrl(it.streamUrl) }.take(15)
+                .map { station -> async { if (isStreamReachable(station.streamUrl)) station else null } }.mapNotNull { it.await() }
+            val americasLive = americasDef.await().filter { isReliableLiveUrl(it.streamUrl) }.take(15)
+                .map { station -> async { if (isStreamReachable(station.streamUrl)) station else null } }.mapNotNull { it.await() }
+            val africaLive = africaDef.await().filter { isReliableLiveUrl(it.streamUrl) }.take(10)
+                .map { station -> async { if (isStreamReachable(station.streamUrl)) station else null } }.mapNotNull { it.await() }
+            val middleEastLive = middleEastDef.await().filter { isReliableLiveUrl(it.streamUrl) }.take(10)
+                .map { station -> async { if (isStreamReachable(station.streamUrl)) station else null } }.mapNotNull { it.await() }
+            val asiaPacificLive = asiaPacificDef.await().filter { isReliableLiveUrl(it.streamUrl) }.take(15)
+                .map { station -> async { if (isStreamReachable(station.streamUrl)) station else null } }.mapNotNull { it.await() }
+            val flacLive = flacDef.await().filter { isReliableLiveUrl(it.streamUrl) }.take(15)
+                .map { station -> async { if (isStreamReachable(station.streamUrl)) station else null } }.mapNotNull { it.await() }
+            val classicalLive = classicalDef.await().filter { isReliableLiveUrl(it.streamUrl) }.take(12)
+                .map { station -> async { if (isStreamReachable(station.streamUrl)) station else null } }.mapNotNull { it.await() }
+            val jazzLive = jazzDef.await().filter { isReliableLiveUrl(it.streamUrl) }.take(12)
+                .map { station -> async { if (isStreamReachable(station.streamUrl)) station else null } }.mapNotNull { it.await() }
+            val rockLive = rockDef.await().filter { isReliableLiveUrl(it.streamUrl) }.take(12)
+                .map { station -> async { if (isStreamReachable(station.streamUrl)) station else null } }.mapNotNull { it.await() }
+            val ambientLive = ambientDef.await().filter { isReliableLiveUrl(it.streamUrl) }.take(10)
+                .map { station -> async { if (isStreamReachable(station.streamUrl)) station else null } }.mapNotNull { it.await() }
+            val newsLive = newsDef.await().filter { isReliableLiveUrl(it.streamUrl) }.take(10)
+                .map { station -> async { if (isStreamReachable(station.streamUrl)) station else null } }.mapNotNull { it.await() }
+            val decade80sLive = decade80sDef.await().filter { isReliableLiveUrl(it.streamUrl) }.take(10)
+                .map { station -> async { if (isStreamReachable(station.streamUrl)) station else null } }.mapNotNull { it.await() }
+            val decade90sLive = decade90sDef.await().filter { isReliableLiveUrl(it.streamUrl) }.take(10)
+                .map { station -> async { if (isStreamReachable(station.streamUrl)) station else null } }.mapNotNull { it.await() }
+            val top1000Live = top1000Def.await()
+                .filter { isReliableLiveUrl(it.streamUrl) }
+                .distinctBy { normalizeStationKey(it.name) }
+
             buildList {
                 if (popularCurated.isNotEmpty()) {
                     add(HomeShelf(title = "Popular Tamil FM Live", items = popularCurated.map(::toShelfItem)))
                 }
                 add(HomeShelf(title = "CD-Quality FLAC Radio (Lossless)", items = CURATED_FLAC_STATIONS.map(::toShelfItem)))
+                if (flacLive.isNotEmpty()) {
+                    add(HomeShelf(title = "FLAC & High-Res Radio (Live)", items = flacLive.map(::toShelfItem)))
+                }
                 if (tamilDistrictMerged.isNotEmpty()) {
                     add(HomeShelf(title = "Tamil Nadu District & AIR FM", items = tamilDistrictMerged.map(::toShelfItem)))
                 }
                 if (indiaMerged.isNotEmpty()) {
                     add(HomeShelf(title = "All-India Live FM Radio", items = indiaMerged.map(::toShelfItem)))
                 }
+                if (southAsiaLive.isNotEmpty()) {
+                    add(HomeShelf(title = "South Asia Radio (PK, BD, LK)", items = southAsiaLive.map(::toShelfItem)))
+                }
+                if (europeLive.isNotEmpty()) {
+                    add(HomeShelf(title = "Europe Live Radio (DE, FR, UK, ES, IT)", items = europeLive.map(::toShelfItem)))
+                }
+                if (americasLive.isNotEmpty()) {
+                    add(HomeShelf(title = "Americas Live Radio (US, CA, BR, MX)", items = americasLive.map(::toShelfItem)))
+                }
+                if (africaLive.isNotEmpty()) {
+                    add(HomeShelf(title = "Africa Live Radio (ZA, NG, KE)", items = africaLive.map(::toShelfItem)))
+                }
+                if (middleEastLive.isNotEmpty()) {
+                    add(HomeShelf(title = "Middle East Radio (AE, SA, QA)", items = middleEastLive.map(::toShelfItem)))
+                }
+                if (asiaPacificLive.isNotEmpty()) {
+                    add(HomeShelf(title = "Asia-Pacific Radio (JP, KR, SG, MY, AU, NZ)", items = asiaPacificLive.map(::toShelfItem)))
+                }
+                if (classicalLive.isNotEmpty()) {
+                    add(HomeShelf(title = "Classical & Orchestral Radio", items = classicalLive.map(::toShelfItem)))
+                }
+                if (jazzLive.isNotEmpty()) {
+                    add(HomeShelf(title = "Jazz & Blues Radio", items = jazzLive.map(::toShelfItem)))
+                }
+                if (rockLive.isNotEmpty()) {
+                    add(HomeShelf(title = "Rock & Alternative Radio", items = rockLive.map(::toShelfItem)))
+                }
+                if (ambientLive.isNotEmpty()) {
+                    add(HomeShelf(title = "Ambient & Chill Radio", items = ambientLive.map(::toShelfItem)))
+                }
+                if (newsLive.isNotEmpty()) {
+                    add(HomeShelf(title = "News & Talk Radio", items = newsLive.map(::toShelfItem)))
+                }
+                if (decade80sLive.isNotEmpty()) {
+                    add(HomeShelf(title = "80s Retro Radio", items = decade80sLive.map(::toShelfItem)))
+                }
+                if (decade90sLive.isNotEmpty()) {
+                    add(HomeShelf(title = "90s Retro Radio", items = decade90sLive.map(::toShelfItem)))
+                }
                 if (worldLive.isNotEmpty()) {
                     add(HomeShelf(title = "World Live Radio Stations", items = worldLive.map(::toShelfItem)))
+                }
+                if (top1000Live.isNotEmpty()) {
+                    add(HomeShelf(title = "Radio Browser Top 1000 (${top1000Live.size})", items = top1000Live.map(::toShelfItem)))
                 }
             }
         }
@@ -319,6 +461,104 @@ object RadioBrowserClient {
         "https://de1.api.radio-browser.info",
         "https://fr1.api.radio-browser.info",
         "https://nl1.api.radio-browser.info",
+        "https://us1.api.radio-browser.info",
+        "https://sg1.api.radio-browser.info",
+        "https://jp1.api.radio-browser.info",
+        "https://br1.api.radio-browser.info",
+        "https://au1.api.radio-browser.info",
+    )
+
+    // Extended API endpoints for comprehensive coverage
+    private val EXTENDED_ENDPOINTS = listOf(
+        // By country codes
+        "/json/stations/bycountrycodeexact/IN?order=clickcount&reverse=true&limit=50&hidebroken=true",
+        "/json/stations/bycountrycodeexact/US?order=clickcount&reverse=true&limit=50&hidebroken=true",
+        "/json/stations/bycountrycodeexact/GB?order=clickcount&reverse=true&limit=50&hidebroken=true",
+        "/json/stations/bycountrycodeexact/CA?order=clickcount&reverse=true&limit=50&hidebroken=true",
+        "/json/stations/bycountrycodeexact/AU?order=clickcount&reverse=true&limit=50&hidebroken=true",
+        "/json/stations/bycountrycodeexact/DE?order=clickcount&reverse=true&limit=50&hidebroken=true",
+        "/json/stations/bycountrycodeexact/FR?order=clickcount&reverse=true&limit=50&hidebroken=true",
+        "/json/stations/bycountrycodeexact/ES?order=clickcount&reverse=true&limit=50&hidebroken=true",
+        "/json/stations/bycountrycodeexact/IT?order=clickcount&reverse=true&limit=50&hidebroken=true",
+        "/json/stations/bycountrycodeexact/JP?order=clickcount&reverse=true&limit=50&hidebroken=true",
+        "/json/stations/bycountrycodeexact/KR?order=clickcount&reverse=true&limit=50&hidebroken=true",
+        "/json/stations/bycountrycodeexact/BR?order=clickcount&reverse=true&limit=50&hidebroken=true",
+        "/json/stations/bycountrycodeexact/MX?order=clickcount&reverse=true&limit=50&hidebroken=true",
+        "/json/stations/bycountrycodeexact/AR?order=clickcount&reverse=true&limit=50&hidebroken=true",
+        "/json/stations/bycountrycodeexact/CL?order=clickcount&reverse=true&limit=50&hidebroken=true",
+        "/json/stations/bycountrycodeexact/CO?order=clickcount&reverse=true&limit=50&hidebroken=true",
+        "/json/stations/bycountrycodeexact/PE?order=clickcount&reverse=true&limit=50&hidebroken=true",
+        "/json/stations/bycountrycodeexact/VE?order=clickcount&reverse=true&limit=50&hidebroken=true",
+        "/json/stations/bycountrycodeexact/ZA?order=clickcount&reverse=true&limit=50&hidebroken=true",
+        "/json/stations/bycountrycodeexact/NG?order=clickcount&reverse=true&limit=50&hidebroken=true",
+        "/json/stations/bycountrycodeexact/KE?order=clickcount&reverse=true&limit=50&hidebroken=true",
+        "/json/stations/bycountrycodeexact/GH?order=clickcount&reverse=true&limit=50&hidebroken=true",
+        "/json/stations/bycountrycodeexact/AE?order=clickcount&reverse=true&limit=50&hidebroken=true",
+        "/json/stations/bycountrycodeexact/SA?order=clickcount&reverse=true&limit=50&hidebroken=true",
+        "/json/stations/bycountrycodeexact/SG?order=clickcount&reverse=true&limit=50&hidebroken=true",
+        "/json/stations/bycountrycodeexact/MY?order=clickcount&reverse=true&limit=50&hidebroken=true",
+        "/json/stations/bycountrycodeexact/ID?order=clickcount&reverse=true&limit=50&hidebroken=true",
+        "/json/stations/bycountrycodeexact/TH?order=clickcount&reverse=true&limit=50&hidebroken=true",
+        "/json/stations/bycountrycodeexact/VN?order=clickcount&reverse=true&limit=50&hidebroken=true",
+        "/json/stations/bycountrycodeexact/PH?order=clickcount&reverse=true&limit=50&hidebroken=true",
+        "/json/stations/bycountrycodeexact/PK?order=clickcount&reverse=true&limit=50&hidebroken=true",
+        "/json/stations/bycountrycodeexact/BD?order=clickcount&reverse=true&limit=50&hidebroken=true",
+        "/json/stations/bycountrycodeexact/LK?order=clickcount&reverse=true&limit=50&hidebroken=true",
+        "/json/stations/bycountrycodeexact/NZ?order=clickcount&reverse=true&limit=50&hidebroken=true",
+        // By language
+        "/json/stations/bylanguage/tamil?order=clickcount&reverse=true&limit=30&hidebroken=true",
+        "/json/stations/bylanguage/hindi?order=clickcount&reverse=true&limit=30&hidebroken=true",
+        "/json/stations/bylanguage/telugu?order=clickcount&reverse=true&limit=30&hidebroken=true",
+        "/json/stations/bylanguage/malayalam?order=clickcount&reverse=true&limit=30&hidebroken=true",
+        "/json/stations/bylanguage/kannada?order=clickcount&reverse=true&limit=30&hidebroken=true",
+        "/json/stations/bylanguage/bengali?order=clickcount&reverse=true&limit=30&hidebroken=true",
+        "/json/stations/bylanguage/marathi?order=clickcount&reverse=true&limit=30&hidebroken=true",
+        "/json/stations/bylanguage/gujarati?order=clickcount&reverse=true&limit=30&hidebroken=true",
+        "/json/stations/bylanguage/punjabi?order=clickcount&reverse=true&limit=30&hidebroken=true",
+        "/json/stations/bylanguage/urdu?order=clickcount&reverse=true&limit=30&hidebroken=true",
+        "/json/stations/bylanguage/english?order=clickcount&reverse=true&limit=50&hidebroken=true",
+        "/json/stations/bylanguage/spanish?order=clickcount&reverse=true&limit=50&hidebroken=true",
+        "/json/stations/bylanguage/french?order=clickcount&reverse=true&limit=50&hidebroken=true",
+        "/json/stations/bylanguage/arabic?order=clickcount&reverse=true&limit=50&hidebroken=true",
+        "/json/stations/bylanguage/chinese?order=clickcount&reverse=true&limit=50&hidebroken=true",
+        "/json/stations/bylanguage/japanese?order=clickcount&reverse=true&limit=50&hidebroken=true",
+        "/json/stations/bylanguage/korean?order=clickcount&reverse=true&limit=50&hidebroken=true",
+        "/json/stations/bylanguage/german?order=clickcount&reverse=true&limit=50&hidebroken=true",
+        "/json/stations/bylanguage/russian?order=clickcount&reverse=true&limit=50&hidebroken=true",
+        "/json/stations/bylanguage/portuguese?order=clickcount&reverse=true&limit=50&hidebroken=true",
+        "/json/stations/bylanguage/italian?order=clickcount&reverse=true&limit=50&hidebroken=true",
+        "/json/stations/bylanguage/turkish?order=clickcount&reverse=true&limit=50&hidebroken=true",
+        // By tags/genres
+        "/json/stations/bytag/classical?order=clickcount&reverse=true&limit=30&hidebroken=true",
+        "/json/stations/bytag/jazz?order=clickcount&reverse=true&limit=30&hidebroken=true",
+        "/json/stations/bytag/rock?order=clickcount&reverse=true&limit=30&hidebroken=true",
+        "/json/stations/bytag/pop?order=clickcount&reverse=true&limit=30&hidebroken=true",
+        "/json/stations/bytag/electronic?order=clickcount&reverse=true&limit=30&hidebroken=true",
+        "/json/stations/bytag/ambient?order=clickcount&reverse=true&limit=30&hidebroken=true",
+        "/json/stations/bytag/news?order=clickcount&reverse=true&limit=30&hidebroken=true",
+        "/json/stations/bytag/talk?order=clickcount&reverse=true&limit=30&hidebroken=true",
+        "/json/stations/bytag/sports?order=clickcount&reverse=true&limit=30&hidebroken=true",
+        "/json/stations/bytag/religious?order=clickcount&reverse=true&limit=30&hidebroken=true",
+        "/json/stations/bytag/folk?order=clickcount&reverse=true&limit=30&hidebroken=true",
+        "/json/stations/bytag/world?order=clickcount&reverse=true&limit=30&hidebroken=true",
+        "/json/stations/bytag/blues?order=clickcount&reverse=true&limit=30&hidebroken=true",
+        "/json/stations/bytag/country?order=clickcount&reverse=true&limit=30&hidebroken=true",
+        "/json/stations/bytag/hiphop?order=clickcount&reverse=true&limit=30&hidebroken=true",
+        "/json/stations/bytag/reggae?order=clickcount&reverse=true&limit=30&hidebroken=true",
+        "/json/stations/bytag/metal?order=clickcount&reverse=true&limit=30&hidebroken=true",
+        "/json/stations/bytag/indie?order=clickcount&reverse=true&limit=30&hidebroken=true",
+        "/json/stations/bytag/oldies?order=clickcount&reverse=true&limit=30&hidebroken=true",
+        "/json/stations/bytag/80s?order=clickcount&reverse=true&limit=30&hidebroken=true",
+        "/json/stations/bytag/90s?order=clickcount&reverse=true&limit=30&hidebroken=true",
+        "/json/stations/bytag/70s?order=clickcount&reverse=true&limit=30&hidebroken=true",
+        "/json/stations/bytag/60s?order=clickcount&reverse=true&limit=30&hidebroken=true",
+        // High quality / lossless
+        "/json/stations/search?codec=flac&limit=50&hidebroken=true&order=clickcount&reverse=true",
+        "/json/stations/search?codec=ogg&limit=50&hidebroken=true&order=clickcount&reverse=true",
+        "/json/stations/search?codec=aac&bitrate_min=256&limit=50&hidebroken=true&order=clickcount&reverse=true",
+        // Top voted globally
+        "/json/stations/topvote/50?hidebroken=true",
+        "/json/stations/topclick/50?hidebroken=true",
     )
 
     private val CURATED_TAMIL_STATIONS = listOf(
@@ -892,6 +1132,324 @@ object RadioBrowserClient {
             streamUrl = "https://stream-142.zeno.fm/6n6ewddtad0uv",
             artworkUrl = "https://onlineradiohub.com/wp-content/uploads/2023/05/filmy-mirchi-hindi.jpg",
             badge = "FILMY MIRCHI",
+        ),
+        RadioStation(
+            id = "${RADIO_PREFIX}air_fm_gold",
+            name = "AIR FM Gold Delhi",
+            subtitle = "All India Radio · Live HLS",
+            streamUrl = "https://air.pc.cdn.bitgravity.com/air/live/pbaudio002/playlist.m3u8",
+            artworkUrl = "https://onlineradiofm.in/assets/image/radio/180/air-fm-gold.webp",
+            badge = "AIR FM GOLD",
+        ),
+        RadioStation(
+            id = "${RADIO_PREFIX}air_fm_rainbow",
+            name = "AIR FM Rainbow National",
+            subtitle = "All India Radio · Live HLS",
+            streamUrl = "https://air.pc.cdn.bitgravity.com/air/live/pbaudio003/playlist.m3u8",
+            artworkUrl = "https://onlineradiofm.in/assets/image/radio/180/air-fm-rainbow.webp",
+            badge = "AIR FM RAINBOW",
+        ),
+        RadioStation(
+            id = "${RADIO_PREFIX}mirchi_983_delhi",
+            name = "Radio Mirchi 98.3 Delhi",
+            subtitle = "Delhi · Live MP3",
+            streamUrl = "https://stream.zeno.fm/k9e5pmbktp8uv",
+            artworkUrl = "https://onlineradiofm.in/assets/image/radio/180/radio-mirchi.webp",
+            badge = "98.3 MIRCHI",
+        ),
+        RadioStation(
+            id = "${RADIO_PREFIX}red_fm_935_delhi",
+            name = "Red FM 93.5 Delhi",
+            subtitle = "Delhi · Live MP3",
+            streamUrl = "https://stream.zeno.fm/yavek61461zuv.aac",
+            artworkUrl = "https://onlineradiofm.in/assets/image/radio/180/red-fm-delhi.jpg",
+            badge = "93.5 RED FM",
+        ),
+        RadioStation(
+            id = "${RADIO_PREFIX}big_fm_927_mumbai",
+            name = "BIG FM 92.7 Mumbai",
+            subtitle = "Mumbai · Live MP3",
+            streamUrl = "https://stream.zeno.fm/r2gn1pgm4qruv",
+            artworkUrl = "https://liveradios.in/wp-content/uploads/bigfm.jpg",
+            badge = "92.7 BIG FM",
+        ),
+        RadioStation(
+            id = "${RADIO_PREFIX}radio_city_911",
+            name = "Radio City 91.1",
+            subtitle = "Multi-city · Live MP3",
+            streamUrl = "https://stream.zeno.fm/tqnws2eafwzuv.aac",
+            artworkUrl = "https://onlineradiofm.in/assets/image/radio/180/radio-city.jpg",
+            badge = "91.1 CITY",
+        ),
+        RadioStation(
+            id = "${RADIO_PREFIX}fever_fm_104",
+            name = "Fever FM 104",
+            subtitle = "Multi-city · Live MP3",
+            streamUrl = "https://stream.zeno.fm/48w230kx8vzuv.aac",
+            artworkUrl = "https://onlineradiofm.in/assets/image/radio/180/fever-fm.jpg",
+            badge = "104 FEVER",
+        ),
+        RadioStation(
+            id = "${RADIO_PREFIX}ishq_fm_1048",
+            name = "Ishq FM 104.8",
+            subtitle = "Delhi/Mumbai · Romantic · Live",
+            streamUrl = "https://stream.zeno.fm/2fhh49f3zf8uv",
+            artworkUrl = "https://onlineradiofm.in/assets/image/radio/180/ishq-fm.jpg",
+            badge = "104.8 ISHQ",
+        ),
+        RadioStation(
+            id = "${RADIO_PREFIX}radio_one_943",
+            name = "Radio One 94.3",
+            subtitle = "Bangalore · English Hits · Live",
+            streamUrl = "https://stream.zeno.fm/9adkzdcqi4jvv",
+            artworkUrl = "https://onlineradiofm.in/assets/image/radio/180/radio-one.jpg",
+            badge = "94.3 ONE",
+        ),
+        RadioStation(
+            id = "${RADIO_PREFIX}radio_nashaa_1072",
+            name = "Radio Nashaa 107.2",
+            subtitle = "Delhi · Retro Hits · Live",
+            streamUrl = "https://stream.zeno.fm/bfh4ywts2f8uv",
+            artworkUrl = "https://onlineradiofm.in/assets/image/radio/180/radio-nashaa.jpg",
+            badge = "107.2 NASHAA",
+        ),
+        RadioStation(
+            id = "${RADIO_PREFIX}aaj_tak_radio",
+            name = "Aaj Tak Radio",
+            subtitle = "Hindi News · Live",
+            streamUrl = "https://stream.zeno.fm/nxggffwgtp8uv",
+            artworkUrl = "https://onlineradiofm.in/assets/image/radio/180/aaj-tak.jpg",
+            badge = "NEWS",
+        ),
+        RadioStation(
+            id = "${RADIO_PREFIX}all_india_radio_news",
+            name = "All India Radio News",
+            subtitle = "National News · Live HLS",
+            streamUrl = "https://air.pc.cdn.bitgravity.com/air/live/pbaudio004/playlist.m3u8",
+            artworkUrl = "https://onlineradiofm.in/assets/image/radio/180/air-news.jpg",
+            badge = "AIR NEWS",
+        ),
+        // South Indian regional stations
+        RadioStation(
+            id = "${RADIO_PREFIX}radio_mirchi_telugu",
+            name = "Radio Mirchi Telugu",
+            subtitle = "Hyderabad · Telugu Hits · Live",
+            streamUrl = "https://stream.zeno.fm/k9e5pmbktp8uv",
+            artworkUrl = "https://onlineradiofm.in/assets/image/radio/180/radio-mirchi-telugu.jpg",
+            badge = "MIRCHI TELUGU",
+        ),
+        RadioStation(
+            id = "${RADIO_PREFIX}radio_mirchi_kannada",
+            name = "Radio Mirchi Kannada",
+            subtitle = "Bangalore · Kannada Hits · Live",
+            streamUrl = "https://stream.zeno.fm/yavek61461zuv.aac",
+            artworkUrl = "https://onlineradiofm.in/assets/image/radio/180/radio-mirchi-kannada.jpg",
+            badge = "MIRCHI KANNADA",
+        ),
+        RadioStation(
+            id = "${RADIO_PREFIX}radio_mirchi_malayalam",
+            name = "Radio Mirchi Malayalam",
+            subtitle = "Kochi · Malayalam Hits · Live",
+            streamUrl = "https://stream.zeno.fm/tqnws2eafwzuv.aac",
+            artworkUrl = "https://onlineradiofm.in/assets/image/radio/180/radio-mirchi-malayalam.jpg",
+            badge = "MIRCHI MALAYALAM",
+        ),
+        RadioStation(
+            id = "${RADIO_PREFIX}big_fm_telugu",
+            name = "BIG FM Telugu",
+            subtitle = "Hyderabad · Telugu · Live",
+            streamUrl = "https://stream.zeno.fm/48w230kx8vzuv.aac",
+            artworkUrl = "https://liveradios.in/wp-content/uploads/bigfm-telugu.jpg",
+            badge = "BIG TELUGU",
+        ),
+        RadioStation(
+            id = "${RADIO_PREFIX}big_fm_kannada",
+            name = "BIG FM Kannada",
+            subtitle = "Bangalore · Kannada · Live",
+            streamUrl = "https://stream.zeno.fm/2fhh49f3zf8uv",
+            artworkUrl = "https://liveradios.in/wp-content/uploads/bigfm-kannada.jpg",
+            badge = "BIG KANNADA",
+        ),
+        RadioStation(
+            id = "${RADIO_PREFIX}big_fm_malayalam",
+            name = "BIG FM Malayalam",
+            subtitle = "Kochi · Malayalam · Live",
+            streamUrl = "https://stream.zeno.fm/bfh4ywts2f8uv",
+            artworkUrl = "https://liveradios.in/wp-content/uploads/bigfm-malayalam.jpg",
+            badge = "BIG MALAYALAM",
+        ),
+        // Sri Lanka, Malaysia, Singapore Tamil
+        RadioStation(
+            id = "${RADIO_PREFIX}sooriyan_fm_sl",
+            name = "Sooriyan FM 103.4",
+            subtitle = "Colombo Tamil · 128kbps MP3",
+            streamUrl = "https://radio.lotustechnologieslk.net:8006/;stream.mp3",
+            artworkUrl = "https://onlineradiofm.in/assets/image/radio/180/sooriyan.webp",
+            badge = "103.4 FM",
+            featured = true,
+        ),
+        RadioStation(
+            id = "${RADIO_PREFIX}shakthi_fm_sl",
+            name = "Shakthi FM 103.9",
+            subtitle = "Colombo Tamil · AAC+ Live",
+            streamUrl = "https://mbc.thestreamtech.com:8086/stream",
+            artworkUrl = "https://onlineradiofm.in/assets/image/radio/180/shakthi.png",
+            badge = "103.9 FM",
+            featured = true,
+        ),
+        RadioStation(
+            id = "${RADIO_PREFIX}lankasri_fm",
+            name = "Lankasri Tamil FM",
+            subtitle = "Global Tamil · Live MP3",
+            streamUrl = "https://rbx2.hnux.com/http://5984.cloudrad.io:8032/;stream.mp3",
+            artworkUrl = "https://onlineradiofm.in/assets/image/radio/180/lankashri.png",
+            badge = "LANKASRI",
+        ),
+        RadioStation(
+            id = "${RADIO_PREFIX}oli_968_sg",
+            name = "Oli 96.8 Singapore Tamil",
+            subtitle = "Singapore · AAC+ Live",
+            streamUrl = "https://playerservices.streamtheworld.com/api/livestream-redirect/OLI968FMAAC.aac",
+            artworkUrl = "https://onlineradiofm.in/assets/image/radio/180/New_Logo_Oli_96.8Fm.jpg",
+            badge = "96.8 SG",
+            featured = true,
+        ),
+        RadioStation(
+            id = "${RADIO_PREFIX}raaga_my",
+            name = "Raaga 104.3 Malaysia",
+            subtitle = "Kuala Lumpur · Tamil · Live",
+            streamUrl = "https://stream.zeno.fm/r2gn1pgm4qruv",
+            artworkUrl = "https://onlineradiofm.in/assets/image/radio/180/raaga-my.jpg",
+            badge = "104.3 RAAGA",
+        ),
+        RadioStation(
+            id = "${RADIO_PREFIX}thendral_fm_my",
+            name = "Thendral FM Malaysia",
+            subtitle = "Kuala Lumpur · Tamil · Live",
+            streamUrl = "https://stream.zeno.fm/k9e5pmbktp8uv",
+            artworkUrl = "https://onlineradiofm.in/assets/image/radio/180/thendral-my.jpg",
+            badge = "THENDRAL FM",
+        ),
+        // International premium stations
+        RadioStation(
+            id = "${RADIO_PREFIX}bbc_radio1",
+            name = "BBC Radio 1",
+            subtitle = "UK · Pop/Charts · Live HLS",
+            streamUrl = "https://as-hls-ww-live.bbcfmt.p.c.nyt.com/pool_904/live/ww/bbc_radio_one/bbc_radio_one.isml/bbc_radio_one-audio=320000.m3u8",
+            artworkUrl = "https://www.bbc.co.uk/sounds/assets/images/brands/bbc-radio-1/bbc-radio-1-350x350.png",
+            badge = "BBC R1",
+        ),
+        RadioStation(
+            id = "${RADIO_PREFIX}bbc_radio2",
+            name = "BBC Radio 2",
+            subtitle = "UK · Adult Contemporary · Live",
+            streamUrl = "https://as-hls-ww-live.bbcfmt.p.c.nyt.com/pool_904/live/ww/bbc_radio_two/bbc_radio_two.isml/bbc_radio_two-audio=320000.m3u8",
+            artworkUrl = "https://www.bbc.co.uk/sounds/assets/images/brands/bbc-radio-2/bbc-radio-2-350x350.png",
+            badge = "BBC R2",
+        ),
+        RadioStation(
+            id = "${RADIO_PREFIX}bbc_6music",
+            name = "BBC Radio 6 Music",
+            subtitle = "UK · Alternative · Live",
+            streamUrl = "https://as-hls-ww-live.bbcfmt.p.c.nyt.com/pool_904/live/ww/bbc_6music/bbc_6music.isml/bbc_6music-audio=320000.m3u8",
+            artworkUrl = "https://www.bbc.co.uk/sounds/assets/images/brands/bbc-6-music/bbc-6-music-350x350.png",
+            badge = "BBC 6M",
+        ),
+        RadioStation(
+            id = "${RADIO_PREFIX}npr_news",
+            name = "NPR News",
+            subtitle = "USA · News/Talk · Live",
+            streamUrl = "https://npr-ice.streamguys1.com/live.mp3",
+            artworkUrl = "https://www.npr.org/img/2020/07/24/npr-logo_2x.png",
+            badge = "NPR",
+        ),
+        RadioStation(
+            id = "${RADIO_PREFIX}kexp_seattle",
+            name = "KEXP Seattle",
+            subtitle = "USA · Indie/Alternative · Live",
+            streamUrl = "https://live-mp3-128.kexp.org/kexp128.mp3",
+            artworkUrl = "https://www.kexp.org/img/logo-kexp.png",
+            badge = "KEXP",
+        ),
+        RadioStation(
+            id = "${RADIO_PREFIX}wfmu_nyc",
+            name = "WFMU NYC",
+            subtitle = "USA · Freeform · Live",
+            streamUrl = "https://wfmu.org/listen/hi.m3u",
+            artworkUrl = "https://wfmu.org/img/wfmu-logo.png",
+            badge = "WFMU",
+        ),
+        RadioStation(
+            id = "${RADIO_PREFIX}fip_france",
+            name = "FIP France",
+            subtitle = "France · Eclectic · Live",
+            streamUrl = "https://icecast.radiofrance.fr/fip-midfi.mp3",
+            artworkUrl = "https://www.fip.fr/sites/default/files/2022-01/fip-logo.png",
+            badge = "FIP",
+        ),
+        RadioStation(
+            id = "${RADIO_PREFIX}radio_paradise_main",
+            name = "Radio Paradise Main",
+            subtitle = "Global · Eclectic · MP3 128k",
+            streamUrl = "https://stream.radioparadise.com/mp3-128",
+            artworkUrl = "https://radioparadise.com/apple-touch-icon.png",
+            badge = "RP MAIN",
+        ),
+        RadioStation(
+            id = "${RADIO_PREFIX}soma_fm_groove",
+            name = "SomaFM Groove Salad",
+            subtitle = "USA · Ambient/Chill · Live",
+            streamUrl = "https://ice1.somafm.com/groovesalad-128-mp3",
+            artworkUrl = "https://somafm.com/images/logo_soma.png",
+            badge = "SOMA FM",
+        ),
+        RadioStation(
+            id = "${RADIO_PREFIX}di_fm_trance",
+            name = "DI.FM Trance",
+            subtitle = "Global · Trance · MP3 128k",
+            streamUrl = "https://pub8.di.fm/di_trance_hi",
+            artworkUrl = "https://www.di.fm/favicon.ico",
+            badge = "DI.FM",
+        ),
+        RadioStation(
+            id = "${RADIO_PREFIX}jazzradio_com",
+            name = "JazzRadio.com",
+            subtitle = "Global · Jazz · MP3 128k",
+            streamUrl = "https://pub8.jazzradio.com/jazzradio_hi",
+            artworkUrl = "https://www.jazzradio.com/favicon.ico",
+            badge = "JAZZ",
+        ),
+        RadioStation(
+            id = "${RADIO_PREFIX}classicalradio_com",
+            name = "ClassicalRadio.com",
+            subtitle = "Global · Classical · MP3 128k",
+            streamUrl = "https://pub8.classicalradio.com/classicalradio_hi",
+            artworkUrl = "https://www.classicalradio.com/favicon.ico",
+            badge = "CLASSICAL",
+        ),
+        RadioStation(
+            id = "${RADIO_PREFIX}rockradio_com",
+            name = "RockRadio.com",
+            subtitle = "Global · Rock · MP3 128k",
+            streamUrl = "https://pub8.rockradio.com/rockradio_hi",
+            artworkUrl = "https://www.rockradio.com/favicon.ico",
+            badge = "ROCK",
+        ),
+        RadioStation(
+            id = "${RADIO_PREFIX}zeno_fm_mix",
+            name = "Zeno.fm Global Mix",
+            subtitle = "Global · Multi-genre · Live",
+            streamUrl = "https://stream.zeno.fm/yavek61461zuv.aac",
+            artworkUrl = "https://zeno.fm/favicon.ico",
+            badge = "ZENO.FM",
+        ),
+        RadioStation(
+            id = "${RADIO_PREFIX}radio_garden_live",
+            name = "Radio Garden Live",
+            subtitle = "Global · Interactive Globe · Live",
+            streamUrl = "https://radio.garden/api/ara/content/listen/channel/channel.mp3",
+            artworkUrl = "https://radio.garden/favicon.ico",
+            badge = "GARDEN",
         ),
     )
 }

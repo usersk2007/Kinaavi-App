@@ -165,7 +165,7 @@ export default function App() {
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-lg font-bold tracking-tight text-white flex items-center gap-1.5">
-                Kinaavi <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">v0.5.5</span>
+                Kinaavi <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">v0.10.7</span>
               </h1>
             </div>
             <p className="text-[11px] text-slate-400 font-medium">Pure Sound &bull; Crystal Clarity &bull; C++ DSP Core</p>

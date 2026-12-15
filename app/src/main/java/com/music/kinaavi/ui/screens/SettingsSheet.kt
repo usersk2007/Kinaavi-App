@@ -2,7 +2,6 @@ package com.music.kinaavi.ui.screens
 
 import com.music.kinaavi.ui.icons.AuroraIcons
 import com.music.kinaavi.ui.icons.SfIcons
-import com.music.kinaavi.wear.WatchInstaller
 import android.Manifest
 import android.content.Context
 import androidx.annotation.StringRes
@@ -135,7 +134,18 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
+import androidx.compose.material.icons.rounded.QrCodeScanner
+import androidx.compose.material.icons.rounded.OpenInNew
+import androidx.core.net.toUri
+import android.graphics.Bitmap
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.EncodeHintType
+import com.google.zxing.MultiFormatWriter
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.viewinterop.AndroidView
 import com.music.kinaavi.AppIcon
 import androidx.compose.ui.res.stringResource
@@ -219,7 +229,6 @@ fun SettingsScreen(
     onTranslationLanguage: () -> Unit,
     onSources: () -> Unit,
     onListenTogether: () -> Unit,
-    onWearOs: () -> Unit,
     onSpotifyCanvasAuth: () -> Unit,
     onAppLanguage: () -> Unit,
     onEditSignatureApi: () -> Unit,
@@ -1739,10 +1748,18 @@ fun SettingsScreen(
                     },
                     onClick = { AppSettings.setShowListenTogetherButton(!listenTogetherButton) },
                 )
-            }
         }
+    }
 
-        if (shows(SettingsCategory.LANGUAGE)) SearchableSettingsGroup(search, header = stringResource(R.string.language)) {
+    if (shows(SettingsCategory.SERVER_SETUP)) SearchableSettingsGroup(
+        search,
+        header = stringResource(R.string.server_setup),
+        footer = stringResource(R.string.server_setup_footer),
+    ) {
+        ServerSetupSection()
+    }
+
+    if (shows(SettingsCategory.LANGUAGE)) SearchableSettingsGroup(search, header = stringResource(R.string.language)) {
             val appLanguageTitle = stringResource(R.string.app_language)
             row(appLanguageTitle, "locale", "translate") {
                 val selectedLanguage = AppCompatDelegate.getApplicationLocales().get(0)?.toLanguageTag()
@@ -3015,6 +3032,7 @@ enum class SettingsCategory(@param:StringRes val title: Int) {
     STORAGE(R.string.storage),
     YOUR_DATA(R.string.your_data),
     MISCELLANEOUS(R.string.miscellaneous),
+    SERVER_SETUP(R.string.server_setup),
     LANGUAGE(R.string.language),
     VOICE_AI(R.string.voice_ai_title),
     ;
@@ -3029,6 +3047,7 @@ enum class SettingsCategory(@param:StringRes val title: Int) {
             STORAGE -> SfIcons.Storage
             YOUR_DATA -> SfIcons.YourData
             MISCELLANEOUS -> SfIcons.Miscellaneous
+            SERVER_SETUP -> AuroraIcons.DnsServer
             LANGUAGE -> SfIcons.Language
             VOICE_AI -> AuroraIcons.Mic
         }
@@ -3043,6 +3062,270 @@ enum class SettingsChoiceKind(@param:StringRes val title: Int) {
     BIT_PERFECT(R.string.bit_perfect_output),
     FONT(R.string.font),
     BACKGROUND_STYLE(R.string.appearance),
+}
+
+/**
+ * Server Setup guidance: QR code for local server, free tunnel options,
+ * and walkthrough for adding songs/streaming/copying links.
+ */
+@Composable
+private fun ServerSetupSection() {
+    Column(Modifier.fillMaxWidth()) {
+        // Local server URL input. Backed by the same persisted setting the
+        // onboarding Server Setup page feeds, so an address entered at either
+        // place is the one shown at the other.
+        val serverUrl by AppSettings.personalServerUrl.collectAsStateWithLifecycle()
+        val qrBitmap by remember(serverUrl) {
+            derivedStateOf {
+                if (serverUrl.isNotBlank()) generateQrCode(serverUrl) else null
+            }
+        }
+
+        SettingsRow(
+            icon = SfIcons.Share,
+            title = stringResource(R.string.server_setup_local_url),
+            subtitle = stringResource(R.string.server_setup_local_url_subtitle),
+            onClick = { /* handled by text field */ },
+        )
+
+        OutlinedTextField(
+                    value = serverUrl,
+                    onValueChange = { AppSettings.setPersonalServerUrl(it) },
+            label = { Text(stringResource(R.string.server_setup_local_url_hint)) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp),
+            singleLine = true,
+        )
+
+        // QR Code display
+        qrBitmap?.let { bitmap ->
+            SettingsRow(
+                icon = Icons.Rounded.QrCodeScanner,
+                title = stringResource(R.string.server_setup_qr_title),
+                subtitle = stringResource(R.string.server_setup_qr_subtitle),
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp)
+                    .height(200.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Image(
+                    bitmap = bitmap.asImageBitmap(),
+                    contentDescription = stringResource(R.string.server_setup_qr_desc),
+                    contentScale = ContentScale.Fit,
+                )
+            }
+        }
+
+        // Tunnel options
+        SettingsRow(
+            icon = SfIcons.Cloud,
+            title = stringResource(R.string.server_setup_tunnels_title),
+            subtitle = stringResource(R.string.server_setup_tunnels_subtitle),
+        )
+
+        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            listOf(
+                TunnelOption(
+                    name = "Cloudflare Tunnel",
+                    icon = SfIcons.Cloud,
+                    description = stringResource(R.string.server_setup_cloudflare_desc),
+                    url = "https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/get-started/create-local-tunnel/",
+                    setupSteps = listOf(
+                        stringResource(R.string.server_setup_cloudflare_step1),
+                        stringResource(R.string.server_setup_cloudflare_step2),
+                        stringResource(R.string.server_setup_cloudflare_step3),
+                    ),
+                ),
+                TunnelOption(
+                    name = "ngrok",
+                    icon = SfIcons.Share,
+                    description = stringResource(R.string.server_setup_ngrok_desc),
+                    url = "https://ngrok.com/docs/getting-started/",
+                    setupSteps = listOf(
+                        stringResource(R.string.server_setup_ngrok_step1),
+                        stringResource(R.string.server_setup_ngrok_step2),
+                        stringResource(R.string.server_setup_ngrok_step3),
+                    ),
+                ),
+                TunnelOption(
+                    name = "Tailscale Funnel",
+                    icon = SfIcons.YourData,
+                    description = stringResource(R.string.server_setup_tailscale_desc),
+                    url = "https://tailscale.com/kb/1223/funnel",
+                    setupSteps = listOf(
+                        stringResource(R.string.server_setup_tailscale_step1),
+                        stringResource(R.string.server_setup_tailscale_step2),
+                        stringResource(R.string.server_setup_tailscale_step3),
+                    ),
+                ),
+            ).forEachIndexed { index, option ->
+                if (index > 0) Spacer(Modifier.height(16.dp))
+                TunnelOptionCard(option)
+            }
+        }
+
+        // Walkthrough
+        SettingsRow(
+            icon = SfIcons.Info,
+            title = stringResource(R.string.server_setup_howto_title),
+            subtitle = stringResource(R.string.server_setup_howto_subtitle),
+        )
+
+        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            HowToStep(
+                number = 1,
+                title = stringResource(R.string.server_setup_howto_step1_title),
+                description = stringResource(R.string.server_setup_howto_step1_desc),
+            )
+            HowToStep(
+                number = 2,
+                title = stringResource(R.string.server_setup_howto_step2_title),
+                description = stringResource(R.string.server_setup_howto_step2_desc),
+            )
+            HowToStep(
+                number = 3,
+                title = stringResource(R.string.server_setup_howto_step3_title),
+                description = stringResource(R.string.server_setup_howto_step3_desc),
+            )
+            HowToStep(
+                number = 4,
+                title = stringResource(R.string.server_setup_howto_step4_title),
+                description = stringResource(R.string.server_setup_howto_step4_desc),
+            )
+        }
+    }
+}
+
+data class TunnelOption(
+    val name: String,
+    val icon: ImageVector,
+    val description: String,
+    val url: String,
+    val setupSteps: List<String>,
+)
+
+@Composable
+private fun TunnelOptionCard(option: TunnelOption) {
+    val context = LocalContext.current
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        shape = RoundedCornerShape(12.dp),
+        onClick = {
+            val intent = Intent(Intent.ACTION_VIEW, option.url.toUri())
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
+        },
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(option.icon, contentDescription = null, modifier = Modifier.size(24.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        option.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
+                Icon(
+                    Icons.Rounded.OpenInNew,
+                    contentDescription = stringResource(R.string.open_in_browser),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                option.description,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (option.setupSteps.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                Column {
+                    option.setupSteps.forEachIndexed { index, step ->
+                        Row(modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp, bottom = 4.dp)
+                        ) {
+                            Text(
+                                "${index + 1}. ",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Medium,
+                            )
+                            Text(
+                                step,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HowToStep(
+    number: Int,
+    title: String,
+    description: String,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+    ) {
+        Box(
+            modifier = Modifier.size(28.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                "$number",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier
+            .fillMaxWidth()
+            .weight(1f)
+            .padding(top = 4.dp)
+        ) {
+            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
+            Text(description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+private fun generateQrCode(text: String): android.graphics.Bitmap? {
+    return try {
+        val writer = MultiFormatWriter()
+        val hints = mapOf(EncodeHintType.MARGIN to 1)
+        val matrix = writer.encode(text, BarcodeFormat.QR_CODE, 300, 300, hints)
+        val width = matrix.width
+        val height = matrix.height
+        val bitmap = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888)
+        for (x in 0 until width) {
+            for (y in 0 until height) {
+                bitmap.setPixel(x, y, if (matrix[x, y]) android.graphics.Color.BLACK else android.graphics.Color.WHITE)
+            }
+        }
+        bitmap
+    } catch (e: Exception) {
+        null
+    }
 }
 
 /** The main page's list of categories: a glyph and a name each, and a chevron into it. */

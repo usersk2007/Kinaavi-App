@@ -1,11 +1,20 @@
 package com.music.kinaavi.ui.player
 
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
+import android.media.AudioManager
 import android.view.TextureView
 import android.view.ViewGroup
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -17,8 +26,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.C
@@ -26,6 +39,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
+import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.HttpDataSource
@@ -98,6 +112,7 @@ object MusicVideoEngine {
 
     private var controller: Player? = null
     private var player: ExoPlayer? = null
+    private var trackSelector: androidx.media3.exoplayer.trackselection.DefaultTrackSelector? = null
     private class Surface(val view: TextureView, val priority: Int)
 
     private val surfaces = ArrayList<Surface>()
@@ -215,6 +230,19 @@ object MusicVideoEngine {
             }
         }
 
+        override fun onTracksChanged(tracks: Tracks) {
+            val id = loadedId ?: return
+            if (!com.music.kinaavi.data.radio.IptvClient.isIptvId(id)) return
+            val heights = tracks.groups
+                .filter { it.type == C.TRACK_TYPE_VIDEO }
+                .flatMap { group -> (0 until group.length).mapNotNull { group.getTrackFormat(it).height.takeIf { h -> h > 0 } } }
+                .distinct()
+                .sortedDescending()
+            if (heights.isNotEmpty()) {
+                _quality.value = _quality.value.copy(heights = heights)
+            }
+        }
+
         override fun onPlaybackStateChanged(playbackState: Int) {
             if (playbackState == Player.STATE_READY && seekStartedAt > 0L) {
                 val took = System.currentTimeMillis() - seekStartedAt
@@ -303,9 +331,11 @@ object MusicVideoEngine {
     }
 
     private fun ensurePlayer(context: Context): ExoPlayer = player ?: ExoPlayer.Builder(context)
-        .setTrackSelector(androidx.media3.exoplayer.trackselection.DefaultTrackSelector(context).apply {
-            setParameters(buildUponParameters().setForceHighestSupportedBitrate(true))
-        })
+        .setTrackSelector(
+            androidx.media3.exoplayer.trackselection.DefaultTrackSelector(context).apply {
+                setParameters(buildUponParameters().setForceHighestSupportedBitrate(true))
+            }.also { trackSelector = it },
+        )
         .build()
         .apply {
             volume = 0f
@@ -358,9 +388,25 @@ object MusicVideoEngine {
         }?.apply()
         _quality.value = _quality.value.copy(held = height)
         val id = loadedId ?: return
+        if (com.music.kinaavi.data.radio.IptvClient.isIptvId(id)) {
+            applyIptvQuality()
+            return
+        }
         streams.remove(id)
         stepDown.remove(id)
         load(id)
+    }
+
+    /** Caps the HLS ladder at the held height (Auto = uncapped) without a reload. */
+    private fun applyIptvQuality() {
+        val selector = trackSelector ?: return
+        val held = _quality.value.held
+        val maxHeight = held ?: Int.MAX_VALUE
+        selector.setParameters(
+            selector.buildUponParameters()
+                .setMaxVideoSize(Int.MAX_VALUE, maxHeight)
+                .build(),
+        )
     }
 
     /** The height asked for: the held one, else what Auto opens at for this connection. */
@@ -411,12 +457,28 @@ object MusicVideoEngine {
                 if (headers.isNotEmpty()) setDefaultRequestProperties(headers)
             }
             val itemBuilder = MediaItem.Builder().setUri(streamUrl)
+            // ClearKey-licensed channels (e.g. Cricfy `#KODIPROP` entries carry `kid:key` hex).
+            val drmLicense = com.music.kinaavi.data.radio.IptvClient.drmLicenseFor(videoId)
+            if (Regex("^[0-9a-fA-F]+:[0-9a-fA-F]+$").matches(drmLicense)) {
+                runCatching {
+                    fun hexBytes(hex: String): ByteArray =
+                        ByteArray(hex.length / 2) { i -> hex.substring(i * 2, i * 2 + 2).toInt(16).toByte() }
+                    val (kidHex, keyHex) = drmLicense.split(":", limit = 2)
+                    val keySetId = hexBytes(kidHex) + hexBytes(keyHex)
+                    itemBuilder.setDrmConfiguration(
+                        MediaItem.DrmConfiguration.Builder(
+                            java.util.UUID.fromString("1077efec-c0b2-4d02-bf47-8dcfd1ce3746"),
+                        ).setKeySetId(keySetId).build(),
+                    )
+                }
+            }
             if (!streamUrl.contains(".mp4", ignoreCase = true) && !streamUrl.contains(".mpd", ignoreCase = true)) {
                 itemBuilder.setMimeType(androidx.media3.common.MimeTypes.APPLICATION_M3U8)
             }
             val source = androidx.media3.exoplayer.source.DefaultMediaSourceFactory(upstream)
                 .createMediaSource(itemBuilder.build())
             _aspect.value = 16f / 9f
+            applyIptvQuality()
             exo.setMediaSource(source)
             exo.playWhenReady = controller?.isPlaying == true
             exo.prepare()
@@ -588,6 +650,8 @@ internal fun AndroidMusicVideo(
     modifier: Modifier,
     /** Which surface wins when two are mounted: the full player's, over the mini player's. */
     priority: Int = 1,
+    /** Full-player TV mode: swipe right half = volume, left half = brightness, live EPG chip. */
+    tvGestures: Boolean = false,
 ) {
     val foreground = rememberIsForeground()
     var view by remember { mutableStateOf<TextureView?>(null) }
@@ -618,7 +682,14 @@ internal fun AndroidMusicVideo(
         label = "musicVideoAlpha",
     )
 
-    Box(modifier.clipToBounds(), contentAlignment = Alignment.Center) {
+    val isTv = remember(videoId) { com.music.kinaavi.data.radio.IptvClient.isIptvId(videoId) }
+    val gesturesOn = tvGestures && isTv
+    val context = LocalContext.current
+    val tvState = rememberTvHudState(videoId, gesturesOn, context)
+
+    val gestureModifier = if (gesturesOn) Modifier.tvGestures(context, videoId, tvState) else Modifier
+
+    Box(modifier.clipToBounds().then(gestureModifier), contentAlignment = Alignment.Center) {
         AndroidView(
             factory = { context ->
                 TextureView(context).apply {
@@ -657,5 +728,135 @@ internal fun AndroidMusicVideo(
                 }
             },
         )
+
+        if (gesturesOn) {
+            tvState.epg?.let { info ->
+                epgLabel(info)?.let { label ->
+                    val live = info.nowTitle != null
+                    Box(
+                        Modifier
+                            .align(Alignment.TopStart)
+                            .padding(12.dp)
+                            .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                    ) {
+                        Text(
+                            text = label,
+                            color = if (live) MaterialTheme.colorScheme.error else Color.White.copy(alpha = 0.75f),
+                            style = MaterialTheme.typography.labelSmall,
+                        )
+                    }
+                }
+            }
+            tvState.hud?.let { text ->
+                Box(
+                    Modifier
+                        .align(Alignment.Center)
+                        .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                ) {
+                    Text(text = text, color = Color.White, style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
     }
+}
+
+private const val TV_HUD_HIDE_MS = 1200L
+
+private class TvHudState {
+    var hud by mutableStateOf<String?>(null)
+    var epg by mutableStateOf<com.music.kinaavi.data.radio.IptvClient.EpgNow?>(null)
+}
+
+@Composable
+private fun rememberTvHudState(videoId: String, gesturesOn: Boolean, context: Context): TvHudState {
+    val state = remember(videoId) { TvHudState() }
+    LaunchedEffect(state.hud) {
+        if (state.hud != null) {
+            delay(TV_HUD_HIDE_MS)
+            state.hud = null
+        }
+    }
+    LaunchedEffect(videoId, gesturesOn) {
+        state.epg = null
+        if (gesturesOn) {
+            val tvgId = com.music.kinaavi.data.radio.IptvClient.channelFor(videoId)?.tvgId.orEmpty()
+            if (tvgId.isNotBlank()) {
+                state.epg = runCatching { com.music.kinaavi.data.radio.IptvClient.epgNowFor(tvgId) }.getOrNull()
+            }
+        }
+    }
+    DisposableEffect(gesturesOn) {
+        onDispose {
+            if (gesturesOn) {
+                val window = context.findActivity()?.window ?: return@onDispose
+                val attrs = window.attributes
+                attrs.screenBrightness = -1f
+                window.attributes = attrs
+            }
+        }
+    }
+    return state
+}
+
+private fun Modifier.tvGestures(context: Context, videoId: String, state: TvHudState): Modifier = pointerInput(videoId) {
+    val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+    var volumeSide = true
+    var totalDy = 0f
+    var startVolume = 0
+    var maxVolume = 1
+    var startBrightness = 0.5f
+    detectVerticalDragGestures(
+        onDragStart = { offset ->
+            volumeSide = offset.x > size.width / 2f
+            totalDy = 0f
+            if (audioManager != null) {
+                maxVolume = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+                startVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+            }
+            val current = context.findActivity()?.window?.attributes?.screenBrightness ?: -1f
+            startBrightness = if (current >= 0f) current else 0.5f
+        },
+        onVerticalDrag = { change, dragAmount ->
+            change.consume()
+            totalDy += dragAmount
+            val fraction = (-totalDy / size.height.coerceAtLeast(1)).coerceIn(-1f, 1f)
+            if (volumeSide) {
+                val value = (startVolume + fraction * maxVolume).roundToInt().coerceIn(0, maxVolume)
+                audioManager?.setStreamVolume(AudioManager.STREAM_MUSIC, value, 0)
+                state.hud = "Volume ${value * 100 / maxVolume}%"
+            } else {
+                val brightness = (startBrightness + fraction).coerceIn(0.05f, 1f)
+                val window = context.findActivity()?.window
+                if (window != null) {
+                    val attrs = window.attributes
+                    attrs.screenBrightness = brightness
+                    window.attributes = attrs
+                }
+                state.hud = "Brightness ${(brightness * 100).roundToInt()}%"
+            }
+        },
+    )
+}
+
+private fun epgTime(ms: Long): String =
+    java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(java.util.Date(ms))
+
+private fun epgLabel(info: com.music.kinaavi.data.radio.IptvClient.EpgNow): String? {
+    val next = info.nextTitle?.let { title ->
+        val at = info.nextStartMs?.let(::epgTime)
+        if (at != null) "\nNext: $title at $at" else "\nNext: $title"
+    }.orEmpty()
+    return when {
+        info.nowTitle != null -> "● LIVE · ${info.nowTitle} (until ${epgTime(info.nowEndMs)})$next"
+        info.nextTitle != null -> "○ Up next: ${info.nextTitle} at ${info.nextStartMs?.let(::epgTime).orEmpty()}"
+        else -> null
+    }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

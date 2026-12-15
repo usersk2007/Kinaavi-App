@@ -71,6 +71,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.kinaavi.R
 import com.music.kinaavi.data.model.TopPickMood
 import com.music.kinaavi.data.settings.AppSettings
+import com.music.kinaavi.ui.voice.PrismVoicePill
 import com.music.kinaavi.voice.VoiceAiEngine
 import com.music.kinaavi.voice.VoiceErrorAction
 import com.music.kinaavi.voice.VoicePhase
@@ -90,6 +91,8 @@ val AI_LANGUAGE_OPTIONS: List<AiLanguageOption> = listOf(
     AiLanguageOption("te", "Telugu", "తెలుగు"),
     AiLanguageOption("ml", "Malayalam", "മലയാളം"),
     AiLanguageOption("kn", "Kannada", "ಕನ್ನಡ"),
+    AiLanguageOption("tcy", "Tulu", "ತುಳು"),
+    AiLanguageOption("tod", "Toda", "Tamil script"),
     AiLanguageOption("pa", "Punjabi", "ਪੰਜਾਬੀ"),
     AiLanguageOption("bn", "Bengali", "বাংলা"),
     AiLanguageOption("mr", "Marathi", "मराठी"),
@@ -727,6 +730,7 @@ fun VoiceAiFeatureDialogsHost(
     val onboardingComplete by AppSettings.onboardingComplete.collectAsStateWithLifecycle()
     val aiEnabled by AppSettings.aiEnabled.collectAsStateWithLifecycle()
     val aiIntroduced by AppSettings.aiIntroduced.collectAsStateWithLifecycle()
+    var showFullVoiceSetup by remember { mutableStateOf(false) }
 
     pendingMoodPrompt?.let { (mood, moodTitle) ->
         BackHandler { onDismissMoodPrompt() }
@@ -747,6 +751,20 @@ fun VoiceAiFeatureDialogsHost(
             AppSettings.setAiIntroduced(true)
             onCloseSetupDialog()
         }
+        if (firstTimeIntro && !showFullVoiceSetup) {
+            Box(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                PrismVoicePill(
+                    onClick = { showFullVoiceSetup = true },
+                    onDismiss = {
+                        AppSettings.setAiIntroduced(true)
+                        onCloseSetupDialog()
+                    },
+                )
+            }
+        } else {
         VoiceAiSetupDialog(
             isFirstTimeIntro = firstTimeIntro,
             onRequestMicPermission = onRequestMicPermission,
@@ -770,6 +788,7 @@ fun VoiceAiFeatureDialogsHost(
                 onCloseSetupDialog()
             },
         )
+        }
     }
 
     if (voiceUiState.sheetVisible) {

@@ -7,16 +7,16 @@
 
 Kinaavi ("Listen beyond limits.") is a high-fidelity **Android music streaming client for
 YouTube Music**, built as a Kotlin + Jetpack Compose (Material 3) multi-module project
-(Android phone, Android TV, Wear OS target currently disabled).
+(Android phone only; TV and Wear OS modules were removed — do not re-add them).
 
 Core capabilities:
 - Bit-perfect / native audio core (C++ `kinaavi_audio`, USB DAC driver, optional spatializer/Dolby Atmos).
 - Lossless & Hi-Res, headphone spatializer, audio normalization, crossfade.
 - Live FM radio & podcasts (Radio Browser API), Prism Voice AI (8 voices, 16+ languages).
 - Ringtone & Alarm Maker with waveform range trimmer, merged MP3 export.
-- Replay (year in music), animated Canvas artwork, synced lyrics, Listen Together,
-  Discord RPC, Last.fm scrobbling, WebDAV, local library, downloads, Spotify import,
-  queue, AutoMix, sleep timer, equalizer, and deep visual personalization.
+-   Replay (year in music), animated Canvas artwork, synced lyrics, Listen Together,
+  Last.fm scrobbling, WebDAV, local library, downloads (audio, video and audio-from-video),
+  Spotify import, queue, AutoMix, sleep timer, equalizer, and deep visual personalization.
 
 ## 2. Folder structure
 
@@ -24,7 +24,7 @@ Core capabilities:
   - `app/src/main/java/com/music/kinaavi/` — `MainActivity`, `ui/theme/Theme.kt` (Material 3 theme, colors, typography, fonts, background presets).
 - `shared/` — Kotlin Multiplatform **data/domain** module.
   - `shared/src/commonMain/kotlin/com/music/kinaavi/` — `data/{model,settings,listentogether}`, `playback/smart`.
-  - `shared/src/jvmSharedMain/kotlin/com/music/kinaavi/` — `auth`, `data/{audio,canvas,discord,innertube,lyrics,presence,radio,sources,spotify,webdav}`, `playback/smart`, `utils`, `my/kizzy` (Discord RPC).
+  - `shared/src/jvmSharedMain/kotlin/com/music/kinaavi/` — `auth`, `data/{audio,canvas,innertube,lyrics,presence,radio,sources,spotify,webdav}`, `playback/smart`, `utils`.
   - Tests: `shared/src/commonTest`, `shared/src/jvmTest`.
 - `sharedUi/` — Kotlin Multiplatform **Compose UI** module (Android + Desktop/JVM).
   - `sharedUi/src/jvmSharedMain/kotlin/com/music/kinaavi/ui/` —
@@ -37,7 +37,7 @@ Core capabilities:
     - `graphics/`, `haptics/`, `utils/`.
   - `sharedUi/src/androidMain`, `sharedUi/src/jvmMain` — platform actuals.
   - `sharedUi/src/commonMain/composeResources/` — `drawable/`, `font/`, `values/`, `values-<lang>/` (translations).
-- `tv/` — Android TV module. `wearos/` — Wear OS (disabled). `audio/decent-usb-audio-driver/` — USB audio.
+- `audio/decent-usb-audio-driver/` — USB audio.
 - `native/` — native sources. `docs/` — documentation.
 
 ## 3. Design system
@@ -96,6 +96,5 @@ and paused while scrolling or backgrounded.
 - Keep the data (shared) / UI (sharedUi) / app split; put logic in the right module.
 - All user-facing strings go through `Res.string` / compose resources (localized).
 - Tests: JUnit under `commonTest` / `jvmTest`; run `./gradlew test` (or `gradlew.bat test`).
-- Build: Gradle Kotlin DSL, AGP 8.10.x, Kotlin 2.3.20, JDK 17, compileSdk 36, minSdk 23,
-  targetSdk 36, enableEdgeToEdge, no R-class namespacing, non-transitive R classes.
+- Build: Gradle Kotlin DSL, AGP 8.13.2, Kotlin 2.3.20, JDK 17, compileSdk 36, minSdk 26 (app), targetSdk 36, enableEdgeToEdge, no R-class namespacing, non-transitive R classes.
 - License: GNU GPL v3. Contributions require maintainer review; keep PRs focused.

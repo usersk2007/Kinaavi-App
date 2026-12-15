@@ -1,6 +1,7 @@
 package com.music.kinaavi.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -52,7 +53,7 @@ internal val ACTION_HEIGHT = 44.dp
  * blurring the wallpaper *behind* it too leaves nothing for the card to be
  * frosted against, which is what made this read as a grey box before.
  */
-internal val SCRIM_COLOR = Color.Black.copy(alpha = 0.28f)
+internal val SCRIM_COLOR = Color.Black.copy(alpha = 0.45f)
 
 private val DOWNLOAD_ROW_HEIGHT = 4.dp
 
@@ -114,9 +115,13 @@ fun UpdateAvailableDialog(
             modifier = Modifier
                 .width(ALERT_WIDTH)
                 .clip(shape)
+                // A fully opaque surface under the frosted layer: where the
+                // dialog is shown without a haze area behind it (Settings),
+                // the glass alone used to render almost clear.
+                .background(MaterialTheme.colorScheme.surface)
                 .then(
                     if (reduceDynamicBlur) {
-                        Modifier.background(MaterialTheme.colorScheme.surface)
+                        Modifier
                     } else {
                         Modifier.optimizedHazeEffect(
                             state = hazeState,
@@ -124,6 +129,7 @@ fun UpdateAvailableDialog(
                         )
                     },
                 )
+                .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f), shape)
                 // Swallows the tap before it reaches the scrim behind, so
                 // touching the card itself never dismisses it.
                 .clickable(

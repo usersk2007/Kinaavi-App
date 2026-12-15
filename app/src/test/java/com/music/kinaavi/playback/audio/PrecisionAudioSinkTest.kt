@@ -347,16 +347,15 @@ class PrecisionAudioSinkTest {
     }
 
     /**
-     * A multichannel stream still gets the DSP chain.
+     * A multichannel stream bypasses the DSP chain entirely.
      *
-     * Dolby (E-AC-3 JOC) decodes to 5.1, and a two-channel cap here used to
-     * drop the sink onto its legacy path for every immersive track — taking the
-     * equaliser out of the signal entirely, and silently. Nothing about the
-     * conversion or the filters is stereo-specific, so nothing about them
-     * should be gated on it.
+     * Dolby (E-AC-3 JOC) decodes to 5.1, and immersive playback must reach the
+     * output untouched — no equaliser, spatial widening or loudness stage may
+     * reshape an Atmos bed. The format is handed to the delegate exactly as
+     * decoded.
      */
     @Test
-    fun `precision stays active for a 5 point 1 stream`() {
+    fun `precision stays off for a 5 point 1 stream so immersive audio is untouched`() {
         val fakeDelegate = FakeAudioSink()
         val equalizer = EqualizerProcessor().apply {
             setTuning(enabled = true, curve = com.music.kinaavi.playback.EqCurve.FLAT, balance = 0f)
@@ -372,9 +371,9 @@ class PrecisionAudioSinkTest {
             ).build(),
         )
 
-        assertTrue(sink.isPrecisionActive)
-        assertTrue(AudioOutputStatus.current.value.dspAvailable)
+        assertFalse(sink.isPrecisionActive)
         assertEquals(6, fakeDelegate.configuredConfig!!.format.channelCount)
+        assertEquals(C.ENCODING_PCM_16BIT, fakeDelegate.configuredConfig!!.format.pcmEncoding)
     }
 
     /** A bitstream the sink cannot decode is reported as having no DSP at all. */
@@ -558,8 +557,8 @@ class PrecisionAudioSinkTest {
 
     /**
      * Past 7.1 the precision path steps aside rather than sizing a buffer off
-     * a channel count nothing here produces. 5.1 and 7.1 themselves are
-     * handled — see `precision stays active for a 5 point 1 stream`.
+     * a channel count nothing here produces. 5.1 and 7.1 themselves bypass
+     * precision so immersive audio stays untouched.
      */
     @Test
     fun `configure falls back beyond the channel ceiling`() {

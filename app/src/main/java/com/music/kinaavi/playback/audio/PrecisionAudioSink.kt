@@ -15,6 +15,12 @@ import com.music.kinaavi.playback.loopmix.LoopMixPort
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
+internal fun isImmersiveDolbyFormat(sampleMimeType: String?, channelCount: Int): Boolean {
+    val mime = sampleMimeType?.lowercase()
+    if (mime == "audio/eac3-joc" || mime == "audio/ac4" || mime == "audio/eac3") return true
+    return mime == MimeTypes.AUDIO_RAW && channelCount > 2
+}
+
 /**
  * Precision audio sink intercepting decoder PCM buffers before Media3's internal
  * processing pipeline can bypass Kinaavi's custom DSP chain.
@@ -831,6 +837,7 @@ class PrecisionAudioSink(
     private fun shouldActivatePrecision(format: Format): Boolean {
         val sampleMimeType = format.sampleMimeType
         if (sampleMimeType != null && sampleMimeType != MimeTypes.AUDIO_RAW) return false
+        if (isImmersiveDolbyFormat(sampleMimeType, format.channelCount)) return false
         if (!Util.isEncodingLinearPcm(format.pcmEncoding)) return false
         if (mapToPcmEncoding(format.pcmEncoding) == null) return false
         // Any channel layout the decoder produces, not just mono and stereo. A

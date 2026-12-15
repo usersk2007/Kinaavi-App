@@ -119,22 +119,14 @@ object AppUpdateChecker {
     }
 
     /**
-     * One release carries the phone app and the TV app, each as a universal
-     * APK plus per-ABI splits:
-     *
-     *     Kinaavi-v1.8.apk     Kinaavi-v1.8_arm64-v8a.apk     ...
-     *     KinaaviTV-v1.8.apk   KinaaviTV-v1.8_arm64-v8a.apk   ...
-     *
-     * so this app's APKs are the ones named with its own
-     * [BuildConfig.UPDATE_APK_PREFIX] — "Kinaavi-" never matches a TV file,
-     * since the prefix ends at the hyphen. The universal build (no `_ABI`
+     * This app's APKs are the release assets named with its own
+     * [BuildConfig.UPDATE_APK_PREFIX]. The universal build (no `_ABI`
      * suffix) is taken first, as it installs anywhere; failing that, the split
      * for this device's ABI. A release with neither leaves
      * [UpdateInfo.apkUrl] null and the UI falls back to opening the releases
      * page.
      */
     private fun apkAssetUrl(release: JsonObject): String? = runCatching {
-        val wantTv = BuildConfig.UPDATE_APK_PREFIX.contains("TV", ignoreCase = true)
         val apks = release["assets"]?.jsonArray
             ?.mapNotNull { it as? JsonObject }
             ?.mapNotNull { asset ->
@@ -142,9 +134,7 @@ object AppUpdateChecker {
                 val url = asset["browser_download_url"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
                 val state = asset["state"]?.jsonPrimitive?.contentOrNull
                 val isApk = name.endsWith(".apk", ignoreCase = true) && state == "uploaded"
-                val isTvAsset = name.contains("TV", ignoreCase = true) || name.startsWith("tv-", ignoreCase = true)
-                val isWearAsset = name.contains("wear", ignoreCase = true)
-                if (isApk && !isWearAsset && (isTvAsset == wantTv)) {
+                if (isApk && name.startsWith(BuildConfig.UPDATE_APK_PREFIX, ignoreCase = true)) {
                     name.removeSuffix(".apk").removeSuffix(".APK") to url
                 } else {
                     null

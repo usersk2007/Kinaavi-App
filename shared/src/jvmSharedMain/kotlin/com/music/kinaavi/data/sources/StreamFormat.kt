@@ -43,6 +43,9 @@ data class StreamFormat(
     val isDolbyAtmos: Boolean
         get() = codec in DOLBY_ATMOS_CODECS
 
+    val isAtmosCapable: Boolean
+        get() = codec in DOLBY_ATMOS_CODECS || codec in ATMOS_CAPABLE_CODECS
+
     /** "24-bit · 192 kHz", "FLAC", "320 kbps" — whichever parts are known. */
     val summary: String
         get() = if (isDolbyAtmos) "Dolby Atmos" else listOfNotNull(
@@ -53,7 +56,8 @@ data class StreamFormat(
         ).joinToString(" · ").ifEmpty { "Unknown format" }
 
     private companion object {
-        val LOSSLESS_CODECS = setOf("flac", "alac", "wav", "aiff", "ape", "wv", "dsf", "dff")
-        val DOLBY_ATMOS_CODECS = setOf("eac3-joc", "ec3-joc", "dolby-atmos")
+        val LOSSLESS_CODECS = setOf("flac", "alac", "wav", "aiff", "ape", "wv", "dsf", "dff", "pcm", "pcm_s16le", "pcm_s24le", "pcm_f32le")
+        val DOLBY_ATMOS_CODECS = setOf("eac3-joc", "ec3-joc", "dolby-atmos", "ac4", "ac-4", "atmos")
+        val ATMOS_CAPABLE_CODECS = setOf("eac3", "ec-3", "ec3")
     }
 }

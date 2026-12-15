@@ -72,6 +72,12 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.LibraryMusic
+import androidx.compose.material.icons.filled.Podcasts
+import androidx.compose.material.icons.filled.Radio
+import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
@@ -135,7 +141,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.music.kinaavi.auth.DiscordLoginScreen
 import com.music.kinaavi.auth.SpotifyLoginScreen
 import com.music.kinaavi.auth.WebSessionMode
 import com.music.kinaavi.auth.YtMusicLoginScreen
@@ -177,6 +182,7 @@ import com.music.kinaavi.ui.AddonBlockedAlert
 import com.music.kinaavi.data.settings.LibrarySort
 import com.music.kinaavi.data.settings.ThemeMode
 import com.music.kinaavi.ui.components.AccountProfileSelector
+import com.music.kinaavi.ui.components.HomeAppearanceDialog
 import com.music.kinaavi.ui.components.DacVolumeHud
 import com.music.kinaavi.ui.components.DacVolumeKeys
 import com.music.kinaavi.ui.components.LocalPlayingBarsMotion
@@ -192,9 +198,6 @@ import com.music.kinaavi.ui.screens.DriveDevicesScreen
 import com.music.kinaavi.ui.screens.DriveBackupAlerts
 import com.music.kinaavi.ui.screens.DriveBackupAlertsHost
 import com.music.kinaavi.ui.screens.AccountAndScrobblingScreen
-import com.music.kinaavi.ui.screens.DiscordDialog
-import com.music.kinaavi.ui.screens.DiscordDialogHost
-import com.music.kinaavi.ui.screens.DiscordScreen
 import com.music.kinaavi.ui.screens.EqualizerScreen
 import com.music.kinaavi.ui.screens.HistoryScreen
 import com.music.kinaavi.ui.screens.libraryDeviceItems
@@ -278,6 +281,7 @@ import com.music.kinaavi.playback.setQueueDragActive
 import com.music.kinaavi.ui.MainViewModel
 import com.music.kinaavi.ui.SearchSource
 import com.music.kinaavi.ui.components.BottomFadeScrim
+import com.music.kinaavi.ui.components.BottomFadeBlur
 import com.music.kinaavi.ui.components.TopFadeBlur
 import com.music.kinaavi.ui.components.FloatingBarsTapGuard
 import com.music.kinaavi.ui.components.BottomTab
@@ -462,6 +466,7 @@ class MainActivity : AppCompatActivity() {
             }
             val appBackgroundStyle by AppSettings.appBackgroundStyle.collectAsStateWithLifecycle()
             val aiAccentSeedHex by AppSettings.aiAccentSeedHex.collectAsStateWithLifecycle()
+            val textScale by AppSettings.textScale.collectAsStateWithLifecycle()
             val customBackgroundUri by AppSettings.customBackgroundUri.collectAsStateWithLifecycle()
             val backgroundDimPercent by AppSettings.backgroundDimPercent.collectAsStateWithLifecycle()
             val darkTheme = when (theme) {
@@ -494,7 +499,9 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
                 val appBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
+                val currentDensity = LocalDensity.current
                 CompositionLocalProvider(
+                    LocalDensity provides Density(currentDensity.density, currentDensity.fontScale * textScale),
                     LocalOverscrollFactory provides iosOverscrollFactory,
                     LocalLiquidGlassEnabled provides liquidGlassEnabled,
                     LocalAppBackdrop provides appBackdrop,
@@ -764,15 +771,9 @@ private fun KinaaviApp(
     var showLastfmLogin by remember { mutableStateOf(false) }
     var showWebDavEditor by remember { mutableStateOf(false) }
     var showSmbEditor by remember { mutableStateOf(false) }
-    // Discord Rich Presence: its own page under Account & integrations (a
-    // route), its own full-screen sign-in, and one slot for whichever of its
-    // alerts is open. The alerts live out here rather than on the page because
-    // their scrim has to cover the tab bar and mini player, which are drawn
-    // after it.
-    var showDiscordLogin by remember { mutableStateOf(false) }
     var showSpotifyLogin by remember { mutableStateOf(false) }
+    var showHomeAppearance by remember { mutableStateOf(false) }
     var spotifyEpisodeWebUrl by remember { mutableStateOf<String?>(null) }
-    var discordDialog by remember { mutableStateOf<DiscordDialog?>(null) }
     var songActions by remember { mutableStateOf<Song?>(null) }
     var showLyricsOffset by remember { mutableStateOf(false) }
     /**
@@ -1333,10 +1334,15 @@ private fun KinaaviApp(
     val moodsGridState = rememberLazyGridState()
     val searchListState = rememberLazyListState()
     val mixesListState = rememberLazyListState()
+    val radioListState = rememberLazyListState()
+    val podcastListState = rememberLazyListState()
+    val tvListState = rememberLazyListState()
     val currentListState = when (selectedTab) {
         TAB_HOME -> homeListState
         TAB_EXPLORE -> if (selectedMoodGenre == null) exploreListState else moodGenreListState
-        TAB_RADIO -> mixesListState
+        TAB_RADIO -> radioListState
+        TAB_PODCAST -> podcastListState
+        TAB_TV -> tvListState
         TAB_LIBRARY -> libraryListState
         else -> searchListState
     }
@@ -1463,12 +1469,12 @@ private fun KinaaviApp(
     val openedFileLabel = stringResource(R.string.opened_file)
     val tabs = remember(homeLabel, exploreLabel, radioLabel, libraryLabel) {
         listOf(
-            BottomTab(homeLabel, AuroraIcons.Home),
-            BottomTab(exploreLabel, AuroraIcons.Compass),
-            BottomTab(radioLabel, AuroraIcons.RadioTower),
-            BottomTab("Podcast", AuroraIcons.PodcastMic),
-            BottomTab("TV", AuroraIcons.TvMonitor),
-            BottomTab(libraryLabel, AuroraIcons.LibraryLayers),
+            BottomTab(homeLabel, AuroraIcons.Home, Icons.Filled.Home),
+            BottomTab(exploreLabel, AuroraIcons.Compass, Icons.Filled.Explore),
+            BottomTab(radioLabel, AuroraIcons.RadioTower, Icons.Filled.Radio),
+            BottomTab("Podcast", AuroraIcons.PodcastMic, Icons.Filled.Podcasts),
+            BottomTab("TV", AuroraIcons.TvMonitor, Icons.Filled.Tv),
+            BottomTab(libraryLabel, AuroraIcons.LibraryLayers, Icons.Filled.LibraryMusic),
         )
     }
 
@@ -3110,7 +3116,6 @@ private fun KinaaviApp(
         BackHandler(enabled = showUpdateDialog) { showUpdateDialog = false }
         BackHandler(enabled = showListenBrainzLogin) { showListenBrainzLogin = false }
         BackHandler(enabled = showLastfmLogin) { showLastfmLogin = false }
-        BackHandler(enabled = discordDialog != null) { discordDialog = null }
         BackHandler(enabled = editingSource != null) { editingSource = null }
         BackHandler(enabled = choosingSourceQuality != null) { choosingSourceQuality = null }
         BackHandler(enabled = editingPartyServer) { editingPartyServer = false }
@@ -3313,15 +3318,6 @@ private fun KinaaviApp(
                                 onOpenTokenSetup = { showSpotifyCanvasAuth = true },
                                 contentPadding = listPadding,
                             )
-                        } else if (pageRoute == AppRoute.Discord) {
-                            DiscordScreen(
-                                song = player.song,
-                                positionMs = player.position.positionMs,
-                                durationMs = player.durationMs,
-                                onOpenLogin = { showDiscordLogin = true },
-                                onOpenDialog = { discordDialog = it },
-                                contentPadding = listPadding,
-                            )
                         } else if (pageRoute == AppRoute.AccountScrobbling) {
                             AccountAndScrobblingScreen(
                                 signedIn = signedIn,
@@ -3338,7 +3334,6 @@ private fun KinaaviApp(
                                 onSignOut = { viewModel.signOut() },
                                 onOpenListenBrainzLogin = { showListenBrainzLogin = true },
                                 onOpenLastfmLogin = { showLastfmLogin = true },
-                                onOpenDiscord = { navigator.push(AppRoute.Discord) },
                                 onOpenSpotify = { navigator.push(AppRoute.Spotify) },
                                 contentPadding = listPadding,
                             )
@@ -3430,7 +3425,6 @@ private fun KinaaviApp(
                                 onTranslationLanguage = { showTranslationLanguage = true },
                                 onSources = { navigator.push(AppRoute.Sources) },
                                 onListenTogether = { navigator.push(AppRoute.ListenTogether) },
-                                onWearOs = {},
                                 onSpotifyCanvasAuth = { showSpotifyCanvasAuth = true },
                                 onAppLanguage = { showAppLanguage = true },
                                 onEditSignatureApi = { editingSignatureApi = true },
@@ -3686,7 +3680,7 @@ private fun KinaaviApp(
                                 },
                             )
                         } else when ((destination as? AppDestination.Tab)?.index ?: selectedTab) {
-                            TAB_HOME -> HomeScreen(
+                            TAB_HOME -> { HomeScreen(
                                 state = visibleHomeState,
                                 listState = homeListState,
                                 currentSong = player.song,
@@ -3741,6 +3735,14 @@ private fun KinaaviApp(
                                 } else {
                                     null
                                 },
+                                onOpenAppearance = { showHomeAppearance = true },
+                                onOpenSearch = {
+                                    navigator.clear()
+                                    viewModel.closeMoodGenre()
+                                    selectedTab = TAB_SEARCH
+                                    viewModel.onQueryChange("")
+                                    searchFocusRequested = true
+                                },
                                 onTopPickLongPress = { pick ->
                                     pick.browseId?.let { browseId ->
                                         onShelfLongPress(
@@ -3755,6 +3757,10 @@ private fun KinaaviApp(
                                     }
                                 },
                             )
+                            if (showHomeAppearance) {
+                                HomeAppearanceDialog(onDismiss = { showHomeAppearance = false })
+                            }
+                            }
                             TAB_EXPLORE -> selectedMoodGenre?.let { category ->
                                 MoodGenrePlaylistsScreen(
                                     title = category.title,
@@ -3797,6 +3803,10 @@ private fun KinaaviApp(
                                 onRefresh = { viewModel.refresh(MainViewModel.Feed.EXPLORE) },
                                 pullState = explorePull,
                                 contentPadding = listPadding,
+                                onCuratedClick = { group ->
+                                    viewModel.onQueryChange(group.searchQuery)
+                                    selectedTab = TAB_SEARCH
+                                },
                             )
                             TAB_SEARCH -> SearchScreen(
                                 query = query,
@@ -4018,7 +4028,7 @@ private fun KinaaviApp(
                                 title = radioLabel,
                                 state = mixesState,
                                 signedIn = signedIn,
-                                listState = mixesListState,
+                                listState = radioListState,
                                 radioShelves = radioShelves,
                                 fixedSection = "Radio",
                                 // Live FM stations play immediately; mixes and podcasts open their detail page.
@@ -4057,7 +4067,7 @@ private fun KinaaviApp(
                                 title = "Podcast",
                                 state = mixesState,
                                 signedIn = signedIn,
-                                listState = mixesListState,
+                                listState = podcastListState,
                                 radioShelves = radioShelves,
                                 fixedSection = "Podcasts",
                                 spotifyConnected = !AppSettings.spotifySpdcToken.collectAsStateWithLifecycle().value.isNullOrBlank(),
@@ -4097,7 +4107,7 @@ private fun KinaaviApp(
                                 title = "TV",
                                 state = mixesState,
                                 signedIn = signedIn,
-                                listState = mixesListState,
+                                listState = tvListState,
                                 radioShelves = radioShelves,
                                 fixedSection = "Live TV",
                                 onItemClick = { item ->
@@ -4244,7 +4254,6 @@ private fun KinaaviApp(
                     title = when (route) {
                         AppRoute.Spotify -> stringResource(R.string.spotify)
                         AppRoute.Downloads -> stringResource(R.string.downloads)
-                        AppRoute.Discord -> "Discord"
                         AppRoute.History -> stringResource(R.string.history)
                         is AppRoute.LibraryShowAll -> route.shelf.title
                         is AppRoute.ArtistShelf -> route.shelf.title
@@ -4631,7 +4640,9 @@ private fun KinaaviApp(
                 )
 
                 // Drawn before the bars so their own glass reads on top of it.
-                BottomFadeScrim(
+                BottomFadeBlur(
+                    hazeState = hazeState,
+                    enabled = glassActive,
                     withMiniPlayer = player.song != null,
                     // Not the wash: by the foot of the screen the page has finished
                     // easing out of it and into this, so this is what is actually
@@ -5375,11 +5386,10 @@ private fun KinaaviApp(
                         },
                     ) { song ->
                         songMenuBody(song)
-                    }
-                }
-            }
         }
 
+    }
+}
         // ---- Replay stories ----
         // Mounted out here rather than inside the pane above, because a story
         // covers the window: on a tablet the page is only the left half of the
@@ -5973,6 +5983,7 @@ private fun KinaaviApp(
                     ListenTogether.nickname().ifBlank { account?.name.orEmpty() }
                 },
                 initialMusixmatchKey = AppSettings.musixmatchApiKey.collectAsStateWithLifecycle().value,
+                initialServerUrl = AppSettings.personalServerUrl.collectAsStateWithLifecycle().value,
                 initialThemeMode = AppSettings.themeMode.collectAsStateWithLifecycle().value,
                 initialAppFont = AppSettings.appFont.collectAsStateWithLifecycle().value,
                 initialLiquidGlass = AppSettings.liquidGlass.collectAsStateWithLifecycle().value,
@@ -5981,6 +5992,7 @@ private fun KinaaviApp(
                 onLiquidGlassChanged = AppSettings::setLiquidGlass,
                 onNameChosen = ListenTogether::setNickname,
                 onMusixmatchKeySaved = AppSettings::setMusixmatchApiKey,
+                onServerUrlChosen = AppSettings::setPersonalServerUrl,
                 onSignIn = { webSession = WebSessionMode.SIGN_IN },
                 onFinish = AppSettings::setOnboardingComplete,
             )
@@ -6341,45 +6353,7 @@ private fun KinaaviApp(
             )
         }
 
-        // ---- Discord sign-in (full screen WebView) ----
-        if (showDiscordLogin) {
-            BackHandler { showDiscordLogin = false }
-            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                Column(Modifier.fillMaxSize()) {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .statusBarsPadding()
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        IconButton(onClick = { showDiscordLogin = false }) {
-                            Icon(
-                                Icons.Rounded.Close,
-                                contentDescription = stringResource(R.string.close),
-                                tint = MaterialTheme.colorScheme.onBackground,
-                            )
-                        }
-                        Text(
-                            "Sign in to Discord",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onBackground,
-                        )
-                    }
-                    DiscordLoginScreen(
-                        onTokenCaptured = { token ->
-                            AppSettings.setDiscordToken(token)
-                            showDiscordLogin = false
-                        },
-                    )
-                }
-            }
-        }
-
         // ---- Spotify sign-in (full screen WebView) ----
-        // Out here with Discord's rather than on the Spotify page itself: see
-        // SpotifyLoginScreen for what the blurred content tree does to a WebView.
-        if (showSpotifyLogin) {
             BackHandler { showSpotifyLogin = false }
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 Column(Modifier.fillMaxSize()) {
@@ -6462,14 +6436,6 @@ private fun KinaaviApp(
             BackHandler { showSpotifyCanvasAuth = false }
             SpotifyCanvasAuthScreen(
                 onNavigateUp = { showSpotifyCanvasAuth = false }
-            )
-        }
-
-        discordDialog?.let { which ->
-            DiscordDialogHost(
-                which = which,
-                hazeState = hazeState,
-                onDismiss = { discordDialog = null },
             )
         }
 
@@ -6601,7 +6567,7 @@ private fun KinaaviApp(
                 // A download can be asked for from the player or from either
                 // menu, and each is a window of its own over this one. Drawn
                 // here, the alert opened behind whichever it was.
-                inOwnWindow = playerRaised || songActions != null || browseActions != null,
+                inOwnWindow = (showNowPlaying && playerSong != null) || songActions != null || browseActions != null,
             )
         }
 

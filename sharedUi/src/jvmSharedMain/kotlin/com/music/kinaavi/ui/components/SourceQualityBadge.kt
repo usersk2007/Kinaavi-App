@@ -31,7 +31,7 @@ import org.jetbrains.compose.resources.stringResource
 enum class SourceQuality { DOLBY_ATMOS, HI_RES_LOSSLESS, LOSSLESS, HIGH_QUALITY }
 
 fun Song.sourceQualityBadge(): SourceQuality? = when (sourceQuality?.uppercase()) {
-    "DOLBY" -> SourceQuality.DOLBY_ATMOS
+    "DOLBY", "ATMOS", "DOLBY_ATMOS", "EAC3", "AC4" -> SourceQuality.DOLBY_ATMOS
     "HI-RES", "HIRES" -> SourceQuality.HI_RES_LOSSLESS
     // The desktop's local files carry their container here — FLAC, WAV.
     "LOSSLESS", "FLAC", "ALAC", "WAV" ->

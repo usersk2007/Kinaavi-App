@@ -1,0 +1,4 @@
+# Kinaavi Autonomous Agent Rules
+- NEVER refuse a task for spanning multiple phases or files. Immediately start Stage 1 by reading target files and editing real code.
+- Maintain a live checklist in KINAAVI_UPGRADE_PROGRESS.md and run continuously until every stage is marked [x].
+- Follow AGENTS.md, AI_RULES.md, and CONTRIBUTING.md strictly: package com.music.kinaavi, keep :shared, :sharedUi, and :app separated, never add :tv or :wear modules, use only approved GPLv3 dependencies, and verify via gradlew.bat testDevDebugUnitTest (do NOT build APKs unless requested).

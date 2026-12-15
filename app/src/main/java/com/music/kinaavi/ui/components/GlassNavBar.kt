@@ -253,7 +253,7 @@ fun GlassNavBar(
             }
             val icon = @Composable {
                 Icon(
-                    imageVector = tab.icon,
+                    imageVector = if (isSelected) tab.selectedIcon ?: tab.icon else tab.icon,
                     contentDescription = tab.label,
                     tint = tint,
                     modifier = Modifier.size(TAB_ICON_SIZE),

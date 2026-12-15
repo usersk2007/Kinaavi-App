@@ -330,12 +330,18 @@ internal fun relativeLuminance(argb: Int): Float {
  */
 internal fun topBandScrimAlpha(artworkLuminance: Float?): Float {
     val luminance = artworkLuminance?.coerceIn(0f, 1f) ?: 0f
-    return PLAYER_STATUS_SCRIM_MIN_ALPHA +
-        (PLAYER_STATUS_SCRIM_MAX_ALPHA - PLAYER_STATUS_SCRIM_MIN_ALPHA) * luminance
+    val required = (1f + 0.05f) / ON_ART_TARGET_RATIO - 0.05f
+    val alpha = if (luminance <= required || luminance <= 0f) {
+        PLAYER_STATUS_SCRIM_MIN_ALPHA
+    } else {
+        1f - required / luminance
+    }
+    return alpha.coerceIn(PLAYER_STATUS_SCRIM_MIN_ALPHA, PLAYER_STATUS_SCRIM_MAX_ALPHA)
 }
 
 private const val PLAYER_STATUS_SCRIM_MIN_ALPHA = 0.16f
-private const val PLAYER_STATUS_SCRIM_MAX_ALPHA = 0.65f
+private const val PLAYER_STATUS_SCRIM_MAX_ALPHA = 0.92f
+private const val ON_ART_TARGET_RATIO = 7f
 
 /** How much of the artwork's foot the player's title block can sit on. */
 private const val BOTTOM_BAND = 0.22f
@@ -384,7 +390,7 @@ internal fun adaptiveOnArtColors(bottomLuminance: Float?): AdaptiveOnArtColors {
 
 /**
  * Bottom scrim colour/alpha that guarantees the chosen on-art text clears a
- * 4.5:1 contrast ratio against the blended band: black scrim behind white
+ * 7:1 contrast ratio against the blended band: black scrim behind white
  * text, white scrim behind ink text, with a floor so the title always sits
  * on a separated surface. Blending black at alpha `a` scales luminance by
  * `1 - a`; blending white lifts it toward 1 by the same proportion.
@@ -392,18 +398,16 @@ internal fun adaptiveOnArtColors(bottomLuminance: Float?): AdaptiveOnArtColors {
 internal fun adaptiveBottomScrimAlpha(bottomLuminance: Float?, useLightText: Boolean): Float {
     val bg = (bottomLuminance ?: 0.04f).coerceIn(0f, 1f)
     val required = if (useLightText) {
-        // (1 + .05) / (L + .05) >= 4.5  =>  L <= 0.1833
-        (1f + 0.05f) / 4.5f - 0.05f
+        (1f + 0.05f) / ON_ART_TARGET_RATIO - 0.05f
     } else {
-        // (L + .05) / (inkL + .05) >= 4.5  =>  L >= 4.5 * (inkL + .05) - .05
-        4.5f * (relativeLuminance(OnArtInk.toArgb()) + 0.05f) - 0.05f
+        ON_ART_TARGET_RATIO * (relativeLuminance(OnArtInk.toArgb()) + 0.05f) - 0.05f
     }
     val alpha = if (useLightText) {
         if (bg <= required) 0f else 1f - required / bg
     } else {
         if (bg >= required) 0f else (required - bg) / (1f - bg)
     }
-    return alpha.coerceIn(0.30f, 0.78f)
+    return alpha.coerceIn(0.30f, 0.92f)
 }
 
 internal fun adaptiveBottomScrimColor(useLightText: Boolean): Color =

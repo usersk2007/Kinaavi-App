@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.core.os.bundleOf
@@ -37,6 +38,7 @@ import com.music.kinaavi.data.sources.SourceKind
 import com.music.kinaavi.data.sources.SourceRegistry
 import com.music.kinaavi.data.sources.SourceResolver
 import com.music.kinaavi.data.sources.TrackMatcher
+import com.music.kinaavi.data.settings.AppSettings
 import com.music.kinaavi.download.Downloads
 import com.music.kinaavi.ui.rememberIsForeground
 import kotlinx.coroutines.Dispatchers
@@ -549,12 +551,13 @@ fun rememberPlayerState(controller: MediaController?): PlayerState {
     // Nothing is lost by stopping: `sync` above runs on the controller's own
     // events, and the first thing that happens on the way back is a fresh read.
     val foreground = rememberIsForeground()
-    LaunchedEffect(controller, state.isPlaying, foreground) {
+    val syncedLyricsEnabled by AppSettings.syncedLyrics.collectAsStateWithLifecycle()
+    LaunchedEffect(controller, state.isPlaying, foreground, syncedLyricsEnabled) {
         while (controller != null && state.isPlaying && foreground) {
             position.report(controller.currentPosition.coerceAtLeast(0L), isPlaying = controller.isPlaying)
             val duration = controller.duration.coerceAtLeast(0L)
             if (duration != state.durationMs) state = state.copy(durationMs = duration)
-            delay(500)
+            delay(if (syncedLyricsEnabled) 100 else 500)
         }
     }
     return state

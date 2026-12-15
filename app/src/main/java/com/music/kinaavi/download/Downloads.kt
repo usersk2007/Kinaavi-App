@@ -1,3 +1,5 @@
+@file:OptIn(androidx.media3.common.util.UnstableApi::class)
+
 package com.music.kinaavi.download
 
 import android.content.Context
@@ -50,6 +52,13 @@ sealed interface DownloadState {
     data class Running(val fraction: Float) : DownloadState
 
     data class Failed(val reason: String) : DownloadState
+}
+
+/** What kind of download this is. */
+enum class DownloadType(val label: String) {
+    AUDIO("Audio"),
+    VIDEO("Video"),
+    AUDIO_FROM_VIDEO("Audio from video"),
 }
 
 /**
@@ -130,7 +139,21 @@ object Downloads {
     val collections: StateFlow<Map<String, SavedCollection>> = _collections.asStateFlow()
 
     /** Waiting, in the order asked for. Guarded by [lock]. */
-    private val pending = LinkedHashMap<String, Song>()
+    /**
+     * One queued download, with everything [DownloadService] needs to run it
+     * as asked. The queue used to carry only the song, so a video request
+     * silently became an audio download when a worker picked it up.
+     */
+    internal data class PendingDownload(
+        val song: Song,
+        val downloadType: DownloadType = DownloadType.AUDIO,
+        val videoQuality: VideoDownloader.VideoQuality? = null,
+        val videoFormat: VideoDownloader.VideoFormat? = null,
+        val audioFormat: FormatConverter.AudioFormat? = null,
+        val audioQuality: FormatConverter.QualityPreset? = null,
+    )
+
+    private val pending = LinkedHashMap<String, PendingDownload>()
 
     private val lock = Any()
 
@@ -198,7 +221,7 @@ object Downloads {
         }
         synchronized(lock) {
             if (id in pending || id in running) return
-            pending[id] = song
+            pending[id] = PendingDownload(song)
         }
         _active.update { it + (id to DownloadState.Queued) }
         DownloadSession.queued(song, from)
@@ -217,16 +240,85 @@ object Downloads {
     }
 
     /**
-     * Tracks asked for from the Cached songs folder, which are saved from the
-     * cache's own complete copy when it holds one — see [AudioCache.completeCopyOf].
+     * Queue a video download for [song].
      *
-     * Kept apart from every other download on purpose. Anywhere else the
-     * listener is asking for the Download quality setting, which can be a
-     * lossless file a source holds; from the folder they are asking for the
-     * song they already have, and taking that copy is instant and works
-     * offline. Any download still falls back to the cache when the network
-     * route fails — see [prepare].
+     * @param videoQuality The target video quality (resolution)
+     * @param containerFormat The target container format
+     * @param from What release this was asked for as part of
      */
+    fun enqueueVideo(
+        context: Context,
+        song: Song,
+        videoQuality: VideoDownloader.VideoQuality = VideoDownloader.VideoQuality.HIGH,
+        containerFormat: VideoDownloader.VideoFormat = VideoDownloader.VideoFormat.MP4,
+        from: String? = null,
+    ) {
+        val id = song.videoId
+        if (!AppSettings.downloadsAllowedNow) {
+            val inFlight = _active.value[id]
+            if (inFlight !is DownloadState.Queued && inFlight !is DownloadState.Running) {
+                DownloadSession.queued(song, from)
+                fail(id, WIFI_ONLY_REFUSAL)
+            }
+            return
+        }
+        synchronized(lock) {
+            if (id in pending || id in running) return
+            pending[id] = PendingDownload(song, DownloadType.VIDEO, videoQuality, containerFormat)
+        }
+        _active.update { it + (id to DownloadState.Queued) }
+        DownloadSession.queued(song, from)
+
+        val app = context.applicationContext
+        runCatching {
+            ContextCompat.startForegroundService(app, Intent(app, DownloadService::class.java))
+        }.onFailure {
+            Log.w(TAG, "could not start the download service: ${it.message}")
+            synchronized(lock) { pending.remove(id) }
+            fail(id, "Downloads can't start right now")
+        }
+    }
+
+    /**
+     * Queue an audio-from-video download (extract audio track from video).
+     *
+     * @param audioFormat The target audio format
+     * @param quality The target audio quality
+     * @param from What release this was asked for as part of
+     */
+    fun enqueueAudioFromVideo(
+        context: Context,
+        song: Song,
+        audioFormat: FormatConverter.AudioFormat = FormatConverter.AudioFormat.AAC,
+        quality: FormatConverter.QualityPreset = FormatConverter.QualityPreset.HIGH,
+        from: String? = null,
+    ) {
+        val id = song.videoId
+        if (!AppSettings.downloadsAllowedNow) {
+            val inFlight = _active.value[id]
+            if (inFlight !is DownloadState.Queued && inFlight !is DownloadState.Running) {
+                DownloadSession.queued(song, from)
+                fail(id, WIFI_ONLY_REFUSAL)
+            }
+            return
+        }
+        synchronized(lock) {
+            if (id in pending || id in running) return
+            pending[id] = PendingDownload(song, DownloadType.AUDIO_FROM_VIDEO, audioFormat = audioFormat, audioQuality = quality)
+        }
+        _active.update { it + (id to DownloadState.Queued) }
+        DownloadSession.queued(song, from)
+
+        val app = context.applicationContext
+        runCatching {
+            ContextCompat.startForegroundService(app, Intent(app, DownloadService::class.java))
+        }.onFailure {
+            Log.w(TAG, "could not start the download service: ${it.message}")
+            synchronized(lock) { pending.remove(id) }
+            fail(id, "Downloads can't start right now")
+        }
+    }
+
     private val fromCache = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
     /** Marks [videoIds] as wanted from the song cache; see [fromCache]. Call before [enqueue]. */
@@ -888,7 +980,7 @@ object Downloads {
      * instant where a track is in neither the queue nor the running slot and a
      * [cancel] for it would quietly do nothing.
      */
-    internal fun takeNext(): Song? = synchronized(lock) {
+    internal fun takeNext(): PendingDownload? = synchronized(lock) {
         val entry = pending.entries.firstOrNull() ?: return null
         pending.remove(entry.key)
         running[entry.key] = null
@@ -949,7 +1041,15 @@ object Downloads {
      * shared between them but the two state flows, and both are written through
      * atomic updates for exactly that reason.
      */
-    internal suspend fun run(context: Context, song: Song) = withContext(Dispatchers.IO) {
+    internal suspend fun run(
+        context: Context,
+        song: Song,
+        downloadType: DownloadType = DownloadType.AUDIO,
+        videoQuality: VideoDownloader.VideoQuality? = null,
+        videoFormat: VideoDownloader.VideoFormat? = null,
+        audioFormat: FormatConverter.AudioFormat? = null,
+        audioQuality: FormatConverter.QualityPreset? = null,
+    ) = withContext(Dispatchers.IO) {
         val id = song.videoId
         // Set before the lookup, not after it. Resolving where a lossless track
         // comes from is the long part of a download, and leaving the row on
@@ -959,7 +1059,15 @@ object Downloads {
         DownloadSession.running(id, 0f)
 
         try {
-            val plan = prepare(context, song)
+            val plan = prepare(
+                context = context,
+                song = song,
+                downloadType = downloadType,
+                videoQuality = videoQuality,
+                videoFormat = videoFormat,
+                audioFormat = audioFormat,
+                audioQuality = audioQuality,
+            )
             // The manager is showing the row that was tapped, which for a music
             // video is the wrong title and the wrong cover for the file actually
             // being written. Corrected here rather than left to disagree with
@@ -996,11 +1104,28 @@ object Downloads {
      * running for a track that is still queued — or for one that gets cancelled
      * before its turn — and a preparation is not a download.
      */
-    internal suspend fun prepare(context: Context, song: Song): Prepared = withContext(Dispatchers.IO) {
+    internal suspend fun prepare(
+        context: Context,
+        song: Song,
+        downloadType: DownloadType = DownloadType.AUDIO,
+        videoQuality: VideoDownloader.VideoQuality? = null,
+        videoFormat: VideoDownloader.VideoFormat? = null,
+        audioFormat: FormatConverter.AudioFormat? = null,
+        audioQuality: FormatConverter.QualityPreset? = null,
+    ): Prepared = withContext(Dispatchers.IO) {
         // Downloads preserve the exact item the listener picked. Catalogue
         // matching is a manual playback action and must not silently change a
         // download or its filename.
         val track = song
+
+        return@withContext when (downloadType) {
+            DownloadType.AUDIO -> prepareAudio(context, track)
+            DownloadType.VIDEO -> prepareVideo(context, track, videoQuality ?: VideoDownloader.VideoQuality.HIGH, videoFormat ?: VideoDownloader.VideoFormat.MP4)
+            DownloadType.AUDIO_FROM_VIDEO -> prepareAudioFromVideo(context, track, audioFormat ?: FormatConverter.AudioFormat.AAC, audioQuality ?: FormatConverter.QualityPreset.HIGH)
+        }
+    }
+
+    private suspend fun prepareAudio(context: Context, track: Song): Prepared = withContext(Dispatchers.IO) {
         // Read once, here, for the whole of this track. Both routes below
         // and the re-resolve inside [Downloader.fetch] have to agree on
         // which rung they are fetching, and re-reading the setting per call
@@ -1024,15 +1149,15 @@ object Downloads {
         LOSSLESS_EXTENSIONS.firstNotNullOfOrNull { extension ->
             DownloadStore.existing(context, DownloadStore.fileNameFor(track, extension))
         }?.let { uri ->
-            return@withContext Prepared(song.videoId, track, route = null, alreadyAt = uri)
+            return@withContext Prepared(track.videoId, track, route = null, alreadyAt = uri)
         }
 
         // Asked for from the Cached songs folder: the copy already on disk is
         // the answer, if it is whole. See [fromCache].
-        if (fromCache.remove(song.videoId)) {
-            AudioCache.completeCopyOf(song.videoId)?.let(::cachedRoute)?.let { route ->
-                Log.d(TAG, "downloading ${song.videoId} from the song cache as .${route.extension}")
-                return@withContext Prepared(song.videoId, track, route = route, alreadyAt = null)
+        if (fromCache.remove(track.videoId)) {
+            AudioCache.completeCopyOf(track.videoId)?.let(::cachedRoute)?.let { route ->
+                Log.d(TAG, "downloading ${track.videoId} from the song cache as .${route.extension}")
+                return@withContext Prepared(track.videoId, track, route = route, alreadyAt = null)
             }
         }
         val route = try {
@@ -1042,12 +1167,248 @@ object Downloads {
         } catch (e: Exception) {
             // No connection, or nothing would resolve. A complete copy in the
             // song cache is still the song, and better saved than refused.
-            AudioCache.completeCopyOf(song.videoId)?.let(::cachedRoute)
-                ?.also { Log.w(TAG, "${song.videoId} could not be fetched (${e.message}); saving the cached copy") }
+            AudioCache.completeCopyOf(track.videoId)?.let(::cachedRoute)
+                ?.also { Log.w(TAG, "${track.videoId} could not be fetched (${e.message}); saving the cached copy") }
                 ?: throw e
         }
-        Log.d(TAG, "downloading ${song.videoId} as .${route.extension} (${route.describe}, ${quality.label})")
-        Prepared(song.videoId, track, route = route, alreadyAt = null)
+        Log.d(TAG, "downloading ${track.videoId} as .${route.extension} (${route.describe}, ${quality.label})")
+        Prepared(track.videoId, track, route = route, alreadyAt = null)
+    }
+
+    private suspend fun prepareVideo(
+        context: Context,
+        track: Song,
+        videoQuality: VideoDownloader.VideoQuality,
+        videoFormat: VideoDownloader.VideoFormat,
+    ): Prepared = withContext(Dispatchers.IO) {
+        // For video downloads, we use VideoDownloader to extract streams from YouTube
+        val extractResult = VideoDownloader.extractVideoStreams(track.videoId)
+
+        // Try progressive first (single file with audio+video)
+        val progressiveStream = VideoDownloader.pickProgressiveStream(
+            extractResult.progressive,
+            videoQuality,
+            videoFormat,
+        )
+
+        if (progressiveStream != null) {
+            val bitrateKbps = progressiveStream.bitrate / 1000
+            val route = Route(
+                extension = videoFormat.extension,
+                mimeType = videoFormat.mimeType,
+                describe = "YouTube progressive ${progressiveStream.height ?: 0}p ${bitrateKbps}kbps",
+                downloadFormat = "YouTube ${progressiveStream.height ?: 0}p",
+                taggable = false, // Video files don't carry audio tags the same way
+                write = { sink, onProgress ->
+                    VideoDownloader.downloadProgressive(progressiveStream, sink, onProgress)
+                },
+            )
+            Log.d(TAG, "downloading video ${track.videoId} as .${videoFormat.extension} progressive (${route.describe})")
+            return@withContext Prepared(
+                videoId = track.videoId,
+                track = track,
+                route = route,
+                alreadyAt = null,
+                downloadType = DownloadType.VIDEO,
+                videoQuality = videoQuality,
+                videoFormat = videoFormat,
+            )
+        }
+
+        // Fall back to adaptive (separate audio/video streams, requires merging)
+        val adaptivePair = VideoDownloader.pickAdaptivePair(
+            extractResult.adaptiveVideo,
+            extractResult.adaptiveAudio,
+            videoQuality,
+            videoFormat,
+        )
+
+        if (adaptivePair != null) {
+            if (videoFormat != VideoDownloader.VideoFormat.MP4) {
+                error("Adaptive ${videoQuality.label} combining needs MP4 merging on this build. Choose MP4, or a lower quality with a single-file stream.")
+            }
+            val (videoStream, audioStream) = adaptivePair
+            val route = Route(
+                extension = videoFormat.extension,
+                mimeType = videoFormat.mimeType,
+                describe = "YouTube adaptive ${videoStream.height ?: 0}p + ${audioStream.averageBitrate}kbps audio (merged MP4)",
+                downloadFormat = "YouTube ${videoStream.height ?: 0}p adaptive",
+                taggable = false,
+                write = { sink, onProgress ->
+                    fun report(fraction: Float) {
+                        onProgress((fraction.coerceIn(0f, 1f) * 1_000_000f).toLong(), 1_000_000L)
+                    }
+                    val dir = File(context.cacheDir, "adaptive-merge").apply { mkdirs() }
+                    val videoFile = File(dir, "${track.videoId}-video.tmp")
+                    val audioFile = File(dir, "${track.videoId}-audio.tmp")
+                    var mergedFile: File? = null
+                    try {
+                        videoFile.outputStream().use { tmp ->
+                            VideoDownloader.downloadAdaptiveVideo(videoStream, tmp) { written, total ->
+                                if (total > 0L) report(written.toFloat() / total * 0.45f)
+                            }
+                        }
+                        audioFile.outputStream().use { tmp ->
+                            VideoDownloader.downloadAdaptiveAudio(audioStream, tmp) { written, total ->
+                                if (total > 0L) report(0.45f + written.toFloat() / total * 0.45f)
+                            }
+                        }
+                        report(0.9f)
+                        val merged = FormatConverter.mergeAudioVideo(
+                            context,
+                            Uri.fromFile(videoFile),
+                            Uri.fromFile(audioFile),
+                            FormatConverter.VideoFormat.MP4,
+                        )
+                        when (merged) {
+                            is FormatConverter.ConversionResult.Success -> {
+                                mergedFile = File(merged.outputPath)
+                                mergedFile.inputStream().use { input ->
+                                    val buffer = ByteArray(64 * 1024)
+                                    val total = mergedFile.length().coerceAtLeast(1L)
+                                    var copied = 0L
+                                    while (true) {
+                                        val read = input.read(buffer)
+                                        if (read < 0) break
+                                        sink.write(buffer, 0, read)
+                                        copied += read
+                                        report(0.9f + copied.toFloat() / total * 0.1f)
+                                    }
+                                }
+                            }
+                            is FormatConverter.ConversionResult.Failure ->
+                                error("Combining the audio and video streams failed: ${merged.error}")
+                        }
+                        report(1f)
+                    } finally {
+                        videoFile.delete()
+                        audioFile.delete()
+                        mergedFile?.delete()
+                    }
+                },
+            )
+            Log.d(TAG, "downloading adaptive video ${track.videoId} at ${videoQuality.label} (audio merged)")
+            return@withContext Prepared(
+                videoId = track.videoId,
+                track = track,
+                route = route,
+                alreadyAt = null,
+                downloadType = DownloadType.VIDEO,
+                videoQuality = videoQuality,
+                videoFormat = videoFormat,
+            )
+        }
+
+        error("No suitable video stream found for ${track.videoId} at ${videoQuality.label}")
+    }
+
+    private suspend fun prepareAudioFromVideo(
+        context: Context,
+        track: Song,
+        audioFormat: FormatConverter.AudioFormat,
+        audioQuality: FormatConverter.QualityPreset,
+    ): Prepared = withContext(Dispatchers.IO) {
+        // Extract audio from video - download best audio stream from YouTube
+        val extractResult = VideoDownloader.extractVideoStreams(track.videoId)
+
+        // Prefer adaptive audio streams (audio-only), fall back to progressive (audio+video)
+        val bestAdaptiveAudio = extractResult.adaptiveAudio.maxByOrNull { it.averageBitrate }
+        val bestProgressive = extractResult.progressive.maxByOrNull { it.bitrate }
+
+        val (bestAudio, audioBitrateKbps) = when {
+            bestAdaptiveAudio != null -> bestAdaptiveAudio to (bestAdaptiveAudio.averageBitrate)
+            bestProgressive != null -> bestProgressive to (bestProgressive.bitrate / 1000)
+            else -> error("No audio stream found for ${track.videoId}")
+        }
+
+        // The downloaded bytes must match the file's name: AAC is produced by
+        // a real transcode below, and an Opus source can be kept as Opus
+        // untouched. Everything else (FLAC/MP3/OGG/WAV) would need FFmpeg
+        // encoders this build does not ship, so it refuses up front instead
+        // of saving one format's bytes under another's extension.
+        val sourceIsOpus = bestAudio.format?.mimeType?.contains("opus", ignoreCase = true) == true
+        val passthroughOpus =
+            audioFormat == FormatConverter.AudioFormat.OPUS && sourceIsOpus
+        if (!audioFormat.media3Supported && !passthroughOpus) {
+            error("${audioFormat.label} audio extraction needs FFmpeg on this build. Use AAC instead.")
+        }
+
+        val route = Route(
+            extension = if (passthroughOpus) "opus" else audioFormat.extension,
+            mimeType = if (passthroughOpus) "audio/opus" else audioFormat.mimeType,
+            describe = "YouTube audio ${audioBitrateKbps}kbps -> ${audioFormat.label}",
+            downloadFormat = "YouTube audio -> ${audioFormat.label}",
+            taggable = true,
+            write = { sink, onProgress ->
+                fun report(fraction: Float) {
+                    onProgress((fraction.coerceIn(0f, 1f) * 1_000_000f).toLong(), 1_000_000L)
+                }
+                fun copyWithProgress(source: File, fromFraction: Float, toFraction: Float) {
+                    source.inputStream().use { input ->
+                        val buffer = ByteArray(64 * 1024)
+                        val total = source.length().coerceAtLeast(1L)
+                        var copied = 0L
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read < 0) break
+                            sink.write(buffer, 0, read)
+                            copied += read
+                            report(fromFraction + copied.toFloat() / total * (toFraction - fromFraction))
+                        }
+                    }
+                }
+                val dir = File(context.cacheDir, "audio-extract").apply { mkdirs() }
+                val sourceFile = File(dir, "${track.videoId}-source.tmp")
+                var convertedFile: File? = null
+                try {
+                    sourceFile.outputStream().use { tmp ->
+                        when (bestAudio) {
+                            is org.schabi.newpipe.extractor.stream.AudioStream ->
+                                VideoDownloader.downloadAdaptiveAudio(bestAudio, tmp) { written, total ->
+                                    if (total > 0L) report(written.toFloat() / total * 0.5f)
+                                }
+                            is org.schabi.newpipe.extractor.stream.VideoStream ->
+                                VideoDownloader.downloadProgressive(bestAudio, tmp) { written, total ->
+                                    if (total > 0L) report(written.toFloat() / total * 0.5f)
+                                }
+                        }
+                    }
+                    report(0.5f)
+                    if (passthroughOpus) {
+                        copyWithProgress(sourceFile, 0.5f, 1f)
+                    } else {
+                        val converted = FormatConverter.extractAudio(
+                            context,
+                            Uri.fromFile(sourceFile),
+                            audioFormat,
+                            audioQuality,
+                        )
+                        when (converted) {
+                            is FormatConverter.ConversionResult.Success -> {
+                                convertedFile = File(converted.outputPath)
+                                copyWithProgress(convertedFile, 0.5f, 1f)
+                            }
+                            is FormatConverter.ConversionResult.Failure ->
+                                error("Extracting ${audioFormat.label} audio failed: ${converted.error}")
+                        }
+                    }
+                    report(1f)
+                } finally {
+                    sourceFile.delete()
+                    convertedFile?.delete()
+                }
+            },
+        )
+        Log.d(TAG, "downloading audio from video ${track.videoId} as .${if (passthroughOpus) "opus" else audioFormat.extension} (${route.describe})")
+        return@withContext Prepared(
+            videoId = track.videoId,
+            track = track,
+            route = route,
+            alreadyAt = null,
+            downloadType = DownloadType.AUDIO_FROM_VIDEO,
+            audioFormat = audioFormat,
+            audioQuality = audioQuality,
+        )
     }
 
     /**
@@ -1066,6 +1427,16 @@ object Downloads {
         val route: Route?,
         /** A file already in Music that is this download, if there is one. */
         val alreadyAt: Uri?,
+        /** What kind of download this is. */
+        val downloadType: DownloadType = DownloadType.AUDIO,
+        /** Video quality for video downloads. */
+        val videoQuality: VideoDownloader.VideoQuality? = null,
+        /** Video container format for video downloads. */
+        val videoFormat: VideoDownloader.VideoFormat? = null,
+        /** Audio format for audio-from-video downloads. */
+        val audioFormat: FormatConverter.AudioFormat? = null,
+        /** Audio quality for audio-from-video downloads. */
+        val audioQuality: FormatConverter.QualityPreset? = null,
     )
 
     /**
@@ -1109,7 +1480,8 @@ object Downloads {
                 // download it was only meant to decorate.
                 // HLS has no tag container, but its private offline package has
                 // sidecars for exactly the same lyrics and full-resolution cover.
-                if (route.taggable && (route.offlineHls != null || MediaTagger.carriesTags(route.extension))) {
+                val shouldTag = route.taggable && (route.offlineHls != null || MediaTagger.carriesTags(route.extension))
+                if (shouldTag) {
                     lyrics = async { LyricsTag.forTrack(track) }
                     artwork = async { MediaTagger.artworkFor(context, track) }
                 }
@@ -1168,18 +1540,49 @@ object Downloads {
                         DownloadSession.running(id, fraction)
                     }
                 }
-                val words = lyrics?.await()
-                val cover = artwork?.await()
-                // Publish only after metadata is part of the file. This keeps
-                // concurrent album workers from exposing untagged tracks.
-                MediaTagger.embed(context, destination.tagUri, track, route.extension, words, cover)
-                val artworkUri = MediaTagger.persistArtwork(context, track.thumbnailUrl, cover)
-                val savedUri = destination.commit()
-                pending = null
-                remember(song, track, savedUri, route.downloadFormat, artworkUri)
-                DownloadSession.done(id)
-                clear(id)
-                Log.d(TAG, "saved $name")
+
+                // Handle post-download processing based on download type
+                when (plan.downloadType) {
+                    DownloadType.AUDIO -> {
+                        val words = lyrics?.await()
+                        val cover = artwork?.await()
+                        // Publish only after metadata is part of the file. This keeps
+                        // concurrent album workers from exposing untagged tracks.
+                        MediaTagger.embed(context, destination.tagUri, track, route.extension, words, cover)
+                        val artworkUri = MediaTagger.persistArtwork(context, track.thumbnailUrl, cover)
+                        val savedUri = destination.commit()
+                        pending = null
+                        remember(song, track, savedUri, route.downloadFormat, artworkUri)
+                        DownloadSession.done(id)
+                        clear(id)
+                        Log.d(TAG, "saved $name")
+                    }
+                    DownloadType.VIDEO -> {
+                        // Video downloads don't get audio tags, but we can save artwork as sidecar
+                        val cover = artwork?.await()
+                        val artworkUri = MediaTagger.persistArtwork(context, track.thumbnailUrl, cover)
+                        val savedUri = destination.commit()
+                        pending = null
+                        remember(song, track, savedUri, route.downloadFormat, artworkUri)
+                        DownloadSession.done(id)
+                        clear(id)
+                        Log.d(TAG, "saved video $name")
+                    }
+                    DownloadType.AUDIO_FROM_VIDEO -> {
+                        val words = lyrics?.await()
+                        val cover = artwork?.await()
+                        // For audio-from-video, we may need to convert format after download
+                        // The route already writes in the target format (via FormatConverter.AudioFormat)
+                        MediaTagger.embed(context, destination.tagUri, track, route.extension, words, cover)
+                        val artworkUri = MediaTagger.persistArtwork(context, track.thumbnailUrl, cover)
+                        val savedUri = destination.commit()
+                        pending = null
+                        remember(song, track, savedUri, route.downloadFormat, artworkUri)
+                        DownloadSession.done(id)
+                        clear(id)
+                        Log.d(TAG, "saved audio from video $name")
+                    }
+                }
             }
         } catch (e: Throwable) {
             pending?.abort()

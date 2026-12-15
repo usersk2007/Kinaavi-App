@@ -49,6 +49,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -66,6 +67,8 @@ import kotlin.math.roundToInt
 data class BottomTab(
     val label: String,
     val icon: ImageVector,
+    /** Filled glyph shown while selected — iOS tabs switch symbol weight on selection. */
+    val selectedIcon: ImageVector? = null,
 )
 
 /**
@@ -83,7 +86,7 @@ internal val PILL_INSET = 4.dp
  * The tab bar's margin at either side of the screen: Apple's is 19pt, wider
  * than the page's own [BAR_GUTTER].
  */
-internal val NAV_BAR_GUTTER = 19.dp
+internal val NAV_BAR_GUTTER = 16.dp
 
 /**
  * How far above [floatingBarInsets] the bar sits: on a gesture inset of 15dp
@@ -248,18 +251,8 @@ fun FloatingBottomBar(
         lastHapticTab = selectedIndex
     }
 
-    val dockShape = RoundedCornerShape(
-        topStart = 28.dp,
-        topEnd = 28.dp,
-        bottomStart = 18.dp,
-        bottomEnd = 18.dp,
-    )
-    val activeIndicatorShape = RoundedCornerShape(
-        topStart = 20.dp,
-        topEnd = 20.dp,
-        bottomStart = 14.dp,
-        bottomEnd = 14.dp,
-    )
+    val dockShape = RoundedCornerShape(26.dp)
+    val activeIndicatorShape = RoundedCornerShape(18.dp)
 
     Box(
         modifier = modifier
@@ -456,7 +449,7 @@ private fun BottomBarItem(
                 .background(MaterialTheme.colorScheme.primary),
         )
         Icon(
-            imageVector = tab.icon,
+            imageVector = if (selected) tab.selectedIcon ?: tab.icon else tab.icon,
             contentDescription = tab.label,
             tint = tint,
             modifier = Modifier
@@ -469,7 +462,9 @@ private fun BottomBarItem(
         Spacer(Modifier.height(TAB_ICON_LABEL_GAP))
         Text(
             text = tab.label,
-            style = tabLabelStyle(),
+            style = tabLabelStyle().copy(
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            ),
             color = tint,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

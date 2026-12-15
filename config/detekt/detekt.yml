@@ -1,0 +1,171 @@
+# Detekt configuration for Kinaavi (detekt 1.23.6).
+# Only keys that exist in 1.23.6 belong here — the config validator fails the
+# build on renamed/2.x-only rules. Everything not listed uses the bundled
+# default config (buildUponDefaultConfig = true in app/build.gradle.kts).
+# Existing findings live in baseline.xml; regenerate with :app:detektBaseline.
+
+build:
+  maxIssues: 0
+
+comments:
+  active: true
+
+complexity:
+  active: true
+  ComplexCondition:
+    threshold: 4
+  ComplexInterface:
+    threshold: 10
+  CyclomaticComplexMethod:
+    threshold: 40
+    ignoreSingleWhenExpression: true
+    ignoreSimpleWhenEntries: true
+  LongMethod:
+    threshold: 60
+  LongParameterList:
+    functionThreshold: 6
+    constructorThreshold: 6
+    ignoreDataClasses: true
+    ignoreAnnotated: ["Composable", "Preview"]
+  NestedBlockDepth:
+    threshold: 4
+  StringLiteralDuplication:
+    threshold: 3
+    ignoreAnnotation: true
+  TooManyFunctions:
+    thresholdInFiles: 20
+    thresholdInClasses: 15
+    thresholdInInterfaces: 15
+    thresholdInObjects: 15
+    thresholdInEnums: 15
+    ignoreDeprecated: false
+    ignorePrivate: false
+
+coroutines:
+  active: true
+
+empty-blocks:
+  active: true
+  EmptyCatchBlock:
+    active: true
+    allowedExceptionNameRegex: "^(ignored|expected|_)$"
+  EmptyDoWhileBlock:
+    active: true
+  EmptyElseBlock:
+    active: true
+  EmptyFinallyBlock:
+    active: true
+  EmptyIfBlock:
+    active: true
+  EmptyInitBlock:
+    active: true
+  EmptyTryBlock:
+    active: true
+
+exceptions:
+  active: true
+  ExceptionRaisedInUnexpectedLocation:
+    active: false
+  NotImplementedDeclaration:
+    active: true
+  TooGenericExceptionCaught:
+    active: true
+  ThrowingExceptionFromFinally:
+    active: true
+  ThrowingExceptionsWithoutMessageOrCause:
+    active: true
+  ThrowingNewInstanceOfSameException:
+    active: true
+
+naming:
+  active: true
+  ClassNaming:
+    active: true
+  FunctionNaming:
+    active: true
+  VariableNaming:
+    active: true
+  MemberNameEqualsClassName:
+    active: true
+  ObjectPropertyNaming:
+    active: true
+  PackageNaming:
+    active: true
+
+performance:
+  active: true
+  ArrayPrimitive:
+    active: true
+  SpreadOperator:
+    active: true
+
+style:
+  active: true
+  CollapsibleIfStatements:
+    active: true
+  DataClassContainsFunctions:
+    active: false
+  DestructuringDeclarationWithTooManyEntries:
+    active: true
+  EqualsNullCall:
+    active: true
+  ExplicitCollectionElementAccessMethod:
+    active: true
+  ExplicitItLambdaParameter:
+    active: true
+  FunctionOnlyReturningConstant:
+    active: false
+  MagicNumber:
+    active: true
+    ignoreNumbers: ["-1", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "12", "16", "24", "32", "64", "128", "256", "512", "1024", "2048", "4096"]
+    ignorePropertyDeclaration: true
+    ignoreLocalVariableDeclaration: true
+    ignoreConstantDeclaration: true
+    ignoreCompanionObjectPropertyDeclaration: true
+    ignoreAnnotation: true
+    ignoreNamedArgument: true
+    ignoreEnums: true
+  BracesOnIfStatements:
+    active: true
+  MaxLineLength:
+    active: false  # Handled by ktlint
+  MayBeConst:
+    active: true
+  NestedClassesVisibility:
+    active: true
+  NewLineAtEndOfFile:
+    active: true
+  OptionalAbstractKeyword:
+    active: true
+  OptionalUnit:
+    active: true
+  BracesOnWhenStatements:
+    active: true
+  RedundantExplicitType:
+    active: true
+  ReturnCount:
+    active: true
+    max: 6
+    excludedFunctions: ["equals", "hashCode", "toString", "onCreate", "onCreateView", "onViewCreated", "onStart", "onResume", "onPause", "onStop", "onDestroy"]
+  SafeCast:
+    active: true
+  SpacingBetweenPackageAndImports:
+    active: true
+  ThrowsCount:
+    active: false
+  UnnecessaryAnnotationUseSiteTarget:
+    active: true
+  UnnecessaryApply:
+    active: true
+  UnnecessaryInheritance:
+    active: true
+  UnnecessaryLet:
+    active: true
+  UnnecessaryParentheses:
+    active: true
+  UntilInsteadOfRangeTo:
+    active: true
+  UtilityClassWithPublicConstructor:
+    active: true
+  WildcardImport:
+    active: true

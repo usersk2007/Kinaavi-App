@@ -69,6 +69,7 @@ fun ExploreScreen(
     modifier: Modifier = Modifier,
     /** The big "Explore" heading; the desktop's pages carry none. */
     showTitle: Boolean = true,
+    onCuratedClick: ((com.music.kinaavi.ui.components.CuratedCatalogGroup) -> Unit)? = null,
 ) {
     PullToRefresh(
         refreshing = refreshing,
@@ -106,6 +107,12 @@ fun ExploreScreen(
                         MessageState(state.message, actionLabel = stringResource(Res.string.retry), onAction = onRetry)
                     }
                     is UiState.Success -> {
+                        item(key = "kinaavi_curated_catalog") {
+                            com.music.kinaavi.ui.components.CuratedCatalogRow(
+                                onGroupClick = { group -> onCuratedClick?.invoke(group) },
+                                modifier = Modifier.padding(bottom = 14.dp),
+                            )
+                        }
                         // Moods and genres read as one grid; the server's
                         // grouping only decides the order.
                         val rows = state.data.flatMap(MoodGenreSection::items)
@@ -197,7 +204,7 @@ fun MoodGenreSleeve(
                 AsyncImage(
                     model = artwork,
                     contentDescription = null,
-                    contentScale = ContentScale.Crop,
+                    contentScale = ContentScale.Fit,
                     colorFilter = tone.duotone,
                     modifier = Modifier.fillMaxSize(),
                 )

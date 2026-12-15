@@ -83,6 +83,35 @@ object PodcastClient {
         "Stories & Kuku" to "IN",
     )
 
+    /**
+     * Top Spotify shows whose public RSS edition is the exact same catalogue
+     * Spotify carries — following the feed keeps Kinaavi synced episode-for-
+     * episode (same titles, same audio enclosures) with no sign-in required.
+     * Every feed below was verified live (RSS 200 with playable enclosures).
+     * Signed-in Spotify users additionally get their own library via
+     * [com.music.kinaavi.data.spotify.SpotifyLibrary].
+     */
+    private data class CuratedSpotifyFeed(val slug: String, val title: String, val author: String, val feedUrl: String)
+
+    private val SPOTIFY_CURATED_FEEDS = listOf(
+        CuratedSpotifyFeed("doac", "The Diary Of A CEO with Steven Bartlett", "DOAC", "https://rss2.flightcast.com/xmsftuzjjykcmqwolaqn6mdn"),
+        CuratedSpotifyFeed("huberman", "Huberman Lab", "Scicomm Media", "https://feeds.megaphone.fm/hubermanlab"),
+        CuratedSpotifyFeed("modernwisdom", "Modern Wisdom", "Chris Williamson", "https://feeds.megaphone.fm/modernwisdom"),
+        CuratedSpotifyFeed("lexfridman", "Lex Fridman Podcast", "Lex Fridman", "https://lexfridman.com/feed/podcast/"),
+        CuratedSpotifyFeed("lennys", "Lenny's Podcast", "Lenny Rachitsky", "https://api.substack.com/feed/podcast/10845.rss"),
+    )
+
+    /** The curated Spotify shows, registered for episode playback lookups. */
+    fun curatedSpotifyShows(): List<PodcastShow> = SPOTIFY_CURATED_FEEDS.map { feed ->
+        PodcastShow(
+            id = "podcast_spotcur_${feed.slug}",
+            title = feed.title,
+            author = "${feed.author} · Spotify",
+            feedUrl = feed.feedUrl,
+            artworkUrl = null,
+        ).also { showRegistry[it.id] = it }
+    }
+
     private val LANGUAGE_ISO_MAP = mapOf(
         "Tamil" to "ta",
         "English" to "en",
@@ -410,8 +439,8 @@ object PodcastClient {
             else -> language
         }
         coroutineScope {
-            val piTrendingDef = async { trendingPodcastIndex(langIso = langIso, max = 35) }
-            val piSearchDef = async { searchPodcastIndex(effectiveLang, max = 35, requiredLangIso = langIso) }
+            val piTrendingDef = async { trendingPodcastIndex(langIso = langIso, max = 100) }
+            val piSearchDef = async { searchPodcastIndex(effectiveLang, max = 60, requiredLangIso = langIso) }
             val queries = listOf(
                 effectiveLang,
                 "$effectiveLang podcast",
@@ -420,9 +449,9 @@ object PodcastClient {
             val itunesDef = queries.map { q ->
                 async {
                     val encoded = URLEncoder.encode(q, "UTF-8")
-                    val c = fetchItunesShows("https://itunes.apple.com/search?term=$encoded&country=$country&media=podcast&entity=podcast&limit=30")
+                    val c = fetchItunesShows("https://itunes.apple.com/search?term=$encoded&country=$country&media=podcast&entity=podcast&limit=100")
                     val u = if (country != "US") {
-                        fetchItunesShows("https://itunes.apple.com/search?term=$encoded&country=US&media=podcast&entity=podcast&limit=20")
+                        fetchItunesShows("https://itunes.apple.com/search?term=$encoded&country=US&media=podcast&entity=podcast&limit=100")
                     } else emptyList()
                     c + u
                 }
@@ -454,11 +483,14 @@ object PodcastClient {
                 }
             val mergedRssShows = (piTrending + piSearch + itunesAndFyyd)
                 .distinctBy { normalizeTitle(it.title) }
-                .take(80)
+                .take(250)
             val spotifyLangShows = spotifyDef.await()
             val audiobooks = audiobooksDef.await()
 
             buildList {
+                if (language.equals("English", ignoreCase = true)) {
+                    add(HomeShelf(title = "Top Spotify Podcasts (Synced)", items = curatedSpotifyShows().map(::toShelfItem)))
+                }
                 if (spotifyLangShows.isNotEmpty()) {
                     add(HomeShelf(title = "$language Spotify Podcasts (${spotifyLangShows.size})", items = spotifyLangShows.map(::toShelfItem)))
                 }
@@ -491,10 +523,14 @@ object PodcastClient {
             val spotifyEpsDef = async {
                 runCatching { SpotifyLibrary.savedEpisodes() }.getOrDefault(emptyList())
             }
-            val piTamilDef = async { trendingPodcastIndex(langIso = "ta", max = 30) }
-            val piTamilSearchDef = async { searchPodcastIndex("tamil podcast", max = 25, requiredLangIso = "ta") }
-            val piTrendingDef = async { trendingPodcastIndex(langIso = null, max = 35) }
-            val itunesTamilDef = async { searchItunesPodcasts("tamil podcast", limit = 25) }
+            val piTamilDef = async { trendingPodcastIndex(langIso = "ta", max = 60) }
+            val piTamilSearchDef = async { searchPodcastIndex("tamil podcast", max = 40, requiredLangIso = "ta") }
+            val piTrendingDef = async { trendingPodcastIndex(langIso = null, max = 100) }
+            val itunesTamilDef = async { searchItunesPodcasts("tamil podcast", limit = 50) }
+            // Global directory: trending charts per language, merged and
+            // deduped. The shelf title carries the real merged count.
+            val directoryLangs = listOf("en", "hi", "ta", "ml", "te", "kn", "bn", "es", "fr", "de", "ar", "ja", "ko", "zh", "ur")
+            val directoryDefs = directoryLangs.map { iso -> async { trendingPodcastIndex(langIso = iso, max = 100) } }
 
             val spotifyShows = spotifyShowsDef.await()
             val spotifyEps = spotifyEpsDef.await().mapNotNull { ep ->
@@ -514,25 +550,38 @@ object PodcastClient {
             }
             val tamilShows = (piTamilDef.await() + piTamilSearchDef.await() + itunesTamilDef.await())
                 .distinctBy { normalizeTitle(it.title) }
-                .take(36)
+                .take(100)
             val trendingShows = piTrendingDef.await()
                 .filterNot { show -> tamilShows.any { normalizeTitle(it.title) == normalizeTitle(show.title) } }
                 .distinctBy { normalizeTitle(it.title) }
-                .take(36)
+                .take(100)
+            val seenTitles = (tamilShows + trendingShows).map { normalizeTitle(it.title) }.toSet()
+            val directoryShows = directoryDefs.awaitAll().flatten()
+                .filterNot { normalizeTitle(it.title) in seenTitles }
+                .distinctBy { normalizeTitle(it.title) }
 
             buildList {
                 if (savedShelf != null) add(savedShelf)
-                if (spotifyShows.isNotEmpty()) {
-                    add(HomeShelf(title = "Your Spotify Podcasts", items = spotifyShows.map(::toShelfItem)))
+                // Top Spotify shows synced via their public RSS editions —
+                // playable immediately, and identical picks to Spotify itself.
+                val curated = curatedSpotifyShows()
+                add(HomeShelf(title = "Top Spotify Podcasts (Synced)", items = curated.map(::toShelfItem)))
+                val curatedTitles = curated.map { normalizeTitle(it.title) }.toSet()
+                val personalSpotifyShows = spotifyShows.filterNot { normalizeTitle(it.title) in curatedTitles }
+                if (personalSpotifyShows.isNotEmpty()) {
+                    add(HomeShelf(title = "Your Spotify Podcasts", items = personalSpotifyShows.map(::toShelfItem)))
                 }
                 if (spotifyEps.isNotEmpty()) {
                     add(HomeShelf(title = "Your Spotify Podcast Episodes", items = spotifyEps))
                 }
                 if (tamilShows.isNotEmpty()) {
-                    add(HomeShelf(title = "Tamil Podcasts & Stories", items = tamilShows.map(::toShelfItem)))
+                    add(HomeShelf(title = "Tamil Podcasts & Stories (${tamilShows.size})", items = tamilShows.map(::toShelfItem)))
                 }
                 if (trendingShows.isNotEmpty()) {
-                    add(HomeShelf(title = "Global Trending Podcasts", items = trendingShows.map(::toShelfItem)))
+                    add(HomeShelf(title = "Global Trending Podcasts (${trendingShows.size})", items = trendingShows.map(::toShelfItem)))
+                }
+                if (directoryShows.isNotEmpty()) {
+                    add(HomeShelf(title = "Global Podcast Directory (${directoryShows.size})", items = directoryShows.map(::toShelfItem)))
                 }
             }
         }

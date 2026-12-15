@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -64,6 +65,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Cached
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Storage
 import com.music.kinaavi.ui.icons.KinaaviIcons
@@ -82,6 +85,7 @@ import com.music.kinaavi.data.model.artworkAt
 import com.music.kinaavi.ui.components.MessageState
 import com.music.kinaavi.ui.components.PAGE_GUTTER
 import com.music.kinaavi.ui.components.RowMoreButton
+import com.music.kinaavi.ui.components.HomeHeroStack
 import com.music.kinaavi.ui.components.PullToRefresh
 import com.music.kinaavi.ui.components.SHELF_CARD_WIDTH
 import com.music.kinaavi.ui.components.VideoThumbnails
@@ -162,6 +166,10 @@ fun HomeScreen(
     replayYear: ReplayYearBadge? = null,
     /** Seasonal month-end Monthly Replay card beside Top Picks, or null outside month-end. */
     onOpenMonthlyReplay: (() -> Unit)? = null,
+    /** Opens the home appearance controls (accent, font, text size), or null for none. */
+    onOpenAppearance: (() -> Unit)? = null,
+    /** Opens Search from the header's search button, or null for none. */
+    onOpenSearch: (() -> Unit)? = null,
 ) {
     // Top Picks' pictures and motion wait for the feed — see LocalArtworkImages.
     val feedReady = state !is UiState.Loading
@@ -194,7 +202,7 @@ fun HomeScreen(
             },
         ) {
             if (title != null) {
-                item { HomeTitle(title, replayYear) }
+                item { HomeTitle(title, replayYear, onOpenAppearance = onOpenAppearance, onOpenSearch = onOpenSearch) }
             }
             if (!signedIn && onSignIn != null) {
                 item {
@@ -220,6 +228,28 @@ fun HomeScreen(
                 is UiState.Success -> {
                     if (recentlyPlayedLoading) {
                         recentlyPlayedSkeleton()
+                    }
+                    val heroSpotlight = state.data.asSequence()
+                        .flatMap { it.items.asSequence() }
+                        .firstOrNull { it.thumbnailUrl != null && !it.isVideo }
+                    if (heroSpotlight != null) {
+                        item(key = "kinaavi_home_heroes") {
+                            val heroNewRelease = state.data.firstOrNull {
+                                it.title.contains("new", ignoreCase = true)
+                            }?.items?.firstOrNull() ?: state.data.getOrNull(1)?.items?.firstOrNull()
+                            val heroDeepCut = state.data.lastOrNull()?.items?.lastOrNull { it.thumbnailUrl != null }
+                            val tasteDetail = currentSong?.artist?.takeIf { it.isNotBlank() }
+                                ?: state.data.firstOrNull { it.items.isNotEmpty() }?.items?.firstOrNull()?.subtitle.orEmpty()
+                            HomeHeroStack(
+                                spotlight = heroSpotlight,
+                                newRelease = heroNewRelease,
+                                deepCut = heroDeepCut,
+                                tastePulseDetail = tasteDetail,
+                                onItemClick = { heroItem -> onItemClick(heroItem, "") },
+                                onOpenCapsule = { onOpenMonthlyReplay?.invoke() },
+                                modifier = Modifier.padding(bottom = 18.dp),
+                            )
+                        }
                     }
                     itemsIndexedShelves(
                         shelves = state.data,
@@ -483,10 +513,12 @@ fun CompactTrackRow(
  * system font scale.
  */
 @Composable
-private fun HomeTitle(
+internal fun HomeTitle(
     title: String,
     replayYear: ReplayYearBadge? = null,
     modifier: Modifier = Modifier,
+    onOpenAppearance: (() -> Unit)? = null,
+    onOpenSearch: (() -> Unit)? = null,
 ) {
     Row(
         modifier = modifier
@@ -510,6 +542,45 @@ private fun HomeTitle(
             color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.weight(1f),
         )
+        // iOS-style header actions: Search first, then Settings, each a rich
+        // filled circle so both read clearly at a glance.
+        if (onOpenSearch != null) {
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                    .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f), CircleShape)
+                    .clickable { onOpenSearch() },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Rounded.Search,
+                    contentDescription = "Search",
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+        }
+        if (onOpenAppearance != null) {
+            Spacer(Modifier.width(if (onOpenSearch != null) 10.dp else 0.dp))
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                    .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f), CircleShape)
+                    .clickable { onOpenAppearance() },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Rounded.Settings,
+                    contentDescription = "Settings",
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+        }
         if (replayYear != null) {
             Spacer(Modifier.width(10.dp))
             ReplayYearButton(replayYear, height = 34.dp)
@@ -896,12 +967,7 @@ fun VideoShelfCard(
     subtitleColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     placeholderColor: Color = MaterialTheme.colorScheme.surfaceVariant,
 ) {
-    val frameShape = RoundedCornerShape(
-        topStart = 24.dp,
-        topEnd = 8.dp,
-        bottomStart = 8.dp,
-        bottomEnd = 24.dp,
-    )
+    val frameShape = RoundedCornerShape(20.dp)
     Column(
         modifier = modifier
             .clip(frameShape)
@@ -911,12 +977,7 @@ fun VideoShelfCard(
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .contextClick(onLongPress),
     ) {
-        val videoShape = RoundedCornerShape(
-            topStart = 18.dp,
-            topEnd = 6.dp,
-            bottomStart = 6.dp,
-            bottomEnd = 18.dp,
-        )
+        val videoShape = RoundedCornerShape(14.dp)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1091,12 +1152,7 @@ internal fun ShelfCard(
     isCurrent: Boolean = false,
     isPlaying: Boolean = false,
 ) {
-    val frameShape = RoundedCornerShape(
-        topStart = 24.dp,
-        topEnd = 8.dp,
-        bottomStart = 8.dp,
-        bottomEnd = 24.dp,
-    )
+    val frameShape = RoundedCornerShape(20.dp)
     Column(
         modifier = modifier
             .clip(frameShape)
@@ -1133,12 +1189,7 @@ internal fun ShelfCard(
                 icon = Icons.Rounded.Storage,
             )
             else -> {
-                val cardShape = RoundedCornerShape(
-                    topStart = 18.dp,
-                    topEnd = 6.dp,
-                    bottomStart = 6.dp,
-                    bottomEnd = 18.dp,
-                )
+                val cardShape = RoundedCornerShape(14.dp)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1187,7 +1238,7 @@ internal fun ShelfCard(
             }
             Text(
                 text = item.title,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

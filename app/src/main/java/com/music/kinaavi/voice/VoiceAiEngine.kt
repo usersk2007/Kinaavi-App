@@ -53,6 +53,7 @@ data class AiVoicePreset(
     val label: String,
     val pitch: Float,
     val rate: Float,
+    val isFemale: Boolean = false,
 )
 
 data class AiTtsVoiceInfo(
@@ -88,15 +89,19 @@ interface VoiceCommandExecutor {
 object VoiceAiEngine : TextToSpeech.OnInitListener {
 
     val VOICE_PRESETS: List<AiVoicePreset> = listOf(
-        AiVoicePreset("aria_warm", "Aria · Warm Natural", pitch = 1.06f, rate = 0.98f),
+        AiVoicePreset("aria_warm", "Aria · Warm Natural", pitch = 1.06f, rate = 0.98f, isFemale = true),
         AiVoicePreset("kavi_clear", "Kavi · Regional Crisp", pitch = 1.02f, rate = 1.00f),
         AiVoicePreset("dev_deep", "Dev · Deep Studio", pitch = 0.80f, rate = 0.94f),
-        AiVoicePreset("meera_calm", "Meera · Velvet Calm", pitch = 0.94f, rate = 0.88f),
+        AiVoicePreset("meera_calm", "Meera · Velvet Calm", pitch = 0.94f, rate = 0.88f, isFemale = true),
         AiVoicePreset("leo_bright", "Surya · Natural Male", pitch = 0.92f, rate = 1.02f),
-        AiVoicePreset("nora_airy", "Nora · Soft Lyricist", pitch = 1.14f, rate = 0.92f),
+        AiVoicePreset("nora_airy", "Nora · Soft Lyricist", pitch = 1.14f, rate = 0.92f, isFemale = true),
         AiVoicePreset("arjun_crisp", "Arjun · Confident", pitch = 0.86f, rate = 1.02f),
-        AiVoicePreset("nova_studio", "Nova · Studio Neutral", pitch = 1.00f, rate = 1.00f),
+        AiVoicePreset("nova_studio", "Nova · Studio Neutral", pitch = 1.00f, rate = 1.00f, isFemale = true),
     )
+
+    fun femalePresets(): List<AiVoicePreset> = VOICE_PRESETS.filter { it.isFemale }
+
+    fun malePresets(): List<AiVoicePreset> = VOICE_PRESETS.filter { !it.isFemale }
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -684,6 +689,8 @@ object VoiceAiEngine : TextToSpeech.OnInitListener {
         "ja" to Locale("ja", "JP"),
         "ko" to Locale("ko", "KR"),
         "ar" to Locale("ar", "SA"),
+        "tcy" to Locale("tcy", "IN"),
+        "tod" to Locale("ta", "IN"),
     )
 
     private val STT_LOCALE_MAP = mapOf(
@@ -704,6 +711,8 @@ object VoiceAiEngine : TextToSpeech.OnInitListener {
         "ja" to "ja-JP",
         "ko" to "ko-KR",
         "ar" to "ar-SA",
+        "tcy" to "tcy-IN",
+        "tod" to "ta-IN",
     )
 
     private fun ttsLocaleFor(code: String): Locale = TTS_LOCALE_MAP[code] ?: Locale.getDefault()

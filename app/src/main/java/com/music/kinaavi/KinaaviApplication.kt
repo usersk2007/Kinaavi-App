@@ -87,8 +87,8 @@ class KinaaviApplication : Application(), SingletonImageLoader.Factory, Configur
             // this stops Media3 composing the lines it would have handed it.
             androidx.media3.common.util.Log.setLogLevel(androidx.media3.common.util.Log.LOG_LEVEL_OFF)
             // java.util.logging reaches logcat without android.util.Log, through
-            // the handler Android installs on its root logger — the Discord
-            // gateway's connection chatter went out that way.
+            // the handler Android installs on its root logger — background
+            // connection chatter went out that way.
             java.util.logging.LogManager.getLogManager().reset()
             java.util.logging.Logger.getLogger("").level = java.util.logging.Level.OFF
         }
@@ -105,6 +105,10 @@ class KinaaviApplication : Application(), SingletonImageLoader.Factory, Configur
         }
         com.music.kinaavi.data.radio.PodcastClient.initStorage(filesDir)
         com.music.kinaavi.data.radio.IptvClient.initStorage(filesDir)
+        com.music.kinaavi.data.vault.OfflineVault(filesDir)
+        com.music.kinaavi.notification.KinaaviCustomNotificationManager.createChannels(this)
+        com.music.kinaavi.ui.replay.ReplayUnlockScheduler.schedule(this)
+        com.music.kinaavi.ui.replay.ReplayUnlockScheduler.maybeNotifyOnLaunch(this)
         // The per-app language picker, which YouTube Music's `hl` follows.
         // Full tag (zh-Hant / zh-Hans preserved); Innertube maps to hl/gl.
         Innertube.appLanguage = { AppCompatDelegate.getApplicationLocales().get(0)?.toLanguageTag() }

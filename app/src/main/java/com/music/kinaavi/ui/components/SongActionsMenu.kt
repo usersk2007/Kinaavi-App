@@ -68,6 +68,15 @@ import com.music.kinaavi.data.model.artworkAt
 import com.music.kinaavi.data.webdav.WebDavUploads
 import com.music.kinaavi.download.DownloadState
 import com.music.kinaavi.download.Downloads
+import com.music.kinaavi.download.FormatConverter
+import com.music.kinaavi.download.VideoDownloader
+import com.music.kinaavi.download.UniversalDownloadPlanner
+import com.music.kinaavi.data.download.DownloadTarget
+import com.music.kinaavi.data.download.UniversalDownloadRequest
+import com.music.kinaavi.data.download.UniversalVideoFormat
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.TextButton
 import com.music.kinaavi.playback.SleepTimer
 import com.music.kinaavi.data.settings.AppSettings
 import com.music.kinaavi.ui.components.thumbnailBorder
@@ -192,10 +201,14 @@ fun SongActionsMenu(
     fromQueue: Boolean = false,
 ) {
     var showingSongInfo by remember(song.videoId) { mutableStateOf(false) }
+    var showingVideoDownload by remember(song.videoId) { mutableStateOf(false) }
+    var showingAudioFromVideo by remember(song.videoId) { mutableStateOf(false) }
     var pickingSleepTimer by remember { mutableStateOf(false) }
     var pickingCoverArtMode by remember { mutableStateOf(false) }
     // A menu has no pages to swap, so Song Info opens as a dialog.
     if (showingSongInfo) SongInfoDialog(song) { showingSongInfo = false }
+    if (showingVideoDownload) VideoDownloadDialog(song) { showingVideoDownload = false }
+    if (showingAudioFromVideo) AudioFromVideoDialog(song) { showingAudioFromVideo = false }
     // Neutral rather than the sleeve's colours: the panel floats over the page
     // or the player, and an accent pitched against the artwork's tint is not
     // guaranteed to read against the panel.
@@ -342,6 +355,18 @@ fun SongActionsMenu(
             )
         }
         DownloadRow(song, palette, isOffline, onDownload)
+        if (!isOffline) {
+            ActionRow(
+                icon = SfIcons.Download,
+                label = stringResource(R.string.download_video),
+                accent = palette.accent,
+            ) { showingVideoDownload = true }
+            ActionRow(
+                icon = SfIcons.Downloaded,
+                label = stringResource(R.string.download_audio_from_video),
+                accent = palette.accent,
+            ) { showingAudioFromVideo = true }
+        }
         onRemoveFromCache?.let {
             ActionRow(
                 icon = SfIcons.Trash,
@@ -1059,5 +1084,158 @@ internal fun SheetHeading(text: String) {
         style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(start = 22.dp, end = 22.dp, top = 16.dp, bottom = 4.dp),
+    )
+}
+
+/**
+ * Picks a quality and container for a video download of this track. The
+ * choices go straight to [Downloads.enqueueVideo]; the queue carries them
+ * through to the worker, so what is picked here is what is fetched.
+ */
+@Composable
+private fun VideoDownloadDialog(song: Song, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    var quality by remember(song.videoId) { mutableStateOf(VideoDownloader.VideoQuality.HIGH) }
+    var format by remember(song.videoId) { mutableStateOf(VideoDownloader.VideoFormat.MP4) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.download_video)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = stringResource(R.string.download_video_quality),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+                VideoDownloader.VideoQuality.entries.forEach { option ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { quality = option }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = quality == option, onClick = { quality = option })
+                        Text(option.label, modifier = Modifier.padding(start = 8.dp))
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = stringResource(R.string.download_container_format),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+                val supportedFormats = VideoDownloader.VideoFormat.entries.filter { option ->
+                    UniversalDownloadPlanner.planFor(
+                        UniversalDownloadRequest(
+                            target = DownloadTarget.VIDEO,
+                            videoFormat = when (option) {
+                                VideoDownloader.VideoFormat.MP4 -> UniversalVideoFormat.MP4
+                                VideoDownloader.VideoFormat.WEBM -> UniversalVideoFormat.WEBM
+                                VideoDownloader.VideoFormat.MKV -> UniversalVideoFormat.MKV
+                            },
+                        ),
+                        "mp4",
+                    ).strategy != UniversalDownloadPlanner.Strategy.UNSUPPORTED
+                }
+                supportedFormats.forEach { option ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { format = option }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = format == option, onClick = { format = option })
+                        Text(option.label, modifier = Modifier.padding(start = 8.dp))
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = stringResource(R.string.download_video_note),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    Downloads.enqueueVideo(context, song, quality, format)
+                    onDismiss()
+                },
+            ) { Text(stringResource(R.string.download)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+        },
+    )
+}
+
+/**
+ * Picks a format and quality for taking just the audio out of this track's
+ * video. AAC is transcoded for real; Opus is kept as-is when the source
+ * stream already is Opus (the download refuses clearly otherwise).
+ */
+@Composable
+private fun AudioFromVideoDialog(song: Song, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    var format by remember(song.videoId) { mutableStateOf(FormatConverter.AudioFormat.AAC) }
+    var quality by remember(song.videoId) { mutableStateOf(FormatConverter.QualityPreset.HIGH) }
+    val formats = listOf(FormatConverter.AudioFormat.AAC, FormatConverter.AudioFormat.OPUS)
+    val qualities = listOf(
+        FormatConverter.QualityPreset.LOW,
+        FormatConverter.QualityPreset.MEDIUM,
+        FormatConverter.QualityPreset.HIGH,
+        FormatConverter.QualityPreset.ORIGINAL,
+    )
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.download_audio_from_video)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = stringResource(R.string.download_audio_format),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+                formats.forEach { option ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { format = option }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = format == option, onClick = { format = option })
+                        Text(option.label, modifier = Modifier.padding(start = 8.dp))
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = stringResource(R.string.download_audio_quality),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+                qualities.forEach { option ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { quality = option }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = quality == option, onClick = { quality = option })
+                        Text(option.label, modifier = Modifier.padding(start = 8.dp))
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    Downloads.enqueueAudioFromVideo(context, song, format, quality)
+                    onDismiss()
+                },
+            ) { Text(stringResource(R.string.download)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+        },
     )
 }

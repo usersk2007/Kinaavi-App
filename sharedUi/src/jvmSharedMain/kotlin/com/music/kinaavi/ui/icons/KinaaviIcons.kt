@@ -861,4 +861,152 @@ object KinaaviIcons {
     private const val AIRPLAY_INSET = AIRPLAY_TRIANGLE_STROKE / 2f
     private const val AIRPLAY_WIDTH = 25.9668f + AIRPLAY_INSET * 2f
     private const val AIRPLAY_HEIGHT = 25.6348f + AIRPLAY_INSET * 2f
+
+    val Podcast: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "bc_podcast", defaultWidth = 24.dp, defaultHeight = 24.dp,
+            viewportWidth = 24f, viewportHeight = 24f,
+        ).apply {
+            path(
+                stroke = stroke, strokeLineWidth = STROKE,
+                strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(9.2f, 5.2f)
+                quadTo(3.8f, 12f, 9.2f, 18.8f)
+                moveTo(14.8f, 5.2f)
+                quadTo(20.2f, 12f, 14.8f, 18.8f)
+                moveTo(10.7f, 8.1f)
+                quadTo(8.4f, 12f, 10.7f, 15.9f)
+                moveTo(13.3f, 8.1f)
+                quadTo(15.6f, 12f, 13.3f, 15.9f)
+            }
+            path(fill = stroke) {
+                moveTo(13.8f, 12f)
+                arcToRelative(1.8f, 1.8f, 0f, true, true, -3.6f, 0f)
+                arcToRelative(1.8f, 1.8f, 0f, true, true, 3.6f, 0f)
+                close()
+            }
+        }.build()
+    }
+
+    val ServerStack: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "bc_server_stack", defaultWidth = 24.dp, defaultHeight = 24.dp,
+            viewportWidth = 24f, viewportHeight = 24f,
+        ).apply {
+            path(
+                stroke = stroke, strokeLineWidth = STROKE,
+                strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round,
+            ) {
+                for (top in listOf(4f, 13f)) {
+                    moveTo(6.5f, top)
+                    lineTo(17.5f, top)
+                    quadTo(20f, top, 20f, top + 2.5f)
+                    lineTo(20f, top + 4.5f)
+                    quadTo(20f, top + 7f, 17.5f, top + 7f)
+                    lineTo(6.5f, top + 7f)
+                    quadTo(4f, top + 7f, 4f, top + 4.5f)
+                    lineTo(4f, top + 2.5f)
+                    quadTo(4f, top, 6.5f, top)
+                    close()
+                }
+            }
+            path(fill = stroke) {
+                for (y in listOf(7.5f, 16.5f)) {
+                    moveTo(y + 1.6f, y)
+                    arcToRelative(1.6f, 1.6f, 0f, true, true, -3.2f, 0f)
+                    arcToRelative(1.6f, 1.6f, 0f, true, true, 3.2f, 0f)
+                    close()
+                }
+            }
+        }.build()
+    }
+
+    val VaultShield: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "bc_vault_shield", defaultWidth = 24.dp, defaultHeight = 24.dp,
+            viewportWidth = 24f, viewportHeight = 24f,
+        ).apply {
+            path(
+                stroke = stroke, strokeLineWidth = STROKE,
+                strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(12f, 3f)
+                lineTo(19f, 5.4f)
+                quadTo(19.4f, 12f, 12f, 21f)
+                quadTo(4.6f, 12f, 5f, 5.4f)
+                close()
+                moveTo(8.7f, 11.9f)
+                lineTo(11f, 14.2f)
+                lineTo(15.5f, 9.4f)
+            }
+        }.build()
+    }
+
+    val BatchDownload: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "bc_batch_download", defaultWidth = 24.dp, defaultHeight = 24.dp,
+            viewportWidth = 24f, viewportHeight = 24f,
+        ).apply {
+            path(
+                stroke = stroke, strokeLineWidth = STROKE,
+                strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(12f, 3.5f)
+                lineTo(12f, 13.5f)
+                moveTo(7.8f, 9.8f)
+                lineTo(12f, 14f)
+                lineTo(16.2f, 9.8f)
+                moveTo(4f, 15.5f)
+                lineTo(4f, 18.5f)
+                quadTo(4f, 20.5f, 6f, 20.5f)
+                lineTo(18f, 20.5f)
+                quadTo(20f, 20.5f, 20f, 18.5f)
+                lineTo(20f, 15.5f)
+            }
+        }.build()
+    }
+
+    val PrismSparkle: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "bc_prism_sparkle", defaultWidth = 24.dp, defaultHeight = 24.dp,
+            viewportWidth = 24f, viewportHeight = 24f,
+        ).apply {
+            path(
+                stroke = stroke, strokeLineWidth = STROKE,
+                strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(12f, 3f)
+                quadTo(14.4f, 9.6f, 21f, 12f)
+                quadTo(14.4f, 14.4f, 12f, 21f)
+                quadTo(9.6f, 14.4f, 3f, 12f)
+                quadTo(9.6f, 9.6f, 12f, 3f)
+                close()
+            }
+        }.build()
+    }
+
+    val Globe: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "bc_globe", defaultWidth = 24.dp, defaultHeight = 24.dp,
+            viewportWidth = 24f, viewportHeight = 24f,
+        ).apply {
+            path(
+                stroke = stroke, strokeLineWidth = STROKE,
+                strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(21f, 12f)
+                arcToRelative(9f, 9f, 0f, true, true, -18f, 0f)
+                arcToRelative(9f, 9f, 0f, true, true, 18f, 0f)
+                close()
+                moveTo(12f, 3f)
+                quadTo(6.4f, 12f, 12f, 21f)
+                quadTo(17.6f, 12f, 12f, 3f)
+                moveTo(3.8f, 9.2f)
+                lineTo(20.2f, 9.2f)
+                moveTo(4.9f, 15f)
+                lineTo(19.1f, 15f)
+            }
+        }.build()
+    }
 }

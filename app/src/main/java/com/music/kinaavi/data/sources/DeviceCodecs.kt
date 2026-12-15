@@ -1,8 +1,13 @@
 package com.music.kinaavi.data.sources
 
+import android.content.Context
+import android.media.AudioDeviceInfo
+import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.MediaCodecList
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.mediacodec.MediaCodecUtil
+import com.lastwave.app.playback.FfmpegCompat
 import com.music.kinaavi.data.TrackLog
 import com.music.kinaavi.data.settings.AppSettings
 import com.music.kinaavi.playback.audio.bitperfect.BitPerfectOutput
@@ -75,7 +80,7 @@ object DeviceCodecs {
      * than taken from Media3's `MimeTypes`, so that everything outside
      * [media3Decoders] stays clear of the unstable API surface.
      */
-    private val DOLBY_MIMES = listOf("audio/eac3-joc", "audio/eac3")
+    private val DOLBY_MIMES = listOf("audio/eac3-joc", "audio/eac3", "audio/ac4")
 
     @Volatile
     private var probed: Boolean? = null
@@ -90,12 +95,37 @@ object DeviceCodecs {
     internal var forced: Boolean? = null
 
     /**
-     * Whether an E-AC-3 (JOC) stream would find a decoder on this device.
-     * With LastWave C++ audio engine and Media3 FFmpeg decoder integrated,
-     * software Dolby Atmos decoding is supported on all devices unconditionally.
+     * Whether an E-AC-3 (JOC) or AC-4 stream would find a decoder on this
+     * device: a platform decoder, or the vendored FFmpeg software decoder
+     * that decodes the object bed on every phone and hands it to the native
+     * spatializer.
      */
     val playsDolbyAtmos: Boolean
-        get() = forced ?: true
+        get() {
+            forced?.let { return it }
+            probed?.let { return it }
+            val value = probe() || ffmpegCanDecodeDolby()
+            probed = value
+            return value
+        }
+
+    private fun ffmpegCanDecodeDolby(): Boolean = FfmpegCompat.isUsable &&
+        DOLBY_MIMES.any { FfmpegCompat.supportsMime(it) }
+
+    fun passthroughSupported(context: Context): Boolean = runCatching {
+        val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val encodings = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+            .flatMap { it.encodings.toList() }
+        encodings.contains(AudioFormat.ENCODING_E_AC3_JOC) ||
+            encodings.contains(AudioFormat.ENCODING_AC4)
+    }.getOrDefault(false)
+
+    fun atmosRouting(context: Context, format: StreamFormat): AtmosRouting =
+        ForcedAtmosPolicy.routingFor(
+            format = format,
+            passthroughSupported = passthroughSupported(context),
+            bitPerfectOutputReady = BitPerfectOutput.ready.value,
+        )
 
     /**
      * Whether sources should be asked for Dolby Atmos: enabled when Atmos

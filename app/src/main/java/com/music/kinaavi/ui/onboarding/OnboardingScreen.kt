@@ -92,6 +92,7 @@ import com.music.kinaavi.ui.icons.AuroraIcons
 import com.music.kinaavi.ui.icons.KinaaviIcons
 import com.music.kinaavi.ui.player.MeshGradientBackground
 import com.music.kinaavi.ui.player.MESH_CYCLE_MILLIS
+import com.music.kinaavi.ui.components.QrCode
 import com.music.kinaavi.ui.player.MeshPalette
 import com.music.kinaavi.ui.player.WelcomeMeshPalettes
 import com.music.kinaavi.ui.player.cyclingMeshPalette
@@ -116,11 +117,30 @@ fun OnboardingScreen(
     initialThemeMode: ThemeMode = ThemeMode.DARK,
     initialAppFont: AppFont = AppFont.DEFAULT,
     initialLiquidGlass: Boolean = true,
+    initialNotificationStyle: Int = 0,
+    initialAudioOutput: Int = 0,
+    initialLyricsProvider: Int = 0,
+    initialDownloadQuality: Int = 0,
+    initialEqualizerPreset: Int = 0,
+    initialSleepTimerMinutes: Int = 0,
+    initialLanguage: String = "",
+    initialRegion: String = "",
+    initialServerUrl: String = "",
     /** Saves the party name. Called on Next, before the preferences page. */
     onNameChosen: (String) -> Unit,
     onThemeModeChosen: (ThemeMode) -> Unit = {},
     onAppFontChosen: (AppFont) -> Unit = {},
     onLiquidGlassChanged: (Boolean) -> Unit = {},
+    onNotificationStyleChosen: (Int) -> Unit = {},
+    onAudioOutputChosen: (Int) -> Unit = {},
+    onLyricsProviderChosen: (Int) -> Unit = {},
+    onDownloadQualityChosen: (Int) -> Unit = {},
+    onEqualizerPresetChosen: (Int) -> Unit = {},
+    onSleepTimerChanged: (Int) -> Unit = {},
+    onLanguageChanged: (String) -> Unit = {},
+    onRegionChanged: (String) -> Unit = {},
+    /** Saves the personal music server address entered on the Server Setup page. */
+    onServerUrlChosen: (String) -> Unit = {},
     /** Saves the listener's own personal Musixmatch developer API key. */
     onMusixmatchKeySaved: (String) -> Unit = {},
     /** Opens the Google sign-in. The caller finishes onboarding once it lands. */
@@ -135,6 +155,15 @@ fun OnboardingScreen(
     var pluginSetupStatus by rememberSaveable { mutableStateOf<String?>(null) }
     var pluginStatusGood by rememberSaveable { mutableStateOf(false) }
     var pluginSaving by remember { mutableStateOf(false) }
+    var notificationStyle by rememberSaveable { mutableStateOf(initialNotificationStyle) }
+    var audioOutput by rememberSaveable { mutableStateOf(initialAudioOutput) }
+    var lyricsProvider by rememberSaveable { mutableStateOf(initialLyricsProvider) }
+    var downloadQuality by rememberSaveable { mutableStateOf(initialDownloadQuality) }
+    var equalizerPreset by rememberSaveable { mutableStateOf(initialEqualizerPreset) }
+    var sleepTimerMinutes by rememberSaveable { mutableStateOf(initialSleepTimerMinutes) }
+    var language by rememberSaveable { mutableStateOf(initialLanguage) }
+    var region by rememberSaveable { mutableStateOf(initialRegion) }
+    var serverUrl by rememberSaveable { mutableStateOf(initialServerUrl) }
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
     val uriHandler = LocalUriHandler.current
@@ -142,8 +171,17 @@ fun OnboardingScreen(
     BackHandler(enabled = page > PAGE_NAME) {
         page = when (page) {
             PAGE_CONNECT -> PAGE_MUSIXMATCH
-            PAGE_MUSIXMATCH -> PAGE_PLUGINS
-            PAGE_PLUGINS -> PAGE_PREFS
+            PAGE_MUSIXMATCH -> PAGE_SERVER
+            PAGE_SERVER -> PAGE_REGION
+            PAGE_PLUGINS -> PAGE_AUDIO
+            PAGE_AUDIO -> PAGE_DOWNLOADS
+            PAGE_DOWNLOADS -> PAGE_LYRICS
+            PAGE_LYRICS -> PAGE_NOTIFICATIONS
+            PAGE_NOTIFICATIONS -> PAGE_EQUALIZER
+            PAGE_EQUALIZER -> PAGE_SLEEP_TIMER
+            PAGE_SLEEP_TIMER -> PAGE_LANGUAGE
+            PAGE_LANGUAGE -> PAGE_REGION
+            PAGE_REGION -> PAGE_LANGUAGE
             else -> PAGE_NAME
         }
     }
@@ -160,6 +198,15 @@ fun OnboardingScreen(
             PAGE_NAME -> WelcomeMeshPalettes
             PAGE_PREFS -> PrefsPalettes
             PAGE_PLUGINS -> PluginsPalettes
+            PAGE_AUDIO -> AudioPalettes
+            PAGE_DOWNLOADS -> DownloadPalettes
+            PAGE_LYRICS -> LyricsPalettes
+            PAGE_NOTIFICATIONS -> NotificationPalettes
+            PAGE_EQUALIZER -> EqualizerPalettes
+            PAGE_SLEEP_TIMER -> SleepPalettes
+            PAGE_LANGUAGE -> LanguagePalettes
+            PAGE_REGION -> RegionPalettes
+            PAGE_SERVER -> RegionPalettes
             PAGE_MUSIXMATCH -> MusixmatchPalettes
             else -> ConnectPalettes
         },
@@ -269,7 +316,7 @@ fun OnboardingScreen(
                             focusManager.clearFocus()
                             val url = customAddonUrl.trim()
                             if (url.isBlank()) {
-                                page = PAGE_MUSIXMATCH
+                                page = PAGE_AUDIO
                             } else if (!pluginSaving) {
                                 pluginSaving = true
                                 scope.launch {
@@ -318,7 +365,7 @@ fun OnboardingScreen(
                                                 found.label.ifBlank { "Custom Addon" },
                                                 health.detail,
                                             ).joinToString(" · ")
-                                            page = PAGE_MUSIXMATCH
+                                            page = PAGE_AUDIO
                                         }
                                         is SourceHealth.Rejected -> {
                                             pluginStatusGood = false
@@ -334,6 +381,87 @@ fun OnboardingScreen(
                         },
                         onSkipWithFree = {
                             focusManager.clearFocus()
+                            page = PAGE_AUDIO
+                        },
+                    )
+                    PAGE_AUDIO -> AudioOutputPage(
+                        audioOutput = audioOutput,
+                        onAudioOutputChange = { audioOutput = it; onAudioOutputChosen(it) },
+                        onBack = { page = PAGE_PLUGINS },
+                        onNext = {
+                            focusManager.clearFocus()
+                            page = PAGE_DOWNLOADS
+                        },
+                    )
+                    PAGE_DOWNLOADS -> DownloadQualityPage(
+                        downloadQuality = downloadQuality,
+                        onDownloadQualityChange = { downloadQuality = it; onDownloadQualityChosen(it) },
+                        onBack = { page = PAGE_AUDIO },
+                        onNext = {
+                            focusManager.clearFocus()
+                            page = PAGE_LYRICS
+                        },
+                    )
+                    PAGE_LYRICS -> LyricsProviderPage(
+                        lyricsProvider = lyricsProvider,
+                        onLyricsProviderChange = { lyricsProvider = it; onLyricsProviderChosen(it) },
+                        onBack = { page = PAGE_DOWNLOADS },
+                        onNext = {
+                            focusManager.clearFocus()
+                            page = PAGE_NOTIFICATIONS
+                        },
+                    )
+                    PAGE_NOTIFICATIONS -> NotificationStylePage(
+                        notificationStyle = notificationStyle,
+                        onNotificationStyleChange = { notificationStyle = it; onNotificationStyleChosen(it) },
+                        onBack = { page = PAGE_LYRICS },
+                        onNext = {
+                            focusManager.clearFocus()
+                            page = PAGE_EQUALIZER
+                        },
+                    )
+                    PAGE_EQUALIZER -> EqualizerPresetPage(
+                        equalizerPreset = equalizerPreset,
+                        onEqualizerPresetChange = { equalizerPreset = it; onEqualizerPresetChosen(it) },
+                        onBack = { page = PAGE_NOTIFICATIONS },
+                        onNext = {
+                            focusManager.clearFocus()
+                            page = PAGE_SLEEP_TIMER
+                        },
+                    )
+                    PAGE_SLEEP_TIMER -> SleepTimerPage(
+                        sleepTimerMinutes = sleepTimerMinutes,
+                        onSleepTimerChange = { sleepTimerMinutes = it; onSleepTimerChanged(it) },
+                        onBack = { page = PAGE_EQUALIZER },
+                        onNext = {
+                            focusManager.clearFocus()
+                            page = PAGE_LANGUAGE
+                        },
+                    )
+                    PAGE_LANGUAGE -> LanguagePage(
+                        language = language,
+                        onLanguageChange = { language = it; onLanguageChanged(it) },
+                        onBack = { page = PAGE_SLEEP_TIMER },
+                        onNext = {
+                            focusManager.clearFocus()
+                            page = PAGE_REGION
+                        },
+                    )
+                    PAGE_REGION -> RegionPage(
+                        region = region,
+                        onRegionChange = { region = it; onRegionChanged(it) },
+                        onBack = { page = PAGE_LANGUAGE },
+                        onNext = {
+                            focusManager.clearFocus()
+                            page = PAGE_SERVER
+                        },
+                    )
+                    PAGE_SERVER -> ServerSetupPage(
+                        serverUrl = serverUrl,
+                        onServerUrlChange = { serverUrl = it; onServerUrlChosen(it) },
+                        onBack = { page = PAGE_REGION },
+                        onNext = {
+                            focusManager.clearFocus()
                             page = PAGE_MUSIXMATCH
                         },
                     )
@@ -345,7 +473,7 @@ fun OnboardingScreen(
                                 uriHandler.openUri(com.music.kinaavi.data.lyrics.Musixmatch.DEVELOPER_PORTAL_URL)
                             }
                         },
-                        onBack = { page = PAGE_PLUGINS },
+                        onBack = { page = PAGE_SERVER },
                         onContinue = { saveKey ->
                             focusManager.clearFocus()
                             if (saveKey && musixmatchKey.isNotBlank()) {
@@ -438,6 +566,601 @@ private fun ColumnScope.NamePage(
         enabled = name.isNotBlank(),
         primary = true,
     )
+    Spacer(Modifier.height(16.dp))
+}
+
+/** Page 5: Audio Output Selection */
+@Composable
+private fun ColumnScope.AudioOutputPage(
+    audioOutput: Int,
+    onAudioOutputChange: (Int) -> Unit,
+    onBack: () -> Unit,
+    onNext: () -> Unit,
+) {
+    Spacer(Modifier.height(16.dp))
+    BackButton(onBack)
+    Spacer(Modifier.height(20.dp))
+    Title("Audio Output")
+    Spacer(Modifier.height(12.dp))
+    Text(
+        text = "Choose where your music plays — built-in speakers, wired headphones, USB DAC, Bluetooth, or Cast. You can change this anytime in Settings → Playback.",
+        style = MaterialTheme.typography.bodyLarge,
+        fontSize = 15.sp,
+        lineHeight = 22.sp,
+        color = Color.White.copy(alpha = 0.78f),
+    )
+    Spacer(Modifier.weight(1f))
+    
+    val outputs = listOf(
+        0 to ("Auto (System Default)" to "Let Android decide based on connected devices"),
+        1 to ("Built-in Speaker" to "Phone/tablet internal speakers"),
+        2 to ("Wired Headphones" to "3.5mm jack or USB-C audio"),
+        3 to ("USB DAC (Direct)" to "Bit-perfect via Kinaavi's UAC2 driver — requires USB permission"),
+        4 to ("Bluetooth" to "A2DP / LDAC / aptX Adaptive"),
+        5 to ("Chromecast / Google Cast" to "Cast to speakers, TVs, and groups"),
+        6 to ("DAP Exclusive" to "AAudio exclusive mode for digital audio players"),
+        7 to ("USB Android 14+" to "Android's built-in bit-perfect USB mixer"),
+    )
+    
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        outputs.forEach { (value, labelAndSub) ->
+            val selected = audioOutput == value
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(CircleShape)
+                    .background(if (selected) Color.White else Color.White.copy(alpha = 0.12f))
+                    .clickable { onAudioOutputChange(value) }
+                    .padding(horizontal = 18.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = labelAndSub.first,
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = if (selected) Color.Black else Color.White,
+                    )
+                    Text(
+                        text = labelAndSub.second,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (selected) Color.Black.copy(alpha = 0.62f) else Color.White.copy(alpha = 0.58f),
+                    )
+                }
+                if (selected) {
+                    Icon(AuroraIcons.Check, contentDescription = null, tint = Color.Black, modifier = Modifier.size(18.dp))
+                }
+            }
+        }
+    }
+    
+    Spacer(Modifier.height(24.dp))
+    PillButton(label = "Continue", onClick = onNext, primary = true)
+    Spacer(Modifier.height(16.dp))
+}
+
+/** Page 6: Download Quality Selection */
+@Composable
+private fun ColumnScope.DownloadQualityPage(
+    downloadQuality: Int,
+    onDownloadQualityChange: (Int) -> Unit,
+    onBack: () -> Unit,
+    onNext: () -> Unit,
+) {
+    Spacer(Modifier.height(16.dp))
+    BackButton(onBack)
+    Spacer(Modifier.height(20.dp))
+    Title("Download Quality")
+    Spacer(Modifier.height(12.dp))
+    Text(
+        text = "Pick the default quality for offline downloads. Higher quality uses more storage. You can override per-download in the queue.",
+        style = MaterialTheme.typography.bodyLarge,
+        fontSize = 15.sp,
+        lineHeight = 22.sp,
+        color = Color.White.copy(alpha = 0.78f),
+    )
+    Spacer(Modifier.weight(1f))
+    
+    val qualities = listOf(
+        0 to ("Standard (~4 MB/track)" to "~128 kbps Opus · Compact offline storage"),
+        1 to ("High (~8 MB/track)" to "320 kbps AAC / Best Opus · High quality"),
+        2 to ("Lossless (~35 MB/track)" to "16/24-bit FLAC if source has it, else Best Opus"),
+    )
+    
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        qualities.forEach { (value, labelAndSub) ->
+            val selected = downloadQuality == value
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(CircleShape)
+                    .background(if (selected) Color.White else Color.White.copy(alpha = 0.12f))
+                    .clickable { onDownloadQualityChange(value) }
+                    .padding(horizontal = 18.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = labelAndSub.first,
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = if (selected) Color.Black else Color.White,
+                    )
+                    Text(
+                        text = labelAndSub.second,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (selected) Color.Black.copy(alpha = 0.62f) else Color.White.copy(alpha = 0.58f),
+                    )
+                }
+                if (selected) {
+                    Icon(AuroraIcons.Check, contentDescription = null, tint = Color.Black, modifier = Modifier.size(18.dp))
+                }
+            }
+        }
+    }
+    
+    Spacer(Modifier.height(24.dp))
+    PillButton(label = "Continue", onClick = onNext, primary = true)
+    Spacer(Modifier.height(16.dp))
+}
+
+/** Page 7: Lyrics Provider Selection */
+@Composable
+private fun ColumnScope.LyricsProviderPage(
+    lyricsProvider: Int,
+    onLyricsProviderChange: (Int) -> Unit,
+    onBack: () -> Unit,
+    onNext: () -> Unit,
+) {
+    Spacer(Modifier.height(16.dp))
+    BackButton(onBack)
+    Spacer(Modifier.height(20.dp))
+    Title("Lyrics Provider")
+    Spacer(Modifier.height(12.dp))
+    Text(
+        text = "Choose your primary lyrics source. Musixmatch gives synced + translated lyrics (needs personal API key for full quota). LRCLIB is free, open, and community-sourced. Genius has annotations.",
+        style = MaterialTheme.typography.bodyLarge,
+        fontSize = 15.sp,
+        lineHeight = 22.sp,
+        color = Color.White.copy(alpha = 0.78f),
+    )
+    Spacer(Modifier.weight(1f))
+    
+    val providers = listOf(
+        0 to ("Auto (Best Available)" to "Try Musixmatch → LRCLIB → Genius → Embedded"),
+        1 to ("Musixmatch" to "Synced + translated · Needs personal API key for >100/day"),
+        2 to ("LRCLIB" to "Free, open, community-synced · No key needed"),
+        3 to ("Genius" to "Annotations + lyrics · Public API, slower"),
+        4 to ("Embedded Only" to "Use only lyrics inside the audio file (ID3/LRC)"),
+        5 to ("Disabled" to "No lyrics fetching at all"),
+    )
+    
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        providers.forEach { (value, labelAndSub) ->
+            val selected = lyricsProvider == value
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(CircleShape)
+                    .background(if (selected) Color.White else Color.White.copy(alpha = 0.12f))
+                    .clickable { onLyricsProviderChange(value) }
+                    .padding(horizontal = 18.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = labelAndSub.first,
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = if (selected) Color.Black else Color.White,
+                    )
+                    Text(
+                        text = labelAndSub.second,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (selected) Color.Black.copy(alpha = 0.62f) else Color.White.copy(alpha = 0.58f),
+                    )
+                }
+                if (selected) {
+                    Icon(AuroraIcons.Check, contentDescription = null, tint = Color.Black, modifier = Modifier.size(18.dp))
+                }
+            }
+        }
+    }
+    
+    Spacer(Modifier.height(24.dp))
+    PillButton(label = "Continue", onClick = onNext, primary = true)
+    Spacer(Modifier.height(16.dp))
+}
+
+/** Page 8: Notification Style Selection */
+@Composable
+private fun ColumnScope.NotificationStylePage(
+    notificationStyle: Int,
+    onNotificationStyleChange: (Int) -> Unit,
+    onBack: () -> Unit,
+    onNext: () -> Unit,
+) {
+    Spacer(Modifier.height(16.dp))
+    BackButton(onBack)
+    Spacer(Modifier.height(20.dp))
+    Title("Notification Style")
+    Spacer(Modifier.height(12.dp))
+    Text(
+        text = "How the playback notification looks on your lock screen, shade, and Quick Settings. Full-Bleed uses edge-to-edge art; Compact shows square art; Minimal uses the system card; Disabled hides it entirely.",
+        style = MaterialTheme.typography.bodyLarge,
+        fontSize = 15.sp,
+        lineHeight = 22.sp,
+        color = Color.White.copy(alpha = 0.78f),
+    )
+    Spacer(Modifier.weight(1f))
+    
+    val styles = listOf(
+        0 to ("Full-Bleed" to "Edge-to-edge cover art, 160dp expanded, 64dp collapsed"),
+        1 to ("Compact" to "Square art on left, text + play/pause, 64dp only"),
+        2 to ("Minimal" to "System default media card (no custom RemoteViews)"),
+        3 to ("Disabled" to "No playback notification at all"),
+    )
+    
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        styles.forEach { (value, labelAndSub) ->
+            val selected = notificationStyle == value
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(CircleShape)
+                    .background(if (selected) Color.White else Color.White.copy(alpha = 0.12f))
+                    .clickable { onNotificationStyleChange(value) }
+                    .padding(horizontal = 18.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = labelAndSub.first,
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = if (selected) Color.Black else Color.White,
+                    )
+                    Text(
+                        text = labelAndSub.second,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (selected) Color.Black.copy(alpha = 0.62f) else Color.White.copy(alpha = 0.58f),
+                    )
+                }
+                if (selected) {
+                    Icon(AuroraIcons.Check, contentDescription = null, tint = Color.Black, modifier = Modifier.size(18.dp))
+                }
+            }
+        }
+    }
+    
+    Spacer(Modifier.height(24.dp))
+    PillButton(label = "Continue", onClick = onNext, primary = true)
+    Spacer(Modifier.height(16.dp))
+}
+
+/** Page 9: Equalizer Preset Selection */
+@Composable
+private fun ColumnScope.EqualizerPresetPage(
+    equalizerPreset: Int,
+    onEqualizerPresetChange: (Int) -> Unit,
+    onBack: () -> Unit,
+    onNext: () -> Unit,
+) {
+    Spacer(Modifier.height(16.dp))
+    BackButton(onBack)
+    Spacer(Modifier.height(20.dp))
+    Title("Sound Signature")
+    Spacer(Modifier.height(12.dp))
+    Text(
+        text = "Pick a starting equalizer preset. Flat is neutral. You can fine-tune sliders, switch to the tone pad, or use the 15-band parametric EQ anytime in Settings → Equalizer.",
+        style = MaterialTheme.typography.bodyLarge,
+        fontSize = 15.sp,
+        lineHeight = 22.sp,
+        color = Color.White.copy(alpha = 0.78f),
+    )
+    Spacer(Modifier.weight(1f))
+    
+    val presets = listOf(
+        0 to ("Flat / Off" to "Neutral, no processing"),
+        1 to ("Bass Boost" to "Elevated low end for electronic, hip-hop"),
+        2 to ("Vocal Clarity" to "Mid-forward for podcasts, acoustic"),
+        3 to ("Treble Sparkle" to "Bright highs for classical, jazz"),
+        4 to ("Warmth" to "Gentle low-mid lift, smooth highs"),
+        5 to ("Loudness" to "Fletcher-Munson curve at low volumes"),
+        6 to ("Studio Monitor" to "Flat with subtle sub-bass roll-off"),
+        7 to ("Live Venue" to "Wide stereo, subtle reverb tail"),
+    )
+    
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        presets.forEach { (value, labelAndSub) ->
+            val selected = equalizerPreset == value
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(CircleShape)
+                    .background(if (selected) Color.White else Color.White.copy(alpha = 0.12f))
+                    .clickable { onEqualizerPresetChange(value) }
+                    .padding(horizontal = 18.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = labelAndSub.first,
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = if (selected) Color.Black else Color.White,
+                    )
+                    Text(
+                        text = labelAndSub.second,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (selected) Color.Black.copy(alpha = 0.62f) else Color.White.copy(alpha = 0.58f),
+                    )
+                }
+                if (selected) {
+                    Icon(AuroraIcons.Check, contentDescription = null, tint = Color.Black, modifier = Modifier.size(18.dp))
+                }
+            }
+        }
+    }
+    
+    Spacer(Modifier.height(24.dp))
+    PillButton(label = "Continue", onClick = onNext, primary = true)
+    Spacer(Modifier.height(16.dp))
+}
+
+/** Page 10: Sleep Timer Setup */
+@Composable
+private fun ColumnScope.SleepTimerPage(
+    sleepTimerMinutes: Int,
+    onSleepTimerChange: (Int) -> Unit,
+    onBack: () -> Unit,
+    onNext: () -> Unit,
+) {
+    Spacer(Modifier.height(16.dp))
+    BackButton(onBack)
+    Spacer(Modifier.height(20.dp))
+    Title("Sleep Timer")
+    Spacer(Modifier.height(12.dp))
+    Text(
+        text = "Set a default sleep timer so music stops automatically. Great for bedtime listening. Disable or change it anytime from the player's overflow menu.",
+        style = MaterialTheme.typography.bodyLarge,
+        fontSize = 15.sp,
+        lineHeight = 22.sp,
+        color = Color.White.copy(alpha = 0.78f),
+    )
+    Spacer(Modifier.weight(1f))
+    
+    val timers = listOf(
+        0 to ("Off" to "No automatic stop"),
+        15 to ("15 minutes" to "Quick wind-down"),
+        30 to ("30 minutes" to "Standard bedtime"),
+        45 to ("45 minutes" to "Extended listening"),
+        60 to ("1 hour" to "Full album / podcast"),
+        90 to ("90 minutes" to "Long session"),
+        120 to ("2 hours" to "Movie-length"),
+    )
+    
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        timers.forEach { (value, labelAndSub) ->
+            val selected = sleepTimerMinutes == value
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(CircleShape)
+                    .background(if (selected) Color.White else Color.White.copy(alpha = 0.12f))
+                    .clickable { onSleepTimerChange(value) }
+                    .padding(horizontal = 18.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = labelAndSub.first,
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = if (selected) Color.Black else Color.White,
+                    )
+                    Text(
+                        text = labelAndSub.second,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (selected) Color.Black.copy(alpha = 0.62f) else Color.White.copy(alpha = 0.58f),
+                    )
+                }
+                if (selected) {
+                    Icon(AuroraIcons.Check, contentDescription = null, tint = Color.Black, modifier = Modifier.size(18.dp))
+                }
+            }
+        }
+    }
+    
+    Spacer(Modifier.height(24.dp))
+    PillButton(label = "Continue", onClick = onNext, primary = true)
+    Spacer(Modifier.height(16.dp))
+}
+
+/** Page 11: Language Selection */
+@Composable
+private fun ColumnScope.LanguagePage(
+    language: String,
+    onLanguageChange: (String) -> Unit,
+    onBack: () -> Unit,
+    onNext: () -> Unit,
+) {
+    Spacer(Modifier.height(16.dp))
+    BackButton(onBack)
+    Spacer(Modifier.height(20.dp))
+    Title("App Language")
+    Spacer(Modifier.height(12.dp))
+    Text(
+        text = "Choose the language for Kinaavi's interface. Content (song titles, channel names) stays in its original language. You can change this anytime in Settings → General.",
+        style = MaterialTheme.typography.bodyLarge,
+        fontSize = 15.sp,
+        lineHeight = 22.sp,
+        color = Color.White.copy(alpha = 0.78f),
+    )
+    Spacer(Modifier.weight(1f))
+    
+    val languages = listOf(
+        "" to ("System Default" to "Follow device language"),
+        "en" to ("English" to "Default"),
+        "hi" to ("हिन्दी (Hindi)" to "भारत की राजभाषा"),
+        "ta" to ("தமிழ் (Tamil)" to "தமிழ் மொழி"),
+        "te" to ("తెలుగు (Telugu)" to "తెలుగు భాష"),
+        "ml" to ("മലയാളം (Malayalam)" to "മലയാളം ഭാഷ"),
+        "kn" to ("ಕನ್ನಡ (Kannada)" to "ಕನ್ನಡ ಭಾಷೆ"),
+        "bn" to ("বাংলা (Bengali)" to "বাংলা ভাষা"),
+        "mr" to ("मराठी (Marathi)" to "मराठी भाषा"),
+        "gu" to ("ગુજરાતી (Gujarati)" to "ગુજરાતી ભાષા"),
+        "pa" to ("ਪੰਜਾਬੀ (Punjabi)" to "ਪੰਜਾਬੀ ਭਾਸ਼ਾ"),
+        "ur" to ("اردو (Urdu)" to "اردو زبان"),
+        "ar" to ("العربية (Arabic)" to "اللغة العربية"),
+        "es" to ("Español (Spanish)" to "Idioma español"),
+        "fr" to ("Français (French)" to "Langue française"),
+        "de" to ("Deutsch (German)" to "Deutsche Sprache"),
+        "ru" to ("Русский (Russian)" to "Русский язык"),
+        "zh" to ("中文 (Chinese)" to "中文"),
+        "ja" to ("日本語 (Japanese)" to "日本語"),
+        "ko" to ("한국어 (Korean)" to "한국어"),
+        "pt" to ("Português (Portuguese)" to "Língua portuguesa"),
+        "it" to ("Italiano (Italian)" to "Lingua italiana"),
+        "tr" to ("Türkçe (Turkish)" to "Türk dili"),
+        "th" to ("ไทย (Thai)" to "ภาษาไทย"),
+        "vi" to ("Tiếng Việt (Vietnamese)" to "Tiếng Việt"),
+        "nl" to ("Nederlands (Dutch)" to "Nederlandse taal"),
+        "pl" to ("Polski (Polish)" to "Język polski"),
+    )
+    
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        languages.forEach { (code, labelAndSub) ->
+            val selected = language == code
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(CircleShape)
+                    .background(if (selected) Color.White else Color.White.copy(alpha = 0.12f))
+                    .clickable { onLanguageChange(code) }
+                    .padding(horizontal = 18.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = labelAndSub.first,
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = if (selected) Color.Black else Color.White,
+                    )
+                    Text(
+                        text = labelAndSub.second,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (selected) Color.Black.copy(alpha = 0.62f) else Color.White.copy(alpha = 0.58f),
+                    )
+                }
+                if (selected) {
+                    Icon(AuroraIcons.Check, contentDescription = null, tint = Color.Black, modifier = Modifier.size(18.dp))
+                }
+            }
+        }
+    }
+    
+    Spacer(Modifier.height(24.dp))
+    PillButton(label = "Continue", onClick = onNext, primary = true)
+    Spacer(Modifier.height(16.dp))
+}
+
+/** Page 12: Region Selection */
+@Composable
+private fun ColumnScope.RegionPage(
+    region: String,
+    onRegionChange: (String) -> Unit,
+    onBack: () -> Unit,
+    onNext: () -> Unit,
+) {
+    Spacer(Modifier.height(16.dp))
+    BackButton(onBack)
+    Spacer(Modifier.height(20.dp))
+    Title("Content Region")
+    Spacer(Modifier.height(12.dp))
+    Text(
+        text = "Pick your region to prioritize local radio stations, TV channels, and charts. This doesn't restrict content — it just sorts what's nearest to you first. Change anytime in Settings → Content.",
+        style = MaterialTheme.typography.bodyLarge,
+        fontSize = 15.sp,
+        lineHeight = 22.sp,
+        color = Color.White.copy(alpha = 0.78f),
+    )
+    Spacer(Modifier.weight(1f))
+    
+    val regions = listOf(
+        "" to ("Auto (IP-based)" to "Detect from your connection"),
+        "IN" to ("🇮🇳 India" to "South Asia — prioritize Indian languages & channels"),
+        "US" to ("🇺🇸 United States" to "North America — US/CA radio, TV, charts"),
+        "GB" to ("🇬🇧 United Kingdom" to "UK & Ireland — BBC, Global, local"),
+        "CA" to ("🇨🇦 Canada" to "Canadian radio, CBC, TV"),
+        "AU" to ("🇦🇺 Australia" to "Australian radio, ABC, SBS, TV"),
+        "NZ" to ("🇳🇿 New Zealand" to "NZ radio, RNZ, TV"),
+        "ZA" to ("🇿🇦 South Africa" to "African radio, SABC, local"),
+        "AE" to ("🇦🇪 UAE" to "Middle East — Arabic, Hindi, English"),
+        "SG" to ("🇸🇬 Singapore" to "SE Asia — Multilingual, Mediacorp"),
+        "MY" to ("🇲🇾 Malaysia" to "Malay, Chinese, Tamil, English"),
+        "PH" to ("🇵🇭 Philippines" to "Tagalog, English, local"),
+        "ID" to ("🇮🇩 Indonesia" to "Indonesian, regional, English"),
+        "TH" to ("🇹🇭 Thailand" to "Thai, English, regional"),
+        "VN" to ("🇻🇳 Vietnam" to "Vietnamese, English"),
+        "JP" to ("🇯🇵 Japan" to "Japanese, NHK, local"),
+        "KR" to ("🇰🇷 South Korea" to "Korean, KBS, MBC, SBS"),
+        "CN" to ("🇨🇳 China" to "Mandarin, Cantonese, local"),
+        "TW" to ("🇹🇼 Taiwan" to "Traditional Chinese, local"),
+        "HK" to ("🇭🇰 Hong Kong" to "Cantonese, English, Mandarin"),
+        "BR" to ("🇧🇷 Brazil" to "Portuguese, Globo, local"),
+        "MX" to ("🇲🇽 Mexico" to "Spanish, Mexican regional"),
+        "AR" to ("🇦🇷 Argentina" to "Spanish, local"),
+        "CL" to ("🇨🇱 Chile" to "Spanish, local"),
+        "CO" to ("🇨🇴 Colombia" to "Spanish, local"),
+        "PE" to ("🇵🇪 Peru" to "Spanish, local"),
+        "DE" to ("🇩🇪 Germany" to "German, ARD, ZDF, local"),
+        "FR" to ("🇫🇷 France" to "French, Radio France, TV"),
+        "ES" to ("🇪🇸 Spain" to "Spanish, RTVE, local"),
+        "IT" to ("🇮🇹 Italy" to "Italian, RAI, local"),
+        "NL" to ("🇳🇱 Netherlands" to "Dutch, NPO, local"),
+        "PL" to ("🇵🇱 Poland" to "Polish, Polskie Radio, TV"),
+        "SE" to ("🇸🇪 Sweden" to "Swedish, SR, local"),
+        "NO" to ("🇳🇴 Norway" to "Norwegian, NRK, local"),
+        "DK" to ("🇩🇰 Denmark" to "Danish, DR, local"),
+        "FI" to ("🇫🇮 Finland" to "Finnish/Swedish, Yle, local"),
+        "RU" to ("🇷🇺 Russia" to "Russian, local"),
+        "TR" to ("🇹🇷 Turkey" to "Turkish, TRT, local"),
+        "IL" to ("🇮🇱 Israel" to "Hebrew, Arabic, English"),
+        "SA" to ("🇸🇦 Saudi Arabia" to "Arabic, local"),
+        "EG" to ("🇪🇬 Egypt" to "Arabic, local"),
+        "NG" to ("🇳🇬 Nigeria" to "English, Pidgin, local"),
+        "KE" to ("🇰🇪 Kenya" to "Swahili, English, local"),
+        "GH" to ("🇬🇭 Ghana" to "English, Twi, local"),
+    )
+    
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        regions.forEach { (code, labelAndSub) ->
+            val selected = region == code
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(CircleShape)
+                    .background(if (selected) Color.White else Color.White.copy(alpha = 0.12f))
+                    .clickable { onRegionChange(code) }
+                    .padding(horizontal = 18.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = labelAndSub.first,
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = if (selected) Color.Black else Color.White,
+                    )
+                    Text(
+                        text = labelAndSub.second,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (selected) Color.Black.copy(alpha = 0.62f) else Color.White.copy(alpha = 0.58f),
+                    )
+                }
+                if (selected) {
+                    Icon(AuroraIcons.Check, contentDescription = null, tint = Color.Black, modifier = Modifier.size(18.dp))
+                }
+            }
+        }
+    }
+    
+    Spacer(Modifier.height(24.dp))
+    PillButton(label = "Continue", onClick = onNext, primary = true)
     Spacer(Modifier.height(16.dp))
 }
 
@@ -811,6 +1534,107 @@ private fun ColumnScope.PluginsSetupPage(
     Spacer(Modifier.height(16.dp))
 }
 
+/**
+ * The personal-server page: what a free self-hosted server (Navidrome,
+ * Jellyfin, …) reached through a Cloudflare/ngrok/Tailscale tunnel is, and
+ * the address to reach it at. Optional — skipping leaves the app on its
+ * built-in sources, and the same address can be entered later in Settings →
+ * Server Setup, which writes to the same setting this page feeds.
+ */
+@Composable
+private fun ColumnScope.ServerSetupPage(
+    serverUrl: String,
+    onServerUrlChange: (String) -> Unit,
+    onBack: () -> Unit,
+    onNext: () -> Unit,
+) {
+    Spacer(Modifier.height(16.dp))
+    BackButton(onBack)
+    Spacer(Modifier.height(20.dp))
+    Title(stringResource(R.string.server_setup_title))
+    Spacer(Modifier.height(12.dp))
+    Text(
+        text = stringResource(R.string.server_setup_description),
+        style = MaterialTheme.typography.bodyLarge,
+        fontSize = 15.sp,
+        lineHeight = 22.sp,
+        color = Color.White.copy(alpha = 0.78f),
+    )
+    Spacer(Modifier.height(12.dp))
+    Text(
+        text = stringResource(R.string.server_setup_what_is),
+        style = MaterialTheme.typography.bodyLarge,
+        fontSize = 15.sp,
+        lineHeight = 22.sp,
+        color = Color.White.copy(alpha = 0.78f),
+    )
+    Spacer(Modifier.weight(1f))
+    ServerUrlField(
+        value = serverUrl,
+        onValueChange = onServerUrlChange,
+        onDone = onNext,
+    )
+    if (serverUrl.isNotBlank()) {
+        Spacer(Modifier.height(20.dp))
+        Box(
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.Center,
+        ) {
+            QrCode(content = serverUrl)
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = stringResource(R.string.server_setup_qr_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = Color.White.copy(alpha = 0.70f),
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+    Spacer(Modifier.height(24.dp))
+    PillButton(label = stringResource(R.string.onboarding_next), onClick = onNext, primary = true)
+    Spacer(Modifier.height(16.dp))
+}
+
+@Composable
+private fun ServerUrlField(value: String, onValueChange: (String) -> Unit, onDone: () -> Unit) {
+    val style = MaterialTheme.typography.titleMedium.copy(
+        fontSize = 18.sp,
+        color = Color.White,
+    )
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(58.dp)
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = 0.14f))
+            .padding(horizontal = 22.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        if (value.isEmpty()) {
+            Text(
+                text = stringResource(R.string.server_setup_url_hint),
+                style = style,
+                color = Color.White.copy(alpha = 0.42f),
+                maxLines = 1,
+            )
+        }
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            singleLine = true,
+            textStyle = style,
+            cursorBrush = SolidColor(Color.White),
+            keyboardOptions = KeyboardOptions(
+                autoCorrectEnabled = false,
+                imeAction = ImeAction.Done,
+            ),
+            keyboardActions = KeyboardActions(onDone = { onDone() }),
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
 @Composable
 private fun ColumnScope.MusixmatchSetupPage(
     apiKey: String,
@@ -1040,8 +1864,17 @@ private fun BackButton(onClick: () -> Unit) {
 private const val PAGE_NAME = 0
 private const val PAGE_PREFS = 1
 private const val PAGE_PLUGINS = 2
-private const val PAGE_MUSIXMATCH = 3
-private const val PAGE_CONNECT = 4
+private const val PAGE_AUDIO = 3
+private const val PAGE_DOWNLOADS = 4
+private const val PAGE_LYRICS = 5
+private const val PAGE_NOTIFICATIONS = 6
+private const val PAGE_EQUALIZER = 7
+private const val PAGE_SLEEP_TIMER = 8
+private const val PAGE_LANGUAGE = 9
+private const val PAGE_REGION = 10
+private const val PAGE_MUSIXMATCH = 11
+private const val PAGE_CONNECT = 12
+private const val PAGE_SERVER = 13
 
 /** Long enough for a full name; the party server keeps the first 80. */
 private const val NAME_LIMIT = 40
@@ -1067,4 +1900,44 @@ private val ConnectPalettes = listOf(
     MeshPalette(listOf(Color(0xFF38BDF8), Color(0xFF2563EB), Color(0xFFFFB35C), Color(0xFF081426))),
     MeshPalette(listOf(Color(0xFF2BD9C7), Color(0xFF1E9BE0), Color(0xFF3D5AFE), Color(0xFF06222E))),
     MeshPalette(listOf(Color(0xFF4F7CFF), Color(0xFF8B7CFF), Color(0xFF2BD9FF), Color(0xFF0A0F24))),
+)
+
+private val AudioPalettes = listOf(
+    MeshPalette(listOf(Color(0xFF064E3B), Color(0xFF10B981), Color(0xFF34D399), Color(0xFF022C22))),
+    MeshPalette(listOf(Color(0xFF14532D), Color(0xFF22C55E), Color(0xFF86EFAC), Color(0xFF052E16))),
+)
+
+private val DownloadPalettes = listOf(
+    MeshPalette(listOf(Color(0xFF7C2D12), Color(0xFFF97316), Color(0xFFFB923C), Color(0xFF3A1A0A))),
+    MeshPalette(listOf(Color(0xFF9A3412), Color(0xFFEF4444), Color(0xFFF87171), Color(0xFF450A0A))),
+)
+
+private val LyricsPalettes = listOf(
+    MeshPalette(listOf(Color(0xFF581C87), Color(0xFFA855F7), Color(0xFFD946EF), Color(0xFF2E1065))),
+    MeshPalette(listOf(Color(0xFF6B21A8), Color(0xFFEC4899), Color(0xFFF472B6), Color(0xFF3B0764))),
+)
+
+private val NotificationPalettes = listOf(
+    MeshPalette(listOf(Color(0xFF1E3A8A), Color(0xFF3B82F6), Color(0xFF60A5FA), Color(0xFF0F172A))),
+    MeshPalette(listOf(Color(0xFF1E40AF), Color(0xFF2563EB), Color(0xFF93C5FD), Color(0xFF082F49))),
+)
+
+private val EqualizerPalettes = listOf(
+    MeshPalette(listOf(Color(0xFF78350F), Color(0xFFF59E0B), Color(0xFFFBBF24), Color(0xFF3D250A))),
+    MeshPalette(listOf(Color(0xFF92400E), Color(0xFFEAB308), Color(0xFFFDE047), Color(0xFF422006))),
+)
+
+private val SleepPalettes = listOf(
+    MeshPalette(listOf(Color(0xFF0F172A), Color(0xFF3B82F6), Color(0xFF6366F1), Color(0xFF020617))),
+    MeshPalette(listOf(Color(0xFF111827), Color(0xFF8B5CF6), Color(0xFFA78BFA), Color(0xFF030712))),
+)
+
+private val LanguagePalettes = listOf(
+    MeshPalette(listOf(Color(0xFF022C22), Color(0xFF14B8A6), Color(0xFF5EEAD4), Color(0xFF001A1A))),
+    MeshPalette(listOf(Color(0xFF042F2E), Color(0xFF0D9488), Color(0xFF2DD4BF), Color(0xFF011F1E))),
+)
+
+private val RegionPalettes = listOf(
+    MeshPalette(listOf(Color(0xFF3F1C0B), Color(0xFFF59E0B), Color(0xFFFBBF24), Color(0xFF1A0A02))),
+    MeshPalette(listOf(Color(0xFF4D1F0C), Color(0xFFEAB308), Color(0xFFFDE047), Color(0xFF211003))),
 )

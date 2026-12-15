@@ -298,7 +298,13 @@ object RegionalLanguageFilter {
         }
     }
 
+    fun isMadeForYouShelf(shelf: HomeShelf): Boolean {
+        val lower = shelf.title.trim().lowercase(Locale.ROOT)
+        return lower == "made for you" || lower.startsWith("made for you") || lower.contains("made for you")
+    }
+
     private fun isBlockedCommunityShelf(shelf: HomeShelf): Boolean {
+        if (isMadeForYouShelf(shelf)) return true
         val lower = shelf.title.trim().lowercase(Locale.ROOT)
         return lower.contains("from the community") ||
             lower.contains("community playlist") ||
@@ -432,5 +438,24 @@ object RegionalLanguageFilter {
             result.add(insertAt, videoShelf)
         }
         return result
+    }
+
+    fun filterHistoryOnlyItems(
+        items: List<ShelfItem>,
+        historyVideoIds: Set<String>,
+        historyArtists: Set<String> = emptySet(),
+    ): List<ShelfItem> {
+        if (historyVideoIds.isEmpty() && historyArtists.isEmpty()) return items
+        val artists = historyArtists.map { it.lowercase(Locale.ROOT) }.toSet()
+        return items.filter { item ->
+            item.videoId != null && item.videoId in historyVideoIds ||
+                item.subtitle.lowercase(Locale.ROOT) in artists
+        }
+    }
+
+    fun rankHistoryFirst(items: List<ShelfItem>, historyVideoIds: Set<String>): List<ShelfItem> {
+        if (historyVideoIds.isEmpty()) return items
+        val (history, rest) = items.partition { it.videoId != null && it.videoId in historyVideoIds }
+        return history + rest
     }
 }
