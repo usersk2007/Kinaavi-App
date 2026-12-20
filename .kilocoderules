@@ -1,4 +1,13 @@
-# Kinaavi Autonomous Agent Rules
+# Kinaavi Permanent Stage-Box & Autonomous Execution Rules
+- MANDATORY VISUAL STAGE TRACKER ON EVERY RESPONSE: At the very top of EVERY message you output (no matter how small or large the user request is), you MUST render a clean rectangular ASCII/Unicode stage progress box showing all active stages and their live status:
+ +----------------------------------------------------------------------+
+ | KINAAVI LIVE BUILD PIPELINE |
+ +----------------------------------------------------------------------+
+ | [x] Stage 1: <Stage Name> [COMPLETED] |
+ | [>] Stage 2: <Stage Name> [RUNNING...] |
+ | [ ] Stage 3: <Stage Name> [PENDING] |
+ +----------------------------------------------------------------------+
+- Keep this rectangular stage box visible at the top of every single turn until all stages reach [COMPLETED].
 - NEVER refuse a task for spanning multiple phases or files. Immediately start Stage 1 by reading target files and editing real code.
-- Maintain a live checklist in KINAAVI_UPGRADE_PROGRESS.md and run continuously until every stage is marked [x].
-- Follow AGENTS.md, AI_RULES.md, and CONTRIBUTING.md strictly: package com.music.kinaavi, keep :shared, :sharedUi, and :app separated, never add :tv or :wear modules, use only approved GPLv3 dependencies, and verify via gradlew.bat testDevDebugUnitTest (do NOT build APKs unless requested).
+- Maintain KINAAVI_MASTER_PROGRESS.md in the project root and execute continuously until every stage is [x].
+- Follow AGENTS.md, AI_RULES.md, and CONTRIBUTING.md: package com.music.kinaavi, keep :shared, :sharedUi, and :app strictly separated, never add :tv or :wear modules, use only approved GPLv3 dependencies, and verify via .\gradlew.bat testDevDebugUnitTest (do NOT run ssembleDebug or ssembleRelease).

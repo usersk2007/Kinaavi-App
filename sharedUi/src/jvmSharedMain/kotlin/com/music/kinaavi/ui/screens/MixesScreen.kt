@@ -50,6 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.SingletonImageLoader
@@ -514,96 +515,114 @@ fun MixesScreen(
                     }
                     else -> emptyList()
                 }
-                // Vertical language boxes, Explore-style: one full-width row per
-                // language, scrolling down â€” these are all the tab shows first.
-                items(boxes, key = { (boxName, _) -> "box_${selectedSection}_$boxName" }) { (boxName, boxAccent) ->
-                    val artworkUrl = boxArtwork[boxName]
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = PAGE_GUTTER)
-                            .padding(bottom = 12.dp)
-                            .height(96.dp)
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(
-                                        boxAccent.copy(alpha = 0.34f),
-                                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
-                                    ),
-                                ),
-                            )
-                            .border(0.9.dp, boxAccent.copy(alpha = 0.55f), RoundedCornerShape(20.dp))
-                            .clickable { activeBoxTitle = boxName },
-                        contentAlignment = Alignment.BottomStart,
-                    ) {
-                        if (artworkUrl != null) {
-                            AsyncImage(
-                                model = artworkUrl,
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                            Box(
-                                Modifier
-                                    .fillMaxSize()
-                                    .background(
-                                        Brush.verticalGradient(
-                                            listOf(
-                                                Color.Transparent,
-                                                Color.Black.copy(alpha = 0.62f),
-                                            ),
-                                        ),
-                                    ),
-                            )
-                        } else {
-                            Icon(
-                                when (selectedSection) {
-                                    "Radio" -> AuroraIcons.RadioTower
-                                    "Podcasts" -> AuroraIcons.PodcastMic
-                                    else -> AuroraIcons.TvMonitor
-                                },
-                                contentDescription = null,
-                                tint = boxAccent.copy(alpha = 0.5f),
-                                modifier = Modifier
-                                    .align(Alignment.CenterEnd)
-                                    .padding(end = 44.dp)
-                                    .size(44.dp),
-                            )
-                        }
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Text(
-                                text = boxName,
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                color = if (artworkUrl != null) Color.White else MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = when (selectedSection) {
-                                    "Radio" -> "Live FM & web radio"
-                                    "Podcasts" -> "Shows & episodes"
-                                    else -> "Live channels"
-                                },
-                                style = MaterialTheme.typography.labelMedium,
-                                color = if (artworkUrl != null) Color.White.copy(alpha = 0.85f)
-                                else MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                            )
-                        }
-                        Icon(
-                            AuroraIcons.ChevronRight,
-                            contentDescription = null,
-                            tint = if (artworkUrl != null) Color.White.copy(alpha = 0.9f)
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                // Three-column vertical language boxes, Explore-style: grid of
+                // boxes — these are all the tab shows first.
+                boxes.chunked(3).forEachIndexed { rowIdx, rowBoxes ->
+                    item(key = "boxes_row_${selectedSection}_$rowIdx") {
+                        Row(
                             modifier = Modifier
-                                .align(Alignment.CenterEnd)
-                                .padding(end = 14.dp)
-                                .size(22.dp),
-                        )
+                                .fillMaxWidth()
+                                .padding(horizontal = PAGE_GUTTER)
+                                .padding(bottom = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            rowBoxes.forEach { (boxName, boxAccent) ->
+                                val artworkUrl = boxArtwork[boxName]
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clickable { activeBoxTitle = boxName },
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .aspectRatio(1f)
+                                            .clip(RoundedCornerShape(20.dp))
+                                            .background(
+                                                Brush.linearGradient(
+                                                    listOf(
+                                                        boxAccent.copy(alpha = 0.34f),
+                                                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+                                                    ),
+                                                ),
+                                            )
+                                            .border(0.9.dp, boxAccent.copy(alpha = 0.55f), RoundedCornerShape(20.dp)),
+                                        contentAlignment = Alignment.BottomStart,
+                                    ) {
+                                        if (artworkUrl != null) {
+                                            AsyncImage(
+                                                model = artworkUrl,
+                                                contentDescription = null,
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier.fillMaxSize(),
+                                            )
+                                            Box(
+                                                Modifier
+                                                    .fillMaxSize()
+                                                    .background(
+                                                        Brush.verticalGradient(
+                                                            listOf(
+                                                                Color.Transparent,
+                                                                Color.Black.copy(alpha = 0.62f),
+                                                            ),
+                                                        ),
+                                                    ),
+                                            )
+                                        } else {
+                                            Icon(
+                                                when (selectedSection) {
+                                                    "Radio" -> AuroraIcons.RadioTower
+                                                    "Podcasts" -> AuroraIcons.PodcastMic
+                                                    else -> AuroraIcons.TvMonitor
+                                                },
+                                                contentDescription = null,
+                                                tint = boxAccent.copy(alpha = 0.5f),
+                                                modifier = Modifier
+                                                    .align(Alignment.CenterEnd)
+                                                    .padding(end = 14.dp)
+                                                    .size(32.dp),
+                                            )
+                                        }
+                                        Column(modifier = Modifier.padding(8.dp)) {
+                                            Text(
+                                                text = boxName,
+                                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                                color = if (artworkUrl != null) Color.White else MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                            Text(
+                                                text = when (selectedSection) {
+                                                    "Radio" -> "Live FM & web radio"
+                                                    "Podcasts" -> "Shows & episodes"
+                                                    else -> "Live channels"
+                                                },
+                                                style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp),
+                                                color = if (artworkUrl != null) Color.White.copy(alpha = 0.85f)
+                                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                            )
+                                        }
+                                        Icon(
+                                            AuroraIcons.ChevronRight,
+                                            contentDescription = null,
+                                            tint = if (artworkUrl != null) Color.White.copy(alpha = 0.9f)
+                                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier
+                                                .align(Alignment.CenterEnd)
+                                                .padding(end = 10.dp)
+                                                .size(18.dp),
+                                        )
+                                    }
+                                }
+                            }
+                            repeat(3 - rowBoxes.size) {
+                                Spacer(Modifier.weight(1f))
+                            }
+                        }
                     }
                 }
-                item(key = "boxes_end_spacer") { Spacer(Modifier.height(6.dp)) }
+                item(key = "boxes_end_spacer") { Spacer(Modifier.height(8.dp)) }
             } else {
                 item(key = "box_back_bar") {
                     Row(

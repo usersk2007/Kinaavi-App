@@ -4323,18 +4323,14 @@ fun NowPlayingScreen(
                                     // Stagger each block's artist only if its own title crawls.
                                     var titleOverflowing by remember { mutableStateOf(false) }
                                     val scrolling = scrolls()
-                                    val artistColor = if (fullScreenStaticArt) {
-                                        adaptiveOnArt.artist
-                                    } else {
-                                        chromeWhite(0.78f)
-                                    }
+                                    val artistColor = adaptiveOnArt.artist
                                     Column {
                                         MarqueeText(
                                             text = song.title,
                                             style = MaterialTheme.typography.titleLarge.copy(
                                                 fontSize = 20.sp,
                                             ),
-                                            color = if (fullScreenStaticArt) adaptiveOnArt.title else Color.White,
+                                            color = adaptiveOnArt.title,
                                             enabled = scrolling,
                                             // Before the title, in the artist line's
                                             // colour.

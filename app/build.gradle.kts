@@ -93,6 +93,13 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
+        val spotifyClientId: String = (
+            localProps.getProperty("SPOTIFY_CLIENT_ID")
+                ?: System.getenv("SPOTIFY_CLIENT_ID")
+                ?: ""
+        ).trim()
+        manifestPlaceholders["SPOTIFY_CLIENT_ID"] = spotifyClientId
+
         // Last.fm credentials are supplied locally and never committed.
         buildConfigField("String", "LASTFM_API_KEY", "\"${lastfmApiKey.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
         buildConfigField("String", "LASTFM_SECRET", "\"${lastfmSecret.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
@@ -106,6 +113,8 @@ android {
             "ADDON_AUTH_URL",
             "\"${addonAuthServer.replace("\\", "\\\\").replace("\"", "\\\"")}\"",
         )
+
+        buildConfigField("String", "SPOTIFY_CLIENT_ID", "\"$spotifyClientId\"")
         // Which release assets are this app's. See AppUpdateChecker.apkAssetUrl.
         buildConfigField("String", "UPDATE_APK_PREFIX", "\"app-\"")
 

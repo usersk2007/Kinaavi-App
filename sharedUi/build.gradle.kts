@@ -115,3 +115,10 @@ compose.resources {
     packageOfResClass = "com.music.kinaavi.sharedui.resources"
     generateResClass = always
 }
+
+/** Run the Compose Desktop preview from the JVM target. */
+tasks.register("jvmRun", JavaExec::class) {
+    dependsOn(":sharedUi:compileKotlinJvm")
+    classpath = sourceSets["jvmMain"].runtimeClasspath
+    mainClass.set("com.music.kinaavi.preview.KinaaviLiveStudioEmulatorKt")
+}

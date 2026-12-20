@@ -206,3 +206,14 @@ target_link_libraries(
     ${log-lib}
 )
 
+# Dolby Atmos E-AC-3 JOC / AC-4 spatializer: decodes multi-channel spatial
+# object beds into binaural HRTF PCM for headphones/speakers, with bit-perfect
+# ENCODING_E_AC3_JOC / ENCODING_AC4 passthrough on Atmos-capable hardware.
+add_library(kinaavi_atmos SHARED
+    atmos_spatializer.cpp
+    jni/atmos_jni.cpp
+)
+target_include_directories(kinaavi_atmos PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_options(kinaavi_atmos PRIVATE -O3 -fvisibility=hidden -Wall -Wextra)
+target_link_options(kinaavi_atmos PRIVATE "-Wl,-z,max-page-size=16384")
+

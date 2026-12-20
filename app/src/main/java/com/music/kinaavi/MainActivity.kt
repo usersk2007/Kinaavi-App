@@ -280,8 +280,9 @@ import com.music.kinaavi.playback.rememberPlayerState
 import com.music.kinaavi.playback.setQueueDragActive
 import com.music.kinaavi.ui.MainViewModel
 import com.music.kinaavi.ui.SearchSource
-import com.music.kinaavi.ui.components.BottomFadeScrim
 import com.music.kinaavi.ui.components.BottomFadeBlur
+import com.music.kinaavi.ui.components.BottomFadeScrim
+import com.music.kinaavi.ui.components.TopFadeBlur
 import com.music.kinaavi.ui.components.TopFadeBlur
 import com.music.kinaavi.ui.components.FloatingBarsTapGuard
 import com.music.kinaavi.ui.components.BottomTab
@@ -3070,15 +3071,22 @@ private fun KinaaviApp(
         )
     }
 
-    // One step back, from anywhere: the page on top of the stack, then a mood
-    // or genre opened inside Explore, then any tab but Home back to Home. Only
-    // Home itself hands back to the system, which is what actually closes or
-    // minimizes the app. The gesture and the bar's back button both come here,
-    // so they can never disagree about what is on top.
+    // One step back, from anywhere: the page stack, then a mood/genre, then
+    // the previous tab in reverse order (TV → Podcast → Radio → Explore →
+    // Home), then Home. Back unwinds step by step instead of jumping straight
+    // to Home from Radio/Podcast/TV root.
     val canGoBack = navigator.entries.isNotEmpty() || detailStack.isNotEmpty() ||
         selectedMoodGenre != null || selectedTab != TAB_HOME
     val goBack: () -> Unit = {
-        if (!navigator.pop() && !viewModel.closeMoodGenre()) selectedTab = TAB_HOME
+        if (!navigator.pop() && !viewModel.closeMoodGenre()) {
+            when (selectedTab) {
+                TAB_TV -> selectedTab = TAB_PODCAST
+                TAB_PODCAST -> selectedTab = TAB_RADIO
+                TAB_RADIO -> selectedTab = TAB_EXPLORE
+                TAB_EXPLORE -> selectedTab = TAB_HOME
+                else -> selectedTab = TAB_HOME
+            }
+        }
     }
 
     Box(
@@ -4641,14 +4649,10 @@ private fun KinaaviApp(
 
                 // Drawn before the bars so their own glass reads on top of it.
                 BottomFadeBlur(
-                    hazeState = hazeState,
-                    enabled = glassActive,
-                    withMiniPlayer = player.song != null,
-                    // Not the wash: by the foot of the screen the page has finished
-                    // easing out of it and into this, so this is what is actually
-                    // under the tab bar.
-                    pageColor = chromePageColor,
                     modifier = Modifier.align(Alignment.BottomCenter),
+                    withMiniPlayer = player.song != null,
+                    pageColor = chromePageColor,
+                    hazeState = hazeState,
                 )
 
                 // Whichever bar is drawing reports its height here, for the

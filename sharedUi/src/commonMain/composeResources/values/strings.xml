@@ -361,4 +361,65 @@
     <string name="replay_unlock_title">Your Kinaavi 2026 Replay is ready</string>
     <string name="replay_unlock_body">Relive your musical life journey — top artists, mood arcs and milestones.</string>
     <string name="replay_unlock_action">Open Replay</string>
+
+    <!-- Download options prompt -->
+    <string name="download_options_title">Download Options</string>
+    <string name="download_options_subtitle">Choose how to save this track</string>
+    <string name="download_target_video">Video</string>
+    <string name="download_target_audio">Audio</string>
+    <string name="download_target_lyrics">Lyrics Only</string>
+    <string name="download_quality_best">Best Available</string>
+    <string name="download_quality_1080p">1080p</string>
+    <string name="download_quality_720p">720p</string>
+    <string name="download_quality_480p">480p</string>
+    <string name="download_quality_360p">360p</string>
+    <string name="download_quality_240p">240p</string>
+    <string name="download_quality_144p">144p</string>
+    <string name="download_format_mp4">MP4</string>
+    <string name="download_format_mkv">MKV</string>
+    <string name="download_format_webm">WebM</string>
+    <string name="download_format_mov">MOV</string>
+    <string name="download_format_flac">FLAC</string>
+    <string name="download_format_m4a">M4A (AAC)</string>
+    <string name="download_format_wav">WAV</string>
+    <string name="download_format_mp3">MP3</string>
+    <string name="download_format_opus">Opus</string>
+    <string name="download_format_ogg">OGG</string>
+    <string name="download_format_aiff">AIFF</string>
+    <string name="download_format_wma">WMA</string>
+    <string name="download_format_avi">AVI</string>
+    <string name="download_format_ts">TS</string>
+    <string name="download_format_3gp">3GP</string>
+    <string name="download_format_alac">ALAC</string>
+
+    <!-- Prism Voice AI floating pill -->
+    <string name="prism_voice_pill_text">Voice · tap to command</string>
+    <string name="prism_voice_pill_subtitle">Hands-free playback, search &amp; download</string>
+    <string name="voice_listening">Listening…</string>
+    <string name="voice_command_play">Play</string>
+    <string name="voice_command_search">Search</string>
+    <string name="voice_command_download">Download</string>
+    <string name="download_lyrics_embed">Embed inside file</string>
+    <string name="download_lyrics_separate">Save as separate file</string>
+    <string name="download_lyrics_both">Both</string>
+    <string name="download_lyrics_none">None</string>
+    <string name="download_cover_art">Auto-embed max-res cover art</string>
+    <string name="download_start">Start Download</string>
+    <string name="download_cancel">Cancel</string>
+
+    <!-- Spotify OAuth -->
+    <string name="spotify_connect_title">Connect Spotify</string>
+    <string name="spotify_connect_subtitle">Sign in to sync your shows, playlists and liked music</string>
+    <string name="spotify_sign_in">Sign in to Spotify</string>
+    <string name="spotify_connected">Spotify connected</string>
+    <string name="spotify_syncing">Syncing Spotify…</string>
+    <string name="spotify_sync_complete">Spotify sync complete</string>
+    <string name="spotify_sync_failed">Spotify sync failed</string>
+    <string name="spotify_refreshing_token">Refreshing Spotify token…</string>
+    <string name="spotify_token_refreshed">Spotify token refreshed</string>
+    <string name="spotify_token_refresh_failed">Spotify token refresh failed</string>
+    <string name="spotify_podcasts">Spotify Podcasts</string>
+    <string name="spotify_saved_shows">Your saved Spotify shows</string>
+    <string name="spotify_trending">Trending on Spotify</string>
+    <string name="spotify_search_placeholder">Search Spotify podcasts…</string>
 </resources>

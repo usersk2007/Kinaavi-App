@@ -248,6 +248,15 @@
                     android:host="party" />
             </intent-filter>
 
+        <!-- Spotify OAuth 2.0 PKCE callback: kinaavi://spotify-callback -->
+        <intent-filter>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data
+                android:scheme="kinaavi"
+                android:host="spotify-callback" />
+        </intent-filter>
             <!--
               Share → Kinaavi, from YT Music's own share sheet or from
               anywhere a link can be sent. The text is whatever the sending app
@@ -276,6 +285,21 @@
                 <data android:mimeType="application/ogg" />
                 <data android:mimeType="application/x-ogg" />
                 <data android:mimeType="application/x-flac" />
+            </intent-filter>
+        </activity>
+
+        <!-- Spotify OAuth authorization activity -->
+        <activity
+            android:name=".auth.SpotifyAuthActivity"
+            android:exported="true"
+            android:launchMode="singleTask">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="kinaavi"
+                    android:host="spotify-callback" />
             </intent-filter>
         </activity>
 
@@ -757,6 +781,11 @@
         <meta-data
             android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
             android:value="com.music.kinaavi.playback.cast.CastOptionsProvider" />
+
+        <!-- Spotify app client ID for OAuth 2.0 PKCE (set via keystore.properties or build config). -->
+        <meta-data
+            android:name="com.music.kinaavi.SPOTIFY_CLIENT_ID"
+            android:value="${SPOTIFY_CLIENT_ID}" />
     </application>
 
     <queries>
