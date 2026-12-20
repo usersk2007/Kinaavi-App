@@ -15,7 +15,8 @@
 | [x] Stage 8:  Unit Tests & Verification  [DONE]                    |
 +----------------------------------------------------------------------+
 | RELEASE:  app-prod-arm64-v8a / armeabi-v7a / x86_64 / universal APKs |
-|         built via assembleProdRelease, pushed to origin main (f4de5a14)  |
+|         built via assembleProdRelease, pushed to origin main (7cb64d5f)  |
+|         GitHub release: v0.10.8 (versionCode 90)                        |
 +----------------------------------------------------------------------+
 ```
 
