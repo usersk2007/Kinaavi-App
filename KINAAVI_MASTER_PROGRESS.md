@@ -14,6 +14,9 @@
 | [x] Stage 7:  Apple Music Cards + High-Res Artist Pages + Frosted Acrylic + 2026 Replay  [DONE]  |
 | [x] Stage 8:  Unit Tests & Verification  [DONE]                    |
 +----------------------------------------------------------------------+
+| RELEASE:  app-prod-arm64-v8a / armeabi-v7a / x86_64 / universal APKs |
+|         built via assembleProdRelease, pushed to origin main (f4de5a14)  |
++----------------------------------------------------------------------+
 ```
 
 ## Stage 1 — Live Side-by-Side White-Studio Phone Emulator (`:sharedUi:jvmMain`)
