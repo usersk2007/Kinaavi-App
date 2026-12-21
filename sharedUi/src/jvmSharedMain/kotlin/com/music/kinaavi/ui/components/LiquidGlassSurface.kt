@@ -9,6 +9,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
@@ -44,6 +46,7 @@ fun LiquidGlassSurface(
     } else {
         tint
     }
+
     Box(
         modifier = modifier
             .clip(shape)
@@ -67,6 +70,25 @@ fun LiquidGlassSurface(
                 shape = shape,
             ),
     ) {
+        // Apple Music-style shine: a diagonal highlight gradient across the glass.
+        Box(
+            Modifier
+                .matchParentSize()
+                .drawBehind {
+                    val width = size.width
+                    val height = size.height
+                    val shine = Brush.linearGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            Color.White.copy(alpha = 0.14f),
+                            Color.Transparent,
+                        ),
+                        start = Offset(-width * 0.3f, -height * 0.3f),
+                        end = Offset(width * 0.7f, height * 0.7f),
+                    )
+                    drawRect(brush = shine, size = size)
+                },
+        )
         if (depthShadow) {
             Box(
                 Modifier
