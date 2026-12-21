@@ -15,8 +15,8 @@
 | [x] Stage 8:  Unit Tests & Verification  [DONE]                    |
 +----------------------------------------------------------------------+
 | RELEASE:  app-prod-arm64-v8a / armeabi-v7a / x86_64 / universal APKs |
-|         built via assembleProdRelease, pushed to origin main (7cb64d5f)  |
-|         GitHub release: v0.10.8 (versionCode 90)                        |
+|         built via assembleProdRelease, pushed to origin main (233f89b8)  |
+|         GitHub release: v0.10.9 (versionCode 91) — https://github.com/usersk2007/Kinaavi-App/releases/tag/v0.10.9 |
 +----------------------------------------------------------------------+
 ```
 
