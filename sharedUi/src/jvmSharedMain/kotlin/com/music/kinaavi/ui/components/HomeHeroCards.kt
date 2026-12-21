@@ -251,7 +251,10 @@ fun HomeHeroStack(
                 onClick = { onItemClick(spotlight) },
             )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             HomeMiniHeroCard(
                 eyebrow = stringResource(Res.string.hero_new_releases),
                 title = newRelease?.title.orEmpty().ifBlank { stringResource(Res.string.hero_new_releases) },

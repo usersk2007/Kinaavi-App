@@ -389,10 +389,10 @@ private val PARAM_SIZE_HINT = Regex("""=s\d+""")
 
 /**
  * Artwork for a list row — 52dp at most, so about 140px on a 3x screen.
- * Rounded up, and one value for every row in the app rather than one per
- * row height, so they share a cache entry instead of each fetching its own.
+ * Requested at card resolution so covers stay sharp when drawn large
+ * (player header, detail page, download prompt).
  */
-const val ROW_ART_PX = 160
+const val ROW_ART_PX = 480
 
 /** Artwork for a shelf card: 166dp wide, so a little under 450px at 3x. */
 const val CARD_ART_PX = 480

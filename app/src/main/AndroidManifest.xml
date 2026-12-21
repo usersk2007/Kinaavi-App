@@ -248,21 +248,10 @@
                     android:host="party" />
             </intent-filter>
 
-        <!-- Spotify OAuth 2.0 PKCE callback: kinaavi://spotify-callback -->
-        <intent-filter>
-            <action android:name="android.intent.action.VIEW" />
-            <category android:name="android.intent.category.DEFAULT" />
-            <category android:name="android.intent.category.BROWSABLE" />
-            <data
-                android:scheme="kinaavi"
-                android:host="spotify-callback" />
-        </intent-filter>
-            <!--
-              Share → Kinaavi, from YT Music's own share sheet or from
-              anywhere a link can be sent. The text is whatever the sending app
-              wrote around the URL, so the URL is picked out of it rather than
-              parsed whole.
-            -->
+        <!--
+          Share → Kinaavi, from YT Music's own share sheet or from
+          anywhere a link can be sent.
+        -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />

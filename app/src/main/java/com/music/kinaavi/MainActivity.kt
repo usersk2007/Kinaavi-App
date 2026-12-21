@@ -182,7 +182,6 @@ import com.music.kinaavi.ui.AddonBlockedAlert
 import com.music.kinaavi.data.settings.LibrarySort
 import com.music.kinaavi.data.settings.ThemeMode
 import com.music.kinaavi.ui.components.AccountProfileSelector
-import com.music.kinaavi.ui.components.HomeAppearanceDialog
 import com.music.kinaavi.ui.components.DacVolumeHud
 import com.music.kinaavi.ui.components.DacVolumeKeys
 import com.music.kinaavi.ui.components.LocalPlayingBarsMotion
@@ -773,7 +772,6 @@ private fun KinaaviApp(
     var showWebDavEditor by remember { mutableStateOf(false) }
     var showSmbEditor by remember { mutableStateOf(false) }
     var showSpotifyLogin by remember { mutableStateOf(false) }
-    var showHomeAppearance by remember { mutableStateOf(false) }
     var spotifyEpisodeWebUrl by remember { mutableStateOf<String?>(null) }
     var songActions by remember { mutableStateOf<Song?>(null) }
     var showLyricsOffset by remember { mutableStateOf(false) }
@@ -3743,14 +3741,8 @@ private fun KinaaviApp(
                                 } else {
                                     null
                                 },
-                                onOpenAppearance = { showHomeAppearance = true },
-                                onOpenSearch = {
-                                    navigator.clear()
-                                    viewModel.closeMoodGenre()
-                                    selectedTab = TAB_SEARCH
-                                    viewModel.onQueryChange("")
-                                    searchFocusRequested = true
-                                },
+                                onOpenAppearance = { navigator.push(AppRoute.Settings) },
+                                onOpenSearch = null,
                                 onTopPickLongPress = { pick ->
                                     pick.browseId?.let { browseId ->
                                         onShelfLongPress(
@@ -3765,11 +3757,8 @@ private fun KinaaviApp(
                                     }
                                 },
                             )
-                            if (showHomeAppearance) {
-                                HomeAppearanceDialog(onDismiss = { showHomeAppearance = false })
-                            }
-                            }
-                            TAB_EXPLORE -> selectedMoodGenre?.let { category ->
+                        }
+                        TAB_EXPLORE -> selectedMoodGenre?.let { category ->
                                 MoodGenrePlaylistsScreen(
                                     title = category.title,
                                     state = moodGenreShelves,
