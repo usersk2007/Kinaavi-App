@@ -251,9 +251,11 @@ fun HomeHeroStack(
                 onClick = { onItemClick(spotlight) },
             )
         }
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(180.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             HomeMiniHeroCard(
                 eyebrow = stringResource(Res.string.hero_new_releases),
@@ -261,7 +263,7 @@ fun HomeHeroStack(
                 subtitle = newRelease?.subtitle.orEmpty(),
                 accent = Color(0xFF7B61FF),
                 onClick = { newRelease?.let(onItemClick) },
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.size(220.dp),
             )
             HomeMiniHeroCard(
                 eyebrow = stringResource(Res.string.hero_monthly_capsule),
@@ -269,7 +271,7 @@ fun HomeHeroStack(
                 subtitle = stringResource(Res.string.hero_monthly_capsule),
                 accent = Color(0xFFFF7A45),
                 onClick = onOpenCapsule,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.size(220.dp),
             )
         }
         HomeTastePulseCard(

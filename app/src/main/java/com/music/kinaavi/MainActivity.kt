@@ -6347,6 +6347,7 @@ private fun KinaaviApp(
         }
 
         // ---- Spotify sign-in (full screen WebView) ----
+        if (showSpotifyLogin) {
             BackHandler { showSpotifyLogin = false }
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 Column(Modifier.fillMaxSize()) {
@@ -6379,6 +6380,7 @@ private fun KinaaviApp(
                     )
                 }
             }
+        }
         }
 
         // ---- In-app Spotify Episode Web Player (for Spotify-Exclusive DRM shows) ----
