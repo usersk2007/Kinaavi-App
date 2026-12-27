@@ -10,10 +10,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -31,13 +33,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.music.kinaavi.data.model.ShelfItem
+import com.music.kinaavi.data.model.artworkAt
 import com.music.kinaavi.ui.icons.KinaaviIcons
 import com.music.kinaavi.sharedui.resources.*
 import org.jetbrains.compose.resources.stringResource
 
-/** Vertical New Releases card (Apple Music style): tall rectangle, full-bleed cover art,
- *  title + artist over a frosted gradient at bottom, play badge top-right.
- *  Stacked top-to-bottom, never horizontal. */
+/** New Releases card (Apple Music style): tall portrait rectangle, full-bleed
+ *  cover art, title + artist at the bottom, play badge top-right. Shown in the
+ *  horizontal hero carousel (see [HomeHeroStack]), sized artwork (lag). */
 @Composable
 fun HomeNewReleaseCard(
     item: ShelfItem,
@@ -55,10 +58,10 @@ fun HomeNewReleaseCard(
         Box(
             Modifier
                 .fillMaxWidth()
-                .aspectRatio(16f / 18f),
+                .aspectRatio(1f),
         ) {
             AsyncImage(
-                model = item.thumbnailUrl,
+                model = item.thumbnailUrl.artworkAt(900),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
@@ -149,11 +152,11 @@ fun HomeReplayWeekCard(
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(200.dp),
+                .height(248.dp),
         ) {
             artworkUrl?.let {
                 AsyncImage(
-                    model = it,
+                    model = it.artworkAt(900),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
@@ -255,47 +258,54 @@ fun HomeHeroStack(
      *  window (via the caller's month-end/year-end gate), never a permanent tile. */
     showReplayWeek: Boolean = false,
 ) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = PAGE_GUTTER),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+    // Apple-Music-style horizontal carousel (owner revision): tall portrait
+    // cards side by side, swiped sideways — NOT a top-to-bottom stack. LazyRow
+    // also keeps off-screen hero artwork out of composition (less jank).
+    LazyRow(
+        modifier = modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        // Featured artist first, as a vertical portrait box (owner, Theme A).
         if (spotlight != null) {
-            HomeSpotlightHero(
-                item = spotlight,
-                eyebrow = stringResource(Res.string.hero_artist_spotlight),
-                onClick = { onItemClick(spotlight) },
-            )
+            item(key = "hero_spotlight") {
+                HomeSpotlightHero(
+                    item = spotlight,
+                    eyebrow = stringResource(Res.string.hero_artist_spotlight),
+                    onClick = { onItemClick(spotlight) },
+                    modifier = Modifier.width(270.dp).height(400.dp),
+                )
+            }
         }
-
-        // New Releases vertical cards — top to bottom, not horizontal
-        newRelease?.let {
-            HomeNewReleaseCard(
-                item = it,
-                eyebrow = stringResource(Res.string.hero_new_releases),
-                onClick = { onItemClick(it) },
-                modifier = Modifier.height(440.dp),
-            )
+        newRelease?.let { release ->
+            item(key = "hero_new_release") {
+                HomeNewReleaseCard(
+                    item = release,
+                    eyebrow = stringResource(Res.string.hero_new_releases),
+                    onClick = { onItemClick(release) },
+                    modifier = Modifier.width(270.dp).height(400.dp),
+                )
+            }
         }
-
         if (deepCut != null) {
-            HomeSpotlightHero(
-                item = deepCut,
-                eyebrow = stringResource(Res.string.hero_deep_cuts),
-                onClick = { onItemClick(deepCut) },
-            )
+            item(key = "hero_deep_cut") {
+                HomeSpotlightHero(
+                    item = deepCut,
+                    eyebrow = stringResource(Res.string.hero_deep_cuts),
+                    onClick = { onItemClick(deepCut) },
+                    modifier = Modifier.width(270.dp).height(400.dp),
+                )
+            }
         }
-
-        // Replay week card: separate, seasonal (Dec 31–Jan 7), after the heroes.
         if (showReplayWeek) {
-            HomeReplayWeekCard(
-                title = stringResource(Res.string.replay_2026_week),
-                subtitle = stringResource(Res.string.replay_2026_week_subtitle),
-                artworkUrl = replayArtwork,
-                onClick = onOpenReplay,
-            )
+            item(key = "hero_replay_week") {
+                HomeReplayWeekCard(
+                    title = stringResource(Res.string.replay_2026_week),
+                    subtitle = stringResource(Res.string.replay_2026_week_subtitle),
+                    artworkUrl = replayArtwork,
+                    onClick = onOpenReplay,
+                    modifier = Modifier.width(270.dp).height(400.dp),
+                )
+            }
         }
     }
 }
@@ -313,14 +323,14 @@ fun HomeSpotlightHero(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            // Vertical portrait box (Apple-Music-style tall card), per Theme A —
-            // was a horizontal 16:10 banner.
-            .aspectRatio(4f / 5f)
+            // Portrait card in the horizontal hero carousel; the caller sets
+            // width+height (270×400dp). Was a horizontal 16:10 banner, then a
+            // full-width vertical stack card (owner: Apple-like arrangement).
             .clip(shape)
             .clickable(onClick = onClick),
     ) {
         AsyncImage(
-            model = item.thumbnailUrl,
+            model = item.thumbnailUrl.artworkAt(900),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),

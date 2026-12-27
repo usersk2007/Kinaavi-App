@@ -412,10 +412,10 @@ fun MixesScreen(
                     }
                 }
             }
-            // Boxes first on the dedicated Radio/Podcast/TV tabs: no synced or
-            // saved lists at the root â€” a list only appears once a box (or a
-            // search) is opened. The hub (fixedSection == null) keeps them.
-            if (selectedSection == "Podcasts" && activeBoxTitle == null && spotifySyncedShelves.isNotEmpty() && fixedSection == null) {
+            // Spotify-synced podcasts sit at the top of the Podcasts section —
+            // in the dedicated Podcast tab as well as the hub. (Previously gated
+            // to the hub only, so the Podcast tab never showed them at all.)
+            if (selectedSection == "Podcasts" && activeBoxTitle == null && spotifySyncedShelves.isNotEmpty()) {
                 spotifySyncedShelves.forEachIndexed { idx, spShelf ->
                     item(key = "sp_synced_hdr_$idx") {
                         Text(
@@ -469,7 +469,7 @@ fun MixesScreen(
                 }
             }
 
-            if (savedSectionShelves.isNotEmpty() && fixedSection == null) {
+            if (savedSectionShelves.isNotEmpty() && (fixedSection == null || fixedSection == selectedSection)) {
                 savedSectionShelves.forEachIndexed { idx, sShelf ->
                     item(key = "saved_hdr_${selectedSection}_$idx") {
                         Text(

@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.layout.fillMaxSize
@@ -47,6 +48,14 @@ class SpotifyAuthActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        // Restore the PKCE pair: Spotify's login round-trip (WebView, app
+        // switcher, authenticator app) routinely gets this process killed,
+        // and in-memory fields alone made every such return a silent
+        // state-mismatch failure — "sign-in doesn't work".
+        val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+        codeVerifier = prefs.getString(KEY_VERIFIER, "").orEmpty()
+        state = prefs.getString(KEY_STATE, "").orEmpty()
+
         val data = intent.data
         if (data != null && data.scheme == "kinaavi" && data.host == "spotify-callback") {
             handleCallbackIntent(data)
@@ -68,8 +77,18 @@ class SpotifyAuthActivity : AppCompatActivity() {
         codeVerifier = SpotifyPkceOAuth.generateCodeVerifier()
         state = SpotifyPkceOAuth.generateState()
 
+        getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
+            .putString(KEY_VERIFIER, codeVerifier)
+            .putString(KEY_STATE, state)
+            .apply()
+
         val clientId = spotifyClientId()
         if (clientId.isBlank()) {
+            Toast.makeText(
+                this,
+                "Spotify sign-in is not configured in this build (missing Client ID)",
+                Toast.LENGTH_LONG,
+            ).show()
             setResult(RESULT_CANCELED)
             finish()
             return
@@ -98,6 +117,7 @@ class SpotifyAuthActivity : AppCompatActivity() {
     private fun handleCallbackIntent(data: Uri) {
         val error = data.getQueryParameter("error")
         if (error != null) {
+            Toast.makeText(this, "Spotify sign-in failed: $error", Toast.LENGTH_LONG).show()
             setResult(RESULT_CANCELED)
             finish()
             return
@@ -106,6 +126,7 @@ class SpotifyAuthActivity : AppCompatActivity() {
         val code = data.getQueryParameter("code")
         val returnedState = data.getQueryParameter("state")
         if (code.isNullOrBlank() || returnedState != state) {
+            Toast.makeText(this, "Spotify sign-in expired. Please try again.", Toast.LENGTH_LONG).show()
             setResult(RESULT_CANCELED)
             finish()
             return
@@ -134,11 +155,13 @@ class SpotifyAuthActivity : AppCompatActivity() {
                 response.body?.string()?.let { tokenJson ->
                     val accessToken = extractJsonField(tokenJson, "access_token") ?: ""
                     val refreshToken = extractJsonField(tokenJson, "refresh_token")
-                    val expiresIn = extractJsonField(tokenJson, "expires_in")?.toLongOrNull() ?: 3600L
+                    val expiresIn = extractLongField(tokenJson, "expires_in") ?: 3600L
 
                     if (accessToken.isNotBlank()) {
+                        getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().clear().apply()
                         withContext(Dispatchers.Main) {
                             AppSettings.setSpotifyOauthTokens(accessToken, refreshToken, expiresIn)
+                            Toast.makeText(this@SpotifyAuthActivity, "Spotify connected", Toast.LENGTH_SHORT).show()
                             setResult(RESULT_OK)
                             finish()
                         }
@@ -156,6 +179,11 @@ class SpotifyAuthActivity : AppCompatActivity() {
                 }
             } else {
                 withContext(Dispatchers.Main) {
+                    Toast.makeText(
+                        this@SpotifyAuthActivity,
+                        "Spotify sign-in failed (HTTP ${response.code})",
+                        Toast.LENGTH_LONG,
+                    ).show()
                     setResult(RESULT_CANCELED)
                     finish()
                 }
@@ -166,6 +194,18 @@ class SpotifyAuthActivity : AppCompatActivity() {
     private fun extractJsonField(json: String, field: String): String? {
         val regex = Regex("\"$field\"\\s*:\\s*\"([^\"]+)\"")
         return regex.find(json)?.groupValues?.get(1)
+    }
+
+    /** Spotify returns `expires_in` as a bare number, not a quoted string. */
+    private fun extractLongField(json: String, field: String): Long? {
+        val regex = Regex("\"$field\"\\s*:\\s*\"?(\\d+)\"?")
+        return regex.find(json)?.groupValues?.get(1)?.toLongOrNull()
+    }
+
+    private companion object {
+        const val PREFS_NAME = "spotify_pkce"
+        const val KEY_VERIFIER = "code_verifier"
+        const val KEY_STATE = "state"
     }
 
     private fun spotifyClientId(): String {
