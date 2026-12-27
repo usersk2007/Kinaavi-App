@@ -16,24 +16,11 @@ object ReplayUnlockScheduler {
     private const val REQUEST_CODE = 2027
 
     fun schedule(context: Context) {
-        val unlock = Replay2026Analytics.unlockEpochMs(2026)
-        val now = System.currentTimeMillis()
-        if (now >= unlock) {
-            maybeNotifyOnLaunch(context)
-            return
-        }
-        val alarm = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
-        val pendingIntent = unlockPendingIntent(context)
-        runCatching {
-            alarm.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, unlock, pendingIntent)
-        }.onFailure {
-            runCatching { alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, unlock, pendingIntent) }
-        }
+        // Replay is available immediately — the 2027-01-01 unlock gate is removed.
+        maybeNotifyOnLaunch(context)
     }
 
     fun maybeNotifyOnLaunch(context: Context) {
-        val unlock = Replay2026Analytics.unlockEpochMs(2026)
-        if (System.currentTimeMillis() < unlock) return
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (prefs.getBoolean(KEY_POSTED_2026, false)) return
         notifyNow(context)

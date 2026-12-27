@@ -159,6 +159,8 @@
     <string name="recent_search_remove">Remove “%1$s” from recent searches</string>
     <string name="recent_searches">Recent searches</string>
     <string name="replay_subtitle">Your top songs, artists, albums and genres</string>
+    <string name="replay_2026_week">Replay '26 · Jan 1–7</string>
+    <string name="replay_2026_week_subtitle">Your listening story for the first week of 2026</string>
     <string name="retry">Retry</string>
     <string name="saved_to_youtube_music">Saved to YouTube Music</string>
     <string name="search">Search</string>

@@ -54,7 +54,7 @@ import kotlinx.coroutines.flow.asStateFlow
  *
  * Renders an authentic Android phone frame (412dp x 915dp) with status bar,
  * punch-hole camera cutout, rounded bezel, and bottom gesture pill —
- * auto-positioned on the right half of the Windows desktop so Kilo Code stays
+ * auto-positioned on the right half of the Windows desktop so the editor stays
  * visible on the left half while the phone develops live on the right.
  *
  * Entry point for `:sharedUi:jvmRun`. Run with:

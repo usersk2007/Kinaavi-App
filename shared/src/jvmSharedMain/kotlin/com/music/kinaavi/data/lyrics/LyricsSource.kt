@@ -127,6 +127,12 @@ enum class LyricsSource(
         detail = "Plain text fallback, massive web catalogue",
         wordSynced = false,
     ),
+    AI_TRANSCRIBER(
+        label = "AI Transcribed Sync",
+        detail = "On-device vocal transcription when no catalogue source has the track",
+        wordSynced = false,
+        hidden = true,
+    ),
     ;
 
     companion object {

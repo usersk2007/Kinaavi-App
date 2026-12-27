@@ -76,6 +76,7 @@ import androidx.compose.material.icons.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.SignalCellularAlt
 import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.SurroundSound
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Usb
@@ -177,6 +178,8 @@ import com.music.kinaavi.data.scrobbling.LastFM
 import com.music.kinaavi.data.listentogether.ListenTogether
 import com.music.kinaavi.data.settings.AppBackgroundStyle
 import com.music.kinaavi.data.settings.AppSettings
+import com.music.kinaavi.data.settings.FfmpegMuxFormat
+import com.music.kinaavi.data.settings.FfmpegMuxResolution
 import com.music.kinaavi.data.settings.OutputPcmMode
 import com.music.kinaavi.data.settings.BitPerfectMode
 import com.music.kinaavi.playback.AudioOutputStatus
@@ -1875,6 +1878,145 @@ fun SettingsScreen(
                     title = askNowTitle,
                     enabled = aiEnabled,
                     onClick = onAskVoiceAi,
+                )
+            }
+        }
+
+        if (shows(SettingsCategory.PLAYBACK)) SearchableSettingsGroup(
+            search,
+            header = stringResource(R.string.ffmpeg_muxing_title),
+            footer = stringResource(R.string.ffmpeg_muxing_footer),
+        ) {
+            val muxFormat by AppSettings.ffmpegMuxFormat.collectAsStateWithLifecycle()
+            val muxResolution by AppSettings.ffmpegMuxResolution.collectAsStateWithLifecycle()
+            val autoEmbed by AppSettings.ffmpegAutoEmbedLyrics.collectAsStateWithLifecycle()
+
+            row(stringResource(R.string.ffmpeg_mux_format), "format", "container", "mp4", "mkv") {
+                SettingsRow(
+                    icon = Icons.Rounded.Folder,
+                    title = stringResource(R.string.ffmpeg_mux_format),
+                    subtitle = muxFormat.label,
+                    onClick = {
+                        val next = when (muxFormat) {
+                            FfmpegMuxFormat.AUTO -> FfmpegMuxFormat.MP4
+                            FfmpegMuxFormat.MP4 -> FfmpegMuxFormat.MKV
+                            else -> FfmpegMuxFormat.AUTO
+                        }
+                        AppSettings.setFfmpegMuxFormat(next)
+                    },
+                )
+            }
+
+            row(stringResource(R.string.ffmpeg_mux_resolution), "resolution", "720p", "1080p", "4k") {
+                SettingsRow(
+                    icon = Icons.Rounded.Gradient,
+                    title = stringResource(R.string.ffmpeg_mux_resolution),
+                    subtitle = muxResolution.label,
+                    onClick = {
+                        val next = when (muxResolution) {
+                            FfmpegMuxResolution.AUTO -> FfmpegMuxResolution.R720P
+                            FfmpegMuxResolution.R720P -> FfmpegMuxResolution.R1080P
+                            else -> FfmpegMuxResolution.AUTO
+                        }
+                        AppSettings.setFfmpegMuxResolution(next)
+                    },
+                )
+            }
+
+            row(stringResource(R.string.ffmpeg_auto_embed_lyrics), "embed", "lyrics", "lrc") {
+                SettingsSubRow(
+                    title = stringResource(R.string.ffmpeg_auto_embed_lyrics),
+                    subtitle = stringResource(R.string.ffmpeg_auto_embed_lyrics_sub),
+                    checked = autoEmbed,
+                    onCheckedChange = { AppSettings.setFfmpegAutoEmbedLyrics(it) },
+                )
+            }
+        }
+
+        if (shows(SettingsCategory.SERVER_SETUP)) SearchableSettingsGroup(
+            search,
+            header = stringResource(R.string.epg_title),
+            footer = stringResource(R.string.epg_footer),
+        ) {
+            val m3u by AppSettings.m3uUrl.collectAsStateWithLifecycle()
+            val xmltv by AppSettings.xmltvUrl.collectAsStateWithLifecycle()
+            val cacheMins by AppSettings.epgCacheMinutes.collectAsStateWithLifecycle()
+
+            row(stringResource(R.string.epg_m3u_url), "m3u", "playlist", "iptv", "url") {
+                OutlinedTextField(
+                    value = m3u,
+                    onValueChange = { AppSettings.setM3uUrl(it) },
+                    label = { Text(stringResource(R.string.epg_m3u_url_hint)) },
+                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp),
+                    singleLine = true,
+                )
+            }
+
+            row(stringResource(R.string.epg_xmltv_url), "xmltv", "epg", "guide", "tv", "url") {
+                OutlinedTextField(
+                    value = xmltv,
+                    onValueChange = { AppSettings.setXmltvUrl(it) },
+                    label = { Text(stringResource(R.string.epg_xmltv_url_hint)) },
+                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp),
+                    singleLine = true,
+                )
+            }
+
+            row(stringResource(R.string.epg_cache_minutes), "cache", "minutes", "epg", "guide") {
+                SettingsRow(
+                    icon = Icons.Rounded.Cached,
+                    title = stringResource(R.string.epg_cache_minutes),
+                    subtitle = "${cacheMins} min",
+                    onClick = {
+                        val next = when (cacheMins) {
+                            1440 -> 43200
+                            43200 -> 10080
+                            else -> 1440
+                        }
+                        AppSettings.setEpgCacheMinutes(next)
+                    },
+                )
+            }
+        }
+
+        if (shows(SettingsCategory.APPEARANCE)) SearchableSettingsGroup(
+            search,
+            header = stringResource(R.string.glass_appearance_title),
+            footer = stringResource(R.string.glass_appearance_footer),
+        ) {
+            val tint by AppSettings.dynamicTint.collectAsStateWithLifecycle()
+            val oled by AppSettings.oledDarkMode.collectAsStateWithLifecycle()
+
+            row(stringResource(R.string.glass_dynamic_tint), "tint", "dynamic", "color", "accent") {
+                SettingsSubRow(
+                    title = stringResource(R.string.glass_dynamic_tint),
+                    subtitle = stringResource(R.string.glass_dynamic_tint_sub),
+                    checked = tint,
+                    onCheckedChange = { AppSettings.setDynamicTint(it) },
+                )
+            }
+
+            row(stringResource(R.string.glass_oled_dark), "oled", "black", "dark", "amoled") {
+                SettingsSubRow(
+                    title = stringResource(R.string.glass_oled_dark),
+                    subtitle = stringResource(R.string.glass_oled_dark_sub),
+                    checked = oled,
+                    onCheckedChange = { AppSettings.setOledDarkMode(it) },
+                )
+            }
+        }
+
+        if (shows(SettingsCategory.MISCELLANEOUS)) SearchableSettingsGroup(
+            search,
+            header = stringResource(R.string.walkthrough_title),
+            footer = stringResource(R.string.walkthrough_footer),
+        ) {
+            row(stringResource(R.string.walkthrough_reset), "reset", "walkthrough", "onboarding", "tour") {
+                SettingsRow(
+                    icon = Icons.Rounded.Restore,
+                    title = stringResource(R.string.walkthrough_reset),
+                    subtitle = stringResource(R.string.walkthrough_reset_sub),
+                    onClick = { AppSettings.resetWalkthrough() },
                 )
             }
         }

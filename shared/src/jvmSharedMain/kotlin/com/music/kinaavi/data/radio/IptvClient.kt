@@ -167,6 +167,86 @@ data class SavedIptvSource(
         return nextUrl
     }
 
+    // ---- Stream health + prewarm (buffering) ---------------------------------
+
+    /** Last-known reachability of a stream URL. True = HEAD/GET succeeded recently. */
+    private val streamHealth = ConcurrentHashMap<String, Boolean>()
+
+    /** Millis after which a cached health result is considered stale. */
+    private const val STREAM_HEALTH_TTL_MS = 60_000L
+    private val streamHealthTs = ConcurrentHashMap<String, Long>()
+
+    /**
+     * Probes [videoId]'s stream URL with a lightweight HTTP GET to see whether
+     * the origin is reachable *before* the player tries to open it. Results are
+     * cached for [STREAM_HEALTH_TTL_MS] so repeated probes don't hammer the
+     * origin. Returns null when the stream hasn't been probed yet.
+     */
+    suspend fun probeStreamHealth(videoId: String): Boolean? {
+        val url = streamUrlFor(videoId) ?: return null
+        val now = System.currentTimeMillis()
+        val cached = streamHealth[url]
+        val ts = streamHealthTs[url] ?: 0L
+        if (cached != null && now - ts < STREAM_HEALTH_TTL_MS) return cached
+        val healthy = runCatching {
+            val req = Request.Builder()
+                .url(url)
+                .method("GET", null)
+                .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/125.0.0.0 Mobile Safari/537.36")
+                .header("Range", "bytes=0-65535")
+                .build()
+            client.newCall(req).execute().use { res ->
+                res.code in 200..299 || res.code in 300..399 || res.code == 416
+            }
+        }.getOrDefault(false)
+        streamHealth[url] = healthy
+        streamHealthTs[url] = now
+        return healthy
+    }
+
+    /**
+     * Warms up the TCP/TLS connection to [videoId]'s stream URL by opening a
+     * ranged GET and reading the first 64 KiB. This primes origin keepalive and
+     * any CDN edge cache so the player's first read lands on a warm connection
+     * instead of a cold handshake. Safe to call from the UI thread's coroutine
+     * scope before [PlaybackService] prepares the player.
+     */
+    suspend fun prewarmStream(videoId: String) {
+        val url = streamUrlFor(videoId) ?: return
+        val headers = headersFor(videoId)
+        runCatching<Unit> {
+            val hb = okhttp3.Headers.Builder()
+            headers.forEach { (k, v) -> hb.add(k, v) }
+            val req = Request.Builder()
+                .url(url)
+                .get()
+                .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/125.0.0.0 Mobile Safari/537.36")
+                .header("Range", "bytes=0-65535")
+                .headers(hb.build())
+                .build()
+            client.newCall(req).execute().use { res ->
+                res.body?.source()?.read(ByteArray(65536))
+            }
+        }
+    }
+
+    /**
+     * Returns [videoId]'s stream URL after a health probe, preferring a backup
+     * mirror when the primary is unhealthy. Returns null when no URL is known.
+     */
+    fun resolvedStreamUrlFor(videoId: String): String? {
+        val ch = channelRegistry[videoId] ?: return null
+        val url = ch.streamUrl
+        val healthy = streamHealth[url]
+        if (healthy == false) {
+            val backups = backupStreams[videoId].orEmpty()
+            for (b in backups) {
+                if (streamHealth[b] != false) return b
+            }
+        }
+        return url
+    }
+
     /**
      * Quality tiers for IPTV streams. Used for adaptive quality switching.
      */
@@ -1004,7 +1084,7 @@ data class SavedIptvSource(
     internal fun toShelfItem(ch: IptvChannel): ShelfItem = ShelfItem(
         title = ch.name,
         subtitle = "LIVE TV · ${ch.group}",
-        thumbnailUrl = ch.logoUrl,
+        thumbnailUrl = ch.logoUrl?.takeIf { it.isNotBlank() },
         videoId = ch.id,
         browseId = null,
         isVideo = true,

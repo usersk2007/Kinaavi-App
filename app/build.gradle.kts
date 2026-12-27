@@ -258,12 +258,23 @@ android {
             isReturnDefaultValues = true
         }
     }
+
+    // Force UTF-8 for all test JVMs so LocaleStringsTest parses XML locale
+    // files with the correct encoding regardless of host charset.
+    tasks.withType<Test> {
+        systemProperty("file.encoding", "UTF-8")
+    }
 }
 
 kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
-        freeCompilerArgs.add("-Xmax-inline-size=1000")
+        // NOTE: was 1000. At 1000 the Compose compiler inlines so much into the
+        // giant KinaaviApp composable that it exceeds the JVM 64 KB method
+        // limit (MethodTooLargeException) as soon as any feature is added.
+        // 64 keeps hot-path inlining while forcing big bodies out-of-line.
+        // (128 was still borderline: MethodTooLarge returned with trivial edits.)
+        freeCompilerArgs.add("-Xmax-inline-size=64")
     }
 }
 

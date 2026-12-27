@@ -8,6 +8,7 @@ import androidx.compose.ui.unit.constrain
 import androidx.compose.ui.unit.Constraints
 import com.music.kinaavi.ui.graphics.FADE_CURVE_STOPS
 import com.music.kinaavi.ui.graphics.smootherStep
+import com.music.kinaavi.data.NerdStats
 import com.music.kinaavi.playback.PlaybackPosition
 import com.music.kinaavi.sharedui.resources.*
 
@@ -152,6 +153,7 @@ import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import com.music.kinaavi.ui.components.ExplicitBadge
+import com.music.kinaavi.ui.components.OneTapDownloadButton
 import com.music.kinaavi.ui.components.VideoThumbnails
 import com.music.kinaavi.ui.components.menuAnchor
 import com.music.kinaavi.ui.theme.HideStatusBar
@@ -173,6 +175,7 @@ import com.music.kinaavi.ui.icons.KinaaviIcons
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.kinaavi.data.canvas.CanvasArtwork
 import com.music.kinaavi.data.canvas.CanvasSource
+import com.music.kinaavi.data.download.UniversalDownloadRequest
 import com.music.kinaavi.data.lyrics.LyricLine
 import com.music.kinaavi.data.lyrics.LyricsSource
 import com.music.kinaavi.data.settings.LastPlayerScreen
@@ -916,6 +919,7 @@ fun NowPlayingScreen(
      */
     onQueueDragActiveChange: (Boolean) -> Unit = {},
     onClearQueue: () -> Unit,
+    onDownload: ((UniversalDownloadRequest) -> Unit)? = null,
     onQueueSongMenu: (Int, Song) -> Unit = { _, _ -> },
     onQueueSwipeToQueue: suspend (Int, Song) -> Boolean = { _, _ -> false },
     queueUndoNotice: @Composable (HazeState) -> Unit = {},
@@ -958,6 +962,11 @@ fun NowPlayingScreen(
      * width comfortably clears a phone's landscape width.
      */
     windowHeight: Dp,
+    /**
+     * Whether Liquid Glass backdrop is enabled in Settings. When true, the
+     * frosted glass backdrop replaces legacy meshes for a modern flagship look.
+     */
+    liquidGlass: Boolean = false,
     /**
      * Whether the host's ⋯ menu is up over the player. Like the player's own
      * drawers it pauses a canvas — see [overlayOpen]. Asked rather than
@@ -1933,6 +1942,14 @@ fun NowPlayingScreen(
             onListenTogether = onListenTogether,
             onOpenListenTogetherMembers = openListenTogetherMembers,
         )
+        onDownload?.let {
+            OneTapDownloadButton(
+                title = song.title,
+                artist = song.artist,
+                modifier = Modifier.fillMaxWidth(),
+                onClick = it,
+            )
+        }
         // Keep the current output caption visible in every state, except on
         // a phone on its side: its left column is only a phone's width tall,
         // and the sleeve needs that room more than the caption does. A
@@ -2339,6 +2356,15 @@ fun NowPlayingScreen(
                                     .align(Alignment.Center)
                                     .padding(horizontal = 8.dp),
                             )
+                            val nerdStats by NerdStats.current.collectAsStateWithLifecycle()
+                            nerdStats?.mimeType?.let { mime ->
+                                CodecBadge(
+                                    codec = mime,
+                                    modifier = Modifier
+                                        .align(Alignment.Center)
+                                        .padding(horizontal = 8.dp),
+                                )
+                            }
                         }
                     },
                     transport = {
@@ -2772,6 +2798,7 @@ fun NowPlayingScreen(
                 val legacyMeshBackdrop = !tabletArtworkBackdrop && !spotifyCanvasPresentation &&
                     playerTheme == PlayerTheme.LEGACY
                 val artworkMeshBackdrop = !tabletArtworkBackdrop && playerTheme == PlayerTheme.DEFAULT
+                val liquidGlassBackdrop = liquidGlass && !legacyMeshBackdrop && !artworkMeshBackdrop && remoteArt != null
                 val fullArtworkBackdropAlpha by animateFloatAsState(
                     targetValue = if (
                         !legacyMeshBackdrop &&
@@ -2844,6 +2871,14 @@ fun NowPlayingScreen(
                             alpha = {
                                 if (spotifyCanvasPresentation || fullArtworkBackdropAlpha >= 1f) 0f else 1f
                             },
+                        )
+                    }
+                    if (liquidGlassBackdrop) {
+                        LiquidGlassBackdrop(
+                            imageUrl = remoteArt,
+                            modifier = Modifier
+                                .then(if (!frostOff) Modifier.hazeSource(queueHaze, zIndex = -1f) else Modifier)
+                                .graphicsLayer { alpha = 1f - fullArtworkBackdropAlpha },
                         )
                     }
                     fullArtworkBlurContent(

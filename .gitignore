@@ -58,3 +58,20 @@ gradle_extracted/
 # Web landing page (Vite/React at repo root) — dependencies are installed, never committed
 node_modules/
 dist/
+
+# Emulator captures / UI dumps (local evidence, not repo content)
+docs/overhaul/emulator-*.png
+docs/overhaul/ui-*.xml
+
+# Local tooling state — never commit (conda env created in repo root, agent dirs)
+b5bf2e54cb654f7b/
+.kilo/
+environment.yml
+
+# Vendored local free-API routers (cloned, not Kinaavi source) + local secrets
+tools/freellmapi/
+tools/omniroute/
+tools/node-runtime/
+tools/*local*.txt
+tools/.freellmapi-key.txt
+tools/omniroute-key.txt

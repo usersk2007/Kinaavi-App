@@ -1,0 +1,33 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "freellmapi/auto",
+  "provider": {
+    "freellmapi": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "FreeLLMAPI (local)",
+      "options": {
+        "baseURL": "http://127.0.0.1:3001/v1"
+      },
+      "models": {
+        "auto": {
+          "name": "FreeLLMAPI Auto Router",
+          "limit": { "context": 1048576, "output": 65536 }
+        }
+      }
+    },
+    "omniroute": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "OmniRoute (local)",
+      "options": {
+        "baseURL": "http://127.0.0.1:20128/v1"
+      },
+      "models": {
+        "auto/glm": { "name": "OmniRoute Auto GLM", "limit": { "context": 1048576, "output": 65536 } },
+        "auto/gpt": { "name": "OmniRoute Auto GPT", "limit": { "context": 1048576, "output": 65536 } },
+        "auto/gemini": { "name": "OmniRoute Auto Gemini", "limit": { "context": 1048576, "output": 65536 } },
+        "auto/kimi": { "name": "OmniRoute Auto Kimi", "limit": { "context": 1048576, "output": 65536 } },
+        "aihorde/koboldcpp/Llama-3.2-3B-Instruct": { "name": "AI Horde Llama 3.2 3B (keyless)" }
+      }
+    }
+  }
+}

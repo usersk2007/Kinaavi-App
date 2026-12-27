@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Kinaavi — Theme Examples (Theme A refined)</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',system-ui,sans-serif}
+  body{background:#0a0f16;color:#e8ecf3;padding:32px 16px 64px}
+  h1{text-align:center;font-size:26px}
+  p.sub{text-align:center;color:#8b94a7;margin:8px auto 10px;max-width:700px;font-size:14px;line-height:1.5}
+  p.note{text-align:center;color:#f0c268;margin:0 auto 36px;max-width:700px;font-size:13px}
+  .row{display:flex;gap:28px;justify-content:center;flex-wrap:wrap}
+  .col{width:340px}
+  .col h2{text-align:center;font-size:17px;margin-bottom:4px}
+  .col p.desc{text-align:center;font-size:12.5px;color:#8b94a7;margin-bottom:14px;min-height:34px;line-height:1.45}
+  .phone{width:340px;height:680px;border-radius:40px;padding:10px;box-shadow:0 24px 60px rgba(0,0,0,.55);background:#151a24}
+  .screen{width:100%;height:100%;border-radius:32px;overflow:hidden;position:relative;padding:20px 18px}
+  .art{display:flex;align-items:center;justify-content:center}
+  .rowname{font-size:11px;letter-spacing:2px;text-transform:uppercase;opacity:.65;margin:18px 0 8px}
+  .cards{display:flex;gap:12px}
+  .card{flex:1}
+  .card .art{height:124px;border-radius:18px;font-size:30px}
+  .card span{display:block;font-size:11.5px;margin-top:6px;opacity:.9;line-height:1.35}
+  .nowbar{position:absolute;left:14px;right:14px;bottom:52px;border-radius:20px;padding:10px 12px;display:flex;align-items:center;gap:10px}
+  .nowbar .art{width:42px;height:42px;border-radius:12px;font-size:19px}
+  .nowbar b{font-size:12.5px;display:block}
+  .nowbar small{font-size:10.5px;opacity:.72}
+  .nowbar .ctl{margin-left:auto;font-size:14px;letter-spacing:3px}
+  .nav{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-around;padding:10px 4px 14px;font-size:10.5px}
+  .nav .live{font-weight:700}
+  .replay{margin-top:14px;border:1.5px dashed rgba(240,194,104,.55);border-radius:16px;padding:10px 12px;font-size:12px;display:flex;justify-content:space-between;align-items:center}
+  .replay small{opacity:.7}
+  /* A Crystal Deck — REFINED per owner: vertical featured box, bigger release cards, clean deep-blue charcoal, glass player, 6-feature bar */
+  .a .screen{background:linear-gradient(165deg,#0d1622 0%,#13202f 52%,#0b121c 100%)}
+  .a .hero{width:196px;height:262px;border-radius:22px;background:radial-gradient(circle at 32% 28%,#f2c063,#c9603e 48%,#37597a);box-shadow:0 18px 36px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.35);color:rgba(255,255,255,.92);font-size:54px;flex-direction:column}
+  .a .hero small{font-size:11px;letter-spacing:2px;margin-top:8px}
+  .a .nowbar{background:rgba(255,255,255,.10);backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.20);box-shadow:0 10px 28px rgba(0,0,0,.35)}
+  .a .glass{background:linear-gradient(145deg,rgba(255,255,255,.14),rgba(255,255,255,.05));border:1px solid rgba(255,255,255,.16)}
+  .a .gold{color:#f0c268}
+  .a .nav{background:rgba(10,16,24,.72);backdrop-filter:blur(14px);border-top:1px solid rgba(255,255,255,.08)}
+  .a .nav .live{color:#f0c268}
+  .a .featwrap{display:flex;gap:14px;align-items:flex-end}
+  .a .featmeta{font-size:12px;line-height:1.55;opacity:.9}
+  /* B Vinyl Room */
+  .b .phone{background:#2a2119}
+  .b .screen{background:linear-gradient(170deg,#f6ecd9,#efe0c4);color:#33261a}
+  .b .hero{height:200px;border-radius:50%;background:radial-gradient(circle,#e8b64c 0 17%,#26221e 18% 62%,#3a332b 63% 100%);box-shadow:0 14px 28px rgba(60,40,10,.35);color:#f6ecd9}
+  .b .nowbar{background:#fff7e8;box-shadow:0 8px 20px rgba(90,60,20,.25)}
+  .b .card .art{background:linear-gradient(140deg,#e08a3c,#f2c063);color:#43331a}
+  .b .nav{background:#fff3df;border-top:1px solid #e3d3ae}
+  .b .nav .live{color:#b3541e}
+  /* C Editorial */
+  .c .phone{background:#111}
+  .c .screen{background:#faf7f2;color:#141414}
+  .c .hero{height:220px;border-radius:8px;background:linear-gradient(150deg,#e4572e,#f2a03d 60%,#f7d08a);align-items:flex-end;justify-content:flex-start;padding:14px;font-size:12px;font-weight:700;color:#fff}
+  .c .nowbar{background:#141414;color:#fff;border-radius:24px}
+  .c .card .art{border-radius:8px;background:linear-gradient(140deg,#33526b,#7fb0c9);color:#fff}
+  .c .nav{background:#141414;color:#fff}
+  .c .nav .live{color:#f2a03d}
+  .bigtype{font-size:30px;font-weight:800;line-height:1.05;letter-spacing:-.5px}
+</style>
+</head>
+<body>
+<h1>Kinaavi — Theme A (Crystal Deck), refined to your specs</h1>
+<p class="sub">Vertical featured-artist box (tall, Apple-style) · bigger new-release cards · Replay as a separate seasonal card · glass Now Playing bar · bottom bar with all main features.</p>
+<p class="note">B and C remain below for comparison — say “A” (already your pick) or a mix, and Phase 1 builds A.</p>
+<div class="row">
+
+  <div class="col"><h2>A · Crystal Deck (refined)</h2><p class="desc">Deep blue-charcoal studio + liquid glass, gold accent. Clean shapes only — no emoji clutter.</p>
+  <div class="phone a"><div class="screen">
+    <div class="rowname gold">Featured artist</div>
+    <div class="featwrap">
+      <div class="art hero">♪<small>ARTIST</small></div>
+      <div class="featmeta"><b style="font-size:15px">Featured Artist</b><br>Tamil · Telugu · Hindi<br>240+ songs · All albums<br><span class="gold">View discography →</span></div>
+    </div>
+    <div class="rowname">புதிய வெளியீடுகள் · New releases</div>
+    <div class="cards">
+      <div class="card"><div class="art glass">♪</div><span>Song One<br>Artist A</span></div>
+      <div class="card"><div class="art glass">♫</div><span>Song Two<br>Artist B</span></div>
+    </div>
+    <div class="replay"><div><b class="gold">Replay 2026</b><br><small>Separate seasonal card — appears Dec 31 – Jan 7 only</small></div><span class="gold" style="font-size:20px;font-weight:800">2026</span></div>
+    <div class="nowbar"><div class="art" style="background:#f0c268;color:#3a2a08">♪</div><div><b>Now Playing Song</b><small>Artist · Lyrics AI synced</small></div><div class="ctl">‹ ›</div></div>
+    <div class="nav"><span class="live">Home</span><span>Explore</span><span>Videos</span><span>Radio</span><span>Podcast</span><span>Library</span></div>
+  </div></div></div>
+
+  <div class="col"><h2>B · Vinyl Room</h2><p class="desc">Warm cream/amber analog hi-fi, serif editorial type, vinyl disc hero.</p>
+  <div class="phone b"><div class="screen">
+    <div class="rowname">Featured artist</div>
+    <div class="art hero">♪</div>
+    <div style="margin-top:12px;font-family:Georgia,serif"><b style="font-size:17px">Featured Artist</b><br><small style="opacity:.7">Tamil · 240+ songs · all albums</small></div>
+    <div class="rowname">புதிய வெளியீடுகள் · New in Tamil</div>
+    <div class="cards">
+      <div class="card"><div class="art">♪</div><span>Song One<br>Artist A</span></div>
+      <div class="card"><div class="art">♫</div><span>Song Two<br>Artist B</span></div>
+    </div>
+    <div class="nowbar"><div class="art" style="background:#e08a3c;color:#fff;width:42px;height:42px;border-radius:50%">♪</div><div><b>Now Playing Song</b><small>Artist · Lyrics AI synced</small></div><div class="ctl">‹ ›</div></div>
+    <div class="nav"><span class="live">Home</span><span>Explore</span><span>Videos</span><span>Radio</span><span>Podcast</span><span>Library</span></div>
+  </div></div></div>
+
+  <div class="col"><h2>C · Editorial</h2><p class="desc">Light magazine style, huge black type, full-bleed art heroes, red-orange accent.</p>
+  <div class="phone c"><div class="screen">
+    <div class="bigtype">Your<br>music,<br>loud &amp; clear.</div>
+    <div class="art hero" style="margin-top:14px">FEATURED ARTIST — full discography →</div>
+    <div class="rowname">புதிய வெளியீடுகள் · New in Tamil</div>
+    <div class="cards">
+      <div class="card"><div class="art">♪</div><span>Song One<br>Artist A</span></div>
+      <div class="card"><div class="art">♫</div><span>Song Two<br>Artist B</span></div>
+    </div>
+    <div class="nowbar"><div class="art" style="background:#e4572e;width:42px;height:42px;border-radius:50%">♪</div><div><b>Now Playing Song</b><small style="color:#bbb">Artist · Lyrics AI synced</small></div><div class="ctl">‹ ›</div></div>
+    <div class="nav"><span class="live">Home</span><span>Explore</span><span>Videos</span><span>Radio</span><span>Podcast</span><span>Library</span></div>
+  </div></div></div>
+
+</div>
+</body>
+</html>

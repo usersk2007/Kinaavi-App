@@ -1,5 +1,9 @@
 package com.music.kinaavi.data.lyrics
 
+import com.music.kinaavi.data.lyrics.ai.AiVocalTranscriber
+import com.music.kinaavi.data.lyrics.ai.AiLrcLine
+import com.music.kinaavi.data.lyrics.ai.AiLrcResult
+import com.music.kinaavi.data.lyrics.ai.toLrcString
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -66,6 +70,12 @@ import java.util.concurrent.ConcurrentHashMap
  */
 object LyricsRepository {
 
+    /** AI vocal transcriber used as a fallback when every configured source misses. Set by the host. */
+    var aiTranscriber: AiVocalTranscriber? = null
+
+    /** Whether AI-transcribed lyrics are allowed as a fallback. */
+    var aiTranscriptionEnabled: Boolean = true
+
     /** Lyrics, and which source they turned out to come from. */
     data class Result(val source: LyricsSource, val lines: List<LyricLine>)
 
@@ -94,6 +104,7 @@ object LyricsRepository {
         order: List<LyricsSource> = LyricsSource.entries,
         prioritizeSyllableSync: Boolean = false,
         isrc: String? = null,
+        audioBytes: ByteArray? = null,
         /** Called from the provider job itself, including for lazily-started providers. */
         onSourceStarted: ((LyricsSource) -> Unit)? = null,
         /**
@@ -160,7 +171,10 @@ object LyricsRepository {
         }
 
         try {
-            pick(racing.map { (source, job) -> source to suspend { job.await() } }, prioritizeSyllableSync)
+            val result = pick(racing.map { (source, job) -> source to suspend { job.await() } }, prioritizeSyllableSync)
+            result ?: audioBytes?.let { bytes ->
+                transcribeFallback(videoId, searchTitle, searchArtist, bytes)
+            }
         } finally {
             // Whoever lost the race is no longer worth waiting on, and
             // coroutineScope will not return while they are still running.
@@ -234,6 +248,7 @@ object LyricsRepository {
             LyricsSource.KUGOU -> KuGou.lyrics(title, artist, durationMs, album)
             LyricsSource.MEGALOBIZ -> Megalobiz.lyrics(title, artist)
             LyricsSource.GENIUS -> Genius.lyrics(title, artist)
+            else -> null
         }
         // An instrumental's "pure music, please enjoy" is no lyrics, whoever relays it.
         return found?.takeUnless(KuGou::isInstrumentalNotice)
@@ -325,5 +340,27 @@ object LyricsRepository {
             inFlight.computeIfAbsent(url) { scope.async(Dispatchers.IO) { lyricsGet(url) } }.await()
 
         fun cancel() = inFlight.values.forEach { it.cancel() }
+    }
+
+    /**
+     * AI vocal transcription fallback: when every configured source has missed, the host
+     * can transcribe the track's own audio and return timestamped lines. Results are cached
+     * per [trackId] by the transcriber itself.
+     *
+     * Returns null when the transcriber is not set, transcription is disabled, or it
+     * produces nothing.
+     */
+    suspend fun transcribeFallback(
+        trackId: String,
+        title: String,
+        artist: String,
+        audioBytes: ByteArray,
+    ): Result? {
+        if (!aiTranscriptionEnabled || aiTranscriber == null) return null
+        val result = aiTranscriber!!.transcribe(trackId, audioBytes) ?: return null
+        val lines = result.lines.map { line ->
+            LyricLine(timeMs = line.startMs, text = line.text)
+        }
+        return Result(source = LyricsSource.AI_TRANSCRIBER, lines = lines)
     }
 }

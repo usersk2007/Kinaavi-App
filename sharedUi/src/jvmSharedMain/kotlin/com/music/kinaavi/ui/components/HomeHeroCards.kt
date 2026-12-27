@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -34,6 +35,273 @@ import com.music.kinaavi.ui.icons.KinaaviIcons
 import com.music.kinaavi.sharedui.resources.*
 import org.jetbrains.compose.resources.stringResource
 
+/** Vertical New Releases card (Apple Music style): tall rectangle, full-bleed cover art,
+ *  title + artist over a frosted gradient at bottom, play badge top-right.
+ *  Stacked top-to-bottom, never horizontal. */
+@Composable
+fun HomeNewReleaseCard(
+    item: ShelfItem,
+    eyebrow: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(28.dp)
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .clickable(onClick = onClick),
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .aspectRatio(16f / 18f),
+        ) {
+            AsyncImage(
+                model = item.thumbnailUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                Color.Black.copy(alpha = 0.30f),
+                                Color.Black.copy(alpha = 0.82f),
+                            ),
+                        ),
+                    ),
+            )
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(12.dp)
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(Color.White),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = KinaaviIcons.Play,
+                    contentDescription = stringResource(Res.string.hero_play),
+                    tint = Color.Black,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+        }
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(18.dp)
+                .height(84.dp),
+        ) {
+            Text(
+                text = eyebrow.uppercase(),
+                style = MaterialTheme.typography.labelSmall,
+                color = Color.White.copy(alpha = 0.85f),
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = item.title,
+                style = MaterialTheme.typography.titleLarge,
+                color = Color.White,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (item.subtitle.isNotBlank()) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = item.subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color.White.copy(alpha = 0.88f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+/** Jan 1–7 Replay card: vertical full-height card, cover art at top, 7-day chips below. */
+@Composable
+fun HomeReplayWeekCard(
+    title: String,
+    subtitle: String,
+    artworkUrl: String?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(28.dp)
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .clickable(onClick = onClick),
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(200.dp),
+        ) {
+            artworkUrl?.let {
+                AsyncImage(
+                    model = it,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } ?: Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+            )
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                Color.Black.copy(alpha = 0.30f),
+                                Color.Black.copy(alpha = 0.82f),
+                            ),
+                        ),
+                    ),
+            )
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(12.dp)
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFF8B5CF6)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = KinaaviIcons.Play,
+                    contentDescription = stringResource(Res.string.hero_play),
+                    tint = Color.White,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+        }
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(18.dp),
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                color = Color.White,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color.White.copy(alpha = 0.88f),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(14.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                (1..7).map { day ->
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .size(32.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = day.toString(),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun HomeHeroStack(
+    spotlight: ShelfItem?,
+    newRelease: ShelfItem?,
+    deepCut: ShelfItem?,
+    tastePulseDetail: String,
+    replayArtwork: String?,
+    onItemClick: (ShelfItem) -> Unit,
+    onOpenReplay: () -> Unit,
+    modifier: Modifier = Modifier,
+    /** Seasonal only: the Jan 1–7 Replay card is a separate card shown in its
+     *  window (via the caller's month-end/year-end gate), never a permanent tile. */
+    showReplayWeek: Boolean = false,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = PAGE_GUTTER),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        // Featured artist first, as a vertical portrait box (owner, Theme A).
+        if (spotlight != null) {
+            HomeSpotlightHero(
+                item = spotlight,
+                eyebrow = stringResource(Res.string.hero_artist_spotlight),
+                onClick = { onItemClick(spotlight) },
+            )
+        }
+
+        // New Releases vertical cards — top to bottom, not horizontal
+        newRelease?.let {
+            HomeNewReleaseCard(
+                item = it,
+                eyebrow = stringResource(Res.string.hero_new_releases),
+                onClick = { onItemClick(it) },
+                modifier = Modifier.height(440.dp),
+            )
+        }
+
+        if (deepCut != null) {
+            HomeSpotlightHero(
+                item = deepCut,
+                eyebrow = stringResource(Res.string.hero_deep_cuts),
+                onClick = { onItemClick(deepCut) },
+            )
+        }
+
+        // Replay week card: separate, seasonal (Dec 31–Jan 7), after the heroes.
+        if (showReplayWeek) {
+            HomeReplayWeekCard(
+                title = stringResource(Res.string.replay_2026_week),
+                subtitle = stringResource(Res.string.replay_2026_week_subtitle),
+                artworkUrl = replayArtwork,
+                onClick = onOpenReplay,
+            )
+        }
+    }
+}
+
+// ── legacy cards kept for other callers ──────────────────────────────────────
+
 @Composable
 fun HomeSpotlightHero(
     item: ShelfItem,
@@ -41,11 +309,13 @@ fun HomeSpotlightHero(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(24.dp)
+    val shape = RoundedCornerShape(28.dp)
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .aspectRatio(16f / 10f)
+            // Vertical portrait box (Apple-Music-style tall card), per Theme A —
+            // was a horizontal 16:10 banner.
+            .aspectRatio(4f / 5f)
             .clip(shape)
             .clickable(onClick = onClick),
     ) {
@@ -127,58 +397,6 @@ fun HomeSpotlightHero(
 }
 
 @Composable
-fun HomeMiniHeroCard(
-    eyebrow: String,
-    title: String,
-    subtitle: String,
-    accent: Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val shape = RoundedCornerShape(20.dp)
-    Box(
-        modifier = modifier
-            .aspectRatio(1.35f)
-            .clip(shape)
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(accent.copy(alpha = 0.85f), accent.copy(alpha = 0.35f), Color.Black.copy(alpha = 0.65f)),
-                ),
-            )
-            .clickable(onClick = onClick)
-            .padding(14.dp),
-    ) {
-        Column(Modifier.fillMaxSize()) {
-            Text(
-                text = eyebrow.uppercase(),
-                style = MaterialTheme.typography.labelSmall,
-                color = Color.White.copy(alpha = 0.85f),
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = Color.White,
-                fontWeight = FontWeight.Bold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.weight(1f))
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = Color.White.copy(alpha = 0.85f),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-@Composable
 fun HomeTastePulseCard(
     headline: String,
     detail: String,
@@ -223,66 +441,6 @@ fun HomeTastePulseCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-@Composable
-fun HomeHeroStack(
-    spotlight: ShelfItem?,
-    newRelease: ShelfItem?,
-    deepCut: ShelfItem?,
-    tastePulseDetail: String,
-    onItemClick: (ShelfItem) -> Unit,
-    onOpenCapsule: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = PAGE_GUTTER),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        if (spotlight != null) {
-            HomeSpotlightHero(
-                item = spotlight,
-                eyebrow = stringResource(Res.string.hero_artist_spotlight),
-                onClick = { onItemClick(spotlight) },
-            )
-        }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(180.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            HomeMiniHeroCard(
-                eyebrow = stringResource(Res.string.hero_new_releases),
-                title = newRelease?.title.orEmpty().ifBlank { stringResource(Res.string.hero_new_releases) },
-                subtitle = newRelease?.subtitle.orEmpty(),
-                accent = Color(0xFF7B61FF),
-                onClick = { newRelease?.let(onItemClick) },
-                modifier = Modifier.size(220.dp),
-            )
-            HomeMiniHeroCard(
-                eyebrow = stringResource(Res.string.hero_monthly_capsule),
-                title = stringResource(Res.string.hero_monthly_capsule),
-                subtitle = stringResource(Res.string.hero_monthly_capsule),
-                accent = Color(0xFFFF7A45),
-                onClick = onOpenCapsule,
-                modifier = Modifier.size(220.dp),
-            )
-        }
-        HomeTastePulseCard(
-            headline = stringResource(Res.string.hero_taste_pulse),
-            detail = tastePulseDetail,
-        )
-        if (deepCut != null) {
-            HomeSpotlightHero(
-                item = deepCut,
-                eyebrow = stringResource(Res.string.hero_deep_cuts),
-                onClick = { onItemClick(deepCut) },
             )
         }
     }

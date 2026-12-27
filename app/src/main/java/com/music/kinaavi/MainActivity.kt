@@ -75,6 +75,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LibraryMusic
+import androidx.compose.material.icons.filled.OndemandVideo
 import androidx.compose.material.icons.filled.Podcasts
 import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.Tv
@@ -103,6 +104,7 @@ import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshState
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -141,7 +143,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.music.kinaavi.auth.SpotifyLoginScreen
+import com.music.kinaavi.auth.SpotifyAuthActivity
+import com.music.kinaavi.auth.GoogleAccountSession
 import com.music.kinaavi.auth.WebSessionMode
 import com.music.kinaavi.auth.YtMusicLoginScreen
 import com.music.kinaavi.data.AppUpdateChecker
@@ -159,11 +162,14 @@ import com.music.kinaavi.voice.VoiceWakeService
 import com.music.kinaavi.data.innertube.InnertubeParser
 import com.music.kinaavi.data.model.BrowseType
 import com.music.kinaavi.data.model.HomeShelf
+import com.music.kinaavi.data.model.KeyedMix
+import com.music.kinaavi.data.model.ShelfLayout
 import com.music.kinaavi.data.model.LikeStatus
 import com.music.kinaavi.data.model.PlaybackSourceType
 import com.music.kinaavi.data.model.SearchFilter
 import com.music.kinaavi.data.model.SearchResult
 import com.music.kinaavi.data.model.ShelfItem
+import com.music.kinaavi.data.model.Account
 import com.music.kinaavi.data.model.Song
 import com.music.kinaavi.data.model.isUnresolvedSpotify
 import com.music.kinaavi.data.model.UiState
@@ -205,6 +211,7 @@ import com.music.kinaavi.ui.screens.libraryLinks
 import com.music.kinaavi.ui.screens.CACHE_FOLDER_BROWSE_ID
 import com.music.kinaavi.ui.screens.ListenTogetherScreen
 import com.music.kinaavi.ui.screens.PartyServerEditor
+import com.music.kinaavi.ui.screens.ProfileScreen
 import com.music.kinaavi.ui.screens.SignatureApiEditor
 import com.music.kinaavi.ui.screens.SettingsScreen
 import com.music.kinaavi.ui.screens.SourceEditorAlert
@@ -257,6 +264,13 @@ import com.music.kinaavi.download.DownloadStore
 import com.music.kinaavi.download.MediaTagger
 import com.music.kinaavi.download.DownloadTarget
 import com.music.kinaavi.download.Downloads
+import com.music.kinaavi.download.VideoDownloader
+import com.music.kinaavi.download.FormatConverter
+import com.music.kinaavi.data.download.DownloadTarget as DataDownloadTarget
+import com.music.kinaavi.data.download.UniversalDownloadRequest
+import com.music.kinaavi.data.download.UniversalAudioFormat
+import com.music.kinaavi.data.download.UniversalVideoFormat
+import com.music.kinaavi.data.download.VideoQualityTier
 import com.music.kinaavi.ui.components.BrowseActionsMenu
 import com.music.kinaavi.ui.components.BrowseTarget
 import com.music.kinaavi.ui.components.ConfirmationAlert
@@ -380,12 +394,14 @@ import com.music.kinaavi.data.settings.LibraryViewType
 import com.music.kinaavi.data.settings.LocalMusicSort
 import com.music.kinaavi.ui.screens.HomeScreen
 import com.music.kinaavi.ui.screens.MixesScreen
+import com.music.kinaavi.ui.screens.VideosScreen
 import com.music.kinaavi.ui.screens.LibraryGridPage
 import com.music.kinaavi.ui.screens.LibraryScreen
 import com.music.kinaavi.ui.screens.MoodGenrePlaylistsScreen
 import com.music.kinaavi.ui.screens.SearchScreen
 import com.music.kinaavi.data.settings.SongSort
 import com.music.kinaavi.ui.onboarding.OnboardingScreen
+import com.music.kinaavi.ui.onboarding.OnboardingOverlay
 import com.music.kinaavi.ui.replay.ReplayScreen
 import com.music.kinaavi.ui.replay.cards
 import com.music.kinaavi.ui.replay.ReplayShareSheet
@@ -771,7 +787,6 @@ private fun KinaaviApp(
     var showLastfmLogin by remember { mutableStateOf(false) }
     var showWebDavEditor by remember { mutableStateOf(false) }
     var showSmbEditor by remember { mutableStateOf(false) }
-    var showSpotifyLogin by remember { mutableStateOf(false) }
     var spotifyEpisodeWebUrl by remember { mutableStateOf<String?>(null) }
     var songActions by remember { mutableStateOf<Song?>(null) }
     var showLyricsOffset by remember { mutableStateOf(false) }
@@ -1336,9 +1351,11 @@ private fun KinaaviApp(
     val radioListState = rememberLazyListState()
     val podcastListState = rememberLazyListState()
     val tvListState = rememberLazyListState()
+    val videosListState = rememberLazyListState()
     val currentListState = when (selectedTab) {
         TAB_HOME -> homeListState
         TAB_EXPLORE -> if (selectedMoodGenre == null) exploreListState else moodGenreListState
+        TAB_VIDEOS -> videosListState
         TAB_RADIO -> radioListState
         TAB_PODCAST -> podcastListState
         TAB_TV -> tvListState
@@ -1470,6 +1487,7 @@ private fun KinaaviApp(
         listOf(
             BottomTab(homeLabel, AuroraIcons.Home, Icons.Filled.Home),
             BottomTab(exploreLabel, AuroraIcons.Compass, Icons.Filled.Explore),
+            BottomTab("Videos", AuroraIcons.VideoCamera, Icons.Filled.OndemandVideo),
             BottomTab(radioLabel, AuroraIcons.RadioTower, Icons.Filled.Radio),
             BottomTab("Podcast", AuroraIcons.PodcastMic, Icons.Filled.Podcasts),
             BottomTab("TV", AuroraIcons.TvMonitor, Icons.Filled.Tv),
@@ -2770,6 +2788,7 @@ private fun KinaaviApp(
             accountName = account?.name,
             windowWidth = windowWidth,
             windowHeight = windowHeight,
+            liquidGlass = AppSettings.liquidGlass.value,
             // A canvas under the ⋯ menu holds still. Asked, not passed — see
             // the parameter.
             menuOpen = { songActions != null && menuFromPlayer && songMenuOrigin == null },
@@ -3066,6 +3085,40 @@ private fun KinaaviApp(
                     scope.launch { c.clearUserQueueWithUndo() }
                 }
             },
+            onDownload = { request ->
+                val song = displayedSong
+                when (request.target) {
+                    DataDownloadTarget.VIDEO -> {
+                        val quality = when (request.videoTier) {
+                            VideoQualityTier.P2160 -> VideoDownloader.VideoQuality.ULTRA
+                            VideoQualityTier.P1080 -> VideoDownloader.VideoQuality.HIGH
+                            VideoQualityTier.P720 -> VideoDownloader.VideoQuality.MEDIUM
+                            VideoQualityTier.P480 -> VideoDownloader.VideoQuality.LOW
+                            else -> VideoDownloader.VideoQuality.BEST
+                        }
+                        val format = when (request.videoFormat) {
+                            UniversalVideoFormat.WEBM -> VideoDownloader.VideoFormat.WEBM
+                            UniversalVideoFormat.MKV -> VideoDownloader.VideoFormat.MKV
+                            else -> VideoDownloader.VideoFormat.MP4
+                        }
+                        Downloads.enqueueVideo(context, song, quality, format)
+                    }
+                    DataDownloadTarget.AUDIO -> {
+                        val audioFormat = when (request.audioFormat) {
+                            UniversalAudioFormat.FLAC -> FormatConverter.AudioFormat.FLAC
+                            UniversalAudioFormat.MP3 -> FormatConverter.AudioFormat.MP3
+                            UniversalAudioFormat.WAV -> FormatConverter.AudioFormat.WAV
+                            UniversalAudioFormat.OPUS -> FormatConverter.AudioFormat.OPUS
+                            UniversalAudioFormat.OGG -> FormatConverter.AudioFormat.OGG
+                            else -> FormatConverter.AudioFormat.AAC
+                        }
+                        Downloads.enqueueAudioFromVideo(context, song, audioFormat, FormatConverter.QualityPreset.HIGH)
+                    }
+                    DataDownloadTarget.LYRICS_ONLY -> {
+                        Downloads.enqueue(context, song)
+                    }
+                }
+            },
         )
     }
 
@@ -3080,7 +3133,8 @@ private fun KinaaviApp(
             when (selectedTab) {
                 TAB_TV -> selectedTab = TAB_PODCAST
                 TAB_PODCAST -> selectedTab = TAB_RADIO
-                TAB_RADIO -> selectedTab = TAB_EXPLORE
+                TAB_RADIO -> selectedTab = TAB_VIDEOS
+                TAB_VIDEOS -> selectedTab = TAB_EXPLORE
                 TAB_EXPLORE -> selectedTab = TAB_HOME
                 else -> selectedTab = TAB_HOME
             }
@@ -3309,6 +3363,24 @@ private fun KinaaviApp(
                                 listState = replayListState,
                                 landingPage = replayLandingPage,
                             )
+                        } else if (pageRoute == AppRoute.Profile) {
+                            ProfileScreenOverlay(
+                                viewModel = viewModel,
+                                account = account,
+                                googleAccounts = googleAccounts,
+                                activeAccountId = activeAccountId,
+                                activeProfileId = activeProfileId,
+                                hazeState = hazeState,
+                                onClose = { navigator.pop() },
+                                onAddAccount = {
+                                    navigator.pop()
+                                    webSession = WebSessionMode.SIGN_IN
+                                },
+                                onSwitchAccount = {
+                                    navigator.pop()
+                                    showAccountSelector = true
+                                },
+                            )
                         } else if (pageRoute == AppRoute.Spotify) {
                             SpotifyLibraryScreen(
                                 onOpenPlaylist = { playlist ->
@@ -3320,7 +3392,11 @@ private fun KinaaviApp(
                                         type = BrowseType.PLAYLIST,
                                     )
                                 },
-                                onOpenLogin = { showSpotifyLogin = true },
+                                onOpenLogin = {
+                                    context.startActivity(
+                                        Intent(context, SpotifyAuthActivity::class.java)
+                                    )
+                                },
                                 onOpenTokenSetup = { showSpotifyCanvasAuth = true },
                                 contentPadding = listPadding,
                             )
@@ -4021,122 +4097,42 @@ private fun KinaaviApp(
                                 contentPadding = listPadding,
                             )
 
-                            TAB_RADIO -> MixesScreen(
-                                title = radioLabel,
-                                state = mixesState,
-                                signedIn = signedIn,
-                                listState = radioListState,
-                                radioShelves = radioShelves,
-                                fixedSection = "Radio",
-                                // Live FM stations play immediately; mixes and podcasts open their detail page.
-                                onItemClick = { item ->
-                                    val videoId = item.videoId
-                                    val browseId = item.browseId
-                                    if (videoId != null) {
-                                        playRadio(
-                                            Song(
-                                                videoId = videoId,
-                                                title = item.title,
-                                                artist = item.subtitle.ifBlank { radioLabel },
-                                                thumbnailUrl = item.thumbnailUrl,
-                                            ),
-                                            QueueSource(radioLabel, PlaybackSourceType.BROWSE, videoId),
-                                        )
-                                    } else if (browseId != null) {
-                                        viewModel.openDetail(
-                                            browseId = browseId,
-                                            title = item.title,
-                                            subtitle = item.subtitle,
-                                            thumbnailUrl = item.thumbnailUrl,
-                                        )
-                                    }
-                                },
+                            TAB_RADIO -> MixesTabDestination(
+                                title = radioLabel, fixedSection = "Radio",
+                                state = mixesState, signedIn = signedIn,
+                                listState = radioListState, radioShelves = radioShelves,
+                                playRadio = playRadio, viewModel = viewModel,
                                 onItemLongPress = onShelfLongPress,
-                                onRetry = viewModel::loadMixes,
                                 onSignIn = { webSession = WebSessionMode.SIGN_IN },
                                 refreshing = MainViewModel.Feed.MIXES in refreshing,
-                                onRefresh = { viewModel.refresh(MainViewModel.Feed.MIXES) },
-                                pullState = mixesPull,
-                                contentPadding = listPadding,
+                                pullState = mixesPull, contentPadding = listPadding,
                             )
 
-                            TAB_PODCAST -> MixesScreen(
-                                title = "Podcast",
-                                state = mixesState,
-                                signedIn = signedIn,
-                                listState = podcastListState,
-                                radioShelves = radioShelves,
-                                fixedSection = "Podcasts",
-                                spotifyConnected = !AppSettings.spotifySpdcToken.collectAsStateWithLifecycle().value.isNullOrBlank(),
-                                onConnectSpotify = { showSpotifyLogin = true },
-                                onItemClick = { item ->
-                                    val videoId = item.videoId
-                                    val browseId = item.browseId
-                                    if (videoId != null) {
-                                        playRadio(
-                                            Song(
-                                                videoId = videoId,
-                                                title = item.title,
-                                                artist = item.subtitle.ifBlank { "Podcast" },
-                                                thumbnailUrl = item.thumbnailUrl,
-                                            ),
-                                            QueueSource("Podcast", PlaybackSourceType.BROWSE, videoId),
-                                        )
-                                    } else if (browseId != null) {
-                                        viewModel.openDetail(
-                                            browseId = browseId,
-                                            title = item.title,
-                                            subtitle = item.subtitle,
-                                            thumbnailUrl = item.thumbnailUrl,
-                                        )
-                                    }
-                                },
+                            TAB_PODCAST -> MixesTabDestination(
+                                title = "Podcast", fixedSection = "Podcasts",
+                                state = mixesState, signedIn = signedIn,
+                                listState = podcastListState, radioShelves = radioShelves,
+                                playRadio = playRadio, viewModel = viewModel,
                                 onItemLongPress = onShelfLongPress,
-                                onRetry = viewModel::loadMixes,
                                 onSignIn = { webSession = WebSessionMode.SIGN_IN },
                                 refreshing = MainViewModel.Feed.MIXES in refreshing,
-                                onRefresh = { viewModel.refresh(MainViewModel.Feed.MIXES) },
-                                pullState = mixesPull,
-                                contentPadding = listPadding,
+                                pullState = mixesPull, contentPadding = listPadding,
                             )
 
-                            TAB_TV -> MixesScreen(
-                                title = "TV",
-                                state = mixesState,
-                                signedIn = signedIn,
-                                listState = tvListState,
-                                radioShelves = radioShelves,
-                                fixedSection = "Live TV",
-                                onItemClick = { item ->
-                                    val videoId = item.videoId
-                                    val browseId = item.browseId
-                                    if (videoId != null) {
-                                        playRadio(
-                                            Song(
-                                                videoId = videoId,
-                                                title = item.title,
-                                                artist = item.subtitle.ifBlank { "TV" },
-                                                thumbnailUrl = item.thumbnailUrl,
-                                                isVideo = true,
-                                            ),
-                                            QueueSource("TV", PlaybackSourceType.BROWSE, videoId),
-                                        )
-                                    } else if (browseId != null) {
-                                        viewModel.openDetail(
-                                            browseId = browseId,
-                                            title = item.title,
-                                            subtitle = item.subtitle,
-                                            thumbnailUrl = item.thumbnailUrl,
-                                        )
-                                    }
-                                },
+                            TAB_TV -> MixesTabDestination(
+                                title = "TV", fixedSection = "Live TV",
+                                state = mixesState, signedIn = signedIn,
+                                listState = tvListState, radioShelves = radioShelves,
+                                playRadio = playRadio, viewModel = viewModel,
                                 onItemLongPress = onShelfLongPress,
-                                onRetry = viewModel::loadMixes,
                                 onSignIn = { webSession = WebSessionMode.SIGN_IN },
                                 refreshing = MainViewModel.Feed.MIXES in refreshing,
-                                onRefresh = { viewModel.refresh(MainViewModel.Feed.MIXES) },
-                                pullState = mixesPull,
+                                pullState = mixesPull, contentPadding = listPadding,
+                            )
+                            TAB_VIDEOS -> VideosTabDestination(
+                                homeState = homeState, listState = videosListState,
                                 contentPadding = listPadding,
+                                playRadio = playRadio, viewModel = viewModel,
                             )
                             else -> LibraryScreen(
                                 signedIn = signedIn,
@@ -4266,6 +4262,7 @@ private fun KinaaviApp(
                         is AppRoute.SettingsChoice -> stringResource(route.choice.title)
                         AppRoute.EqualizerPresets -> stringResource(R.string.equalizer_preset)
                         AppRoute.Replay -> stringResource(R.string.replay)
+                        AppRoute.Profile -> stringResource(R.string.profile)
                         null -> when {
                             detail != null && detailActiveShelf != null -> detailActiveShelf?.title.orEmpty()
                             detail != null -> detail.title
@@ -4626,8 +4623,7 @@ private fun KinaaviApp(
                                 account = account,
                                 onClick = {
                                     if (signedIn) {
-                                        viewModel.loadChannels()
-                                        showAccountSelector = true
+                                        navigator.push(AppRoute.Profile)
                                     } else navigator.push(AppRoute.Settings)
                                 },
                                 onSwipeProfile = { forward -> viewModel.stepProfile(forward) },
@@ -4684,11 +4680,17 @@ private fun KinaaviApp(
                 }
 
                 val miniArtwork = rememberMiniAutoMixArtwork(player.song, player.queue, player.queueIndex)
+                val miniFade by animateFloatAsState(
+                    targetValue = if (showNowPlaying) 0f else 1f,
+                    animationSpec = tween(200),
+                    label = "miniPlayerFade",
+                )
                 if (glassActive) Column(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .widthIn(max = FLOATING_BAR_MAX_WIDTH)
                         .fillMaxWidth()
+                        .graphicsLayer { alpha = miniFade }
                         .onSizeChanged { floatingBarsHeight.intValue = it.height },
                 ) {
                     QueueActionNoticeHost(queueNotice)
@@ -4734,6 +4736,7 @@ private fun KinaaviApp(
                         // already been bounded by the time it is applied.
                         .widthIn(max = FLOATING_BAR_MAX_WIDTH)
                         .fillMaxWidth()
+                        .graphicsLayer { alpha = miniFade }
                         .onSizeChanged { floatingBarsHeight.intValue = it.height },
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
@@ -6346,42 +6349,13 @@ private fun KinaaviApp(
             )
         }
 
-        // ---- Spotify sign-in (full screen WebView) ----
-        if (showSpotifyLogin) {
-            BackHandler { showSpotifyLogin = false }
-            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                Column(Modifier.fillMaxSize()) {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .statusBarsPadding()
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        IconButton(onClick = { showSpotifyLogin = false }) {
-                            Icon(
-                                Icons.Rounded.Close,
-                                contentDescription = stringResource(R.string.close),
-                                tint = MaterialTheme.colorScheme.onBackground,
-                            )
-                        }
-                        Text(
-                            stringResource(R.string.spotify_sign_in),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onBackground,
-                        )
-                    }
-                    SpotifyLoginScreen(
-                        modifier = Modifier.navigationBarsPadding(),
-                        onConnected = { token ->
-                            AppSettings.setSpotifySpdcToken(token)
-                            showSpotifyLogin = false
-                        },
-                    )
-                }
-            }
+        // ---- First-launch spotlight walkthrough overlay ----
+        OnboardingOverlay(
+            onDismiss = { /* handled internally via setWalkthroughCompleted */ },
+        )
+
         }
-        }
+
 
         // ---- In-app Spotify Episode Web Player (for Spotify-Exclusive DRM shows) ----
         val spEpUrl = spotifyEpisodeWebUrl
@@ -7032,14 +7006,137 @@ private object PlayerSheetShape : Shape {
         Outline.Rectangle(Rect(0f, -size.height, size.width, size.height))
 }
 
+/**
+ * The Videos tab's content, extracted from [KinaaviApp] on purpose: that
+ * composable is at the JVM 64 KB method-size limit (MethodTooLargeException
+ * when the Videos branch was inlined), so new destinations live in their own
+ * functions. Raw homeState, not visibleHomeState: the Videos tab is an
+ * explicit destination, so it shows video shelves even when Home hides them.
+ */
+@Composable
+private fun VideosTabDestination(
+    homeState: UiState<List<HomeShelf>>,
+    listState: LazyListState,
+    contentPadding: PaddingValues,
+    playRadio: (Song, QueueSource) -> Unit,
+    viewModel: MainViewModel,
+) {
+    VideosScreen(
+        shelves = (homeState as? UiState.Success)?.data?.filter { shelf ->
+            shelf.layout == ShelfLayout.VIDEO ||
+                shelf.title.contains("video", ignoreCase = true)
+        } ?: emptyList(),
+        listState = listState,
+        contentPadding = contentPadding,
+        isLoading = homeState is UiState.Loading,
+        onItemClick = { item ->
+            val videoId = item.videoId
+            val browseId = item.browseId
+            if (videoId != null) {
+                playRadio(
+                    Song(
+                        videoId = videoId, title = item.title,
+                        artist = item.subtitle.ifBlank { "Video" },
+                        thumbnailUrl = item.thumbnailUrl, isVideo = true,
+                    ),
+                    QueueSource("Videos", PlaybackSourceType.BROWSE, videoId),
+                )
+            } else if (browseId != null) {
+                viewModel.openDetail(
+                    browseId = browseId, title = item.title,
+                    subtitle = item.subtitle, thumbnailUrl = item.thumbnailUrl,
+                )
+            }
+        },
+    )
+}
+
+/**
+ * Radio / Podcast / TV tabs, extracted from [KinaaviApp] (same behaviour as the
+ * three inline MixesScreen branches): the giant composable is at the JVM 64 KB
+ * method limit, so destinations are one-line calls into functions like this.
+ * Live TV items play as video; everything else plays its audio.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MixesTabDestination(
+    title: String,
+    fixedSection: String,
+    state: UiState<List<KeyedMix>>,
+    signedIn: Boolean,
+    listState: LazyListState,
+    radioShelves: List<HomeShelf>,
+    playRadio: (Song, QueueSource) -> Unit,
+    viewModel: MainViewModel,
+    onItemLongPress: ((ShelfItem) -> Unit)?,
+    onSignIn: () -> Unit,
+    refreshing: Boolean,
+    pullState: PullToRefreshState,
+    contentPadding: PaddingValues,
+) {
+    val context = LocalContext.current
+    val isPodcasts = fixedSection == "Podcasts"
+    val spotifyConnected = if (isPodcasts) {
+        // Connected = silently renewable: an sp_dc cookie (web harvest) or a
+        // PKCE refresh token. The access token alone expires hourly and must
+        // never be the thing that decides "not connected".
+        !AppSettings.spotifySpdcToken.collectAsStateWithLifecycle().value.isNullOrBlank() ||
+            !AppSettings.spotifyOauthRefreshToken.collectAsStateWithLifecycle().value.isNullOrBlank()
+    } else {
+        false
+    }
+    MixesScreen(
+        title = title,
+        state = state,
+        signedIn = signedIn,
+        listState = listState,
+        radioShelves = radioShelves,
+        fixedSection = fixedSection,
+        spotifyConnected = spotifyConnected,
+        onConnectSpotify = if (isPodcasts) {
+            { context.startActivity(Intent(context, SpotifyAuthActivity::class.java)) }
+        } else {
+            null
+        },
+        onItemClick = { item ->
+            val videoId = item.videoId
+            val browseId = item.browseId
+            if (videoId != null) {
+                playRadio(
+                    Song(
+                        videoId = videoId, title = item.title,
+                        artist = item.subtitle.ifBlank { title },
+                        thumbnailUrl = item.thumbnailUrl,
+                        isVideo = fixedSection == "Live TV",
+                    ),
+                    QueueSource(title, PlaybackSourceType.BROWSE, videoId),
+                )
+            } else if (browseId != null) {
+                viewModel.openDetail(
+                    browseId = browseId, title = item.title,
+                    subtitle = item.subtitle, thumbnailUrl = item.thumbnailUrl,
+                )
+            }
+        },
+        onItemLongPress = onItemLongPress,
+        onRetry = viewModel::loadMixes,
+        onSignIn = onSignIn,
+        refreshing = refreshing,
+        onRefresh = { viewModel.refresh(MainViewModel.Feed.MIXES) },
+        pullState = pullState,
+        contentPadding = contentPadding,
+    )
+}
+
 private const val TAB_HOME = 0
 private const val TAB_EXPLORE = 1
-private const val TAB_RADIO = 2
-private const val TAB_PODCAST = 3
-private const val TAB_TV = 4
-private const val TAB_LIBRARY = 5
-private const val TAB_SEARCH = 6
-private const val TAB_MIXES = 7
+private const val TAB_VIDEOS = 2
+private const val TAB_RADIO = 3
+private const val TAB_PODCAST = 4
+private const val TAB_TV = 5
+private const val TAB_LIBRARY = 6
+private const val TAB_SEARCH = 7
+private const val TAB_MIXES = 8
 
 /**
  * Smoothly scroll a LazyList back to the top with eased deceleration.
@@ -7089,3 +7186,67 @@ private suspend fun LazyListState.scrollToTopEased() {
 
 /** Safely converts a nullable Float to non-null, defaulting to 0f for null. */
 private fun Float?.orZero(): Float = this ?: 0f
+
+/**
+ * The profile page overlay, extracted from [KinaaviApp] so the latter's composable
+ * method stays under the JVM method-size ceiling. Callers own the lifecycle state
+ * (showProfileScreen / showAccountSelector / webSession) and pass it in via
+ * callbacks.
+ */
+@Composable
+private fun ProfileScreenOverlay(
+    viewModel: MainViewModel,
+    account: Account?,
+    googleAccounts: List<GoogleAccountSession>,
+    activeAccountId: String?,
+    activeProfileId: String?,
+    hazeState: HazeState,
+    onClose: () -> Unit,
+    onAddAccount: () -> Unit,
+    onSwitchAccount: () -> Unit,
+) {
+    val activeProfile = googleAccounts
+        .firstOrNull { it.accountId == activeAccountId }
+        ?.profiles
+        ?.firstOrNull { it.profileId == activeProfileId }
+    val userName = activeProfile?.name ?: account?.name ?: ""
+    val userAvatar = activeProfile?.avatar
+    val spotifyConnected = AppSettings.spotifyOauthRefreshToken.value.isNotBlank()
+        || AppSettings.spotifySpdcToken.value.isNotBlank()
+    val favoriteLanguages = listOfNotNull(
+        AppSettings.preferredMoodLanguage.value,
+        AppSettings.translationLanguage.value,
+    ).filter { it.isNotBlank() }
+    ProfileScreen(
+        userName = userName,
+        userAvatar = userAvatar,
+        onBack = onClose,
+        googleAccounts = googleAccounts,
+        activeAccountId = activeAccountId,
+        activeProfileId = activeProfileId,
+        onSelectProfile = { selected, profile ->
+            viewModel.selectProfile(selected.accountId, profile.profileId)
+            onClose()
+        },
+        onAddAccount = { onAddAccount(); onClose() },
+        onRemoveAccount = { selected ->
+            viewModel.removeAccount(selected.accountId)
+            onClose()
+        },
+        onSwitchAccount = { onSwitchAccount(); onClose() },
+        spotifyConnected = spotifyConnected,
+        onConnectSpotify = {
+            onClose()
+            viewModel.navigator.push(AppRoute.Spotify)
+        },
+        libraryCount = 0,
+        favoriteLanguages = favoriteLanguages,
+        replaySummary = null,
+        onShareReplay = {},
+        onOpenSettings = {
+            onClose()
+            viewModel.navigator.push(AppRoute.Settings)
+        },
+        hazeState = hazeState,
+    )
+}

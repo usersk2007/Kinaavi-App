@@ -110,6 +110,27 @@ object SpotifyPkceOAuth {
         "client_id" to clientId,
     )
 
+    /**
+     * True while an access token minted at `expiresAtMs` is still usable at
+     * `nowMs`, with [skewMs] of safety margin so a token never dies mid-request.
+     */
+    fun isAccessTokenFresh(expiresAtMs: Long, nowMs: Long, skewMs: Long = 60_000L): Boolean =
+        expiresAtMs > nowMs + skewMs
+
+    /**
+     * Whether the stored tokens need a silent refresh right now: we hold a
+     * refresh token (the durable credential — login is only needed again when
+     * even that is gone or Spotify revokes it) and the access token is
+     * missing or inside the skew window.
+     */
+    fun needsRefresh(
+        hasAccessToken: Boolean,
+        expiresAtMs: Long,
+        nowMs: Long,
+        hasRefreshToken: Boolean,
+        skewMs: Long = 60_000L,
+    ): Boolean = hasRefreshToken && (!hasAccessToken || !isAccessTokenFresh(expiresAtMs, nowMs, skewMs))
+
     private fun encode(value: String): String {
         var encoded = ""
         for (c in value.toCharArray()) {

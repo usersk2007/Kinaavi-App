@@ -233,6 +233,21 @@ enum class SongSort {
     DATE_ADDED_DESC,
 }
 
+/** Preferred container format for FFmpeg muxed output. */
+enum class FfmpegMuxFormat(val label: String) {
+    AUTO("Auto"),
+    MP4("MP4"),
+    MKV("MKV"),
+}
+
+/** Preferred max resolution for FFmpeg muxed output. */
+enum class FfmpegMuxResolution(val label: String) {
+    AUTO("Auto"),
+    R720P("720p"),
+    R1080P("1080p"),
+    R4K("4K"),
+}
+
 /**
  * App settings, backed by SharedPreferences and exposed as flows.
  *
@@ -548,6 +563,9 @@ object AppSettings {
      */
     val onboardingComplete = MutableStateFlow(false)
 
+    /** Whether the first-launch spotlight walkthrough has been completed. */
+    val walkthroughCompleted = MutableStateFlow(false)
+
     /** Requests a sustained high-refresh UI. Off keeps Android's automatic policy. */
     val highPerformanceMode = MutableStateFlow(true)
 
@@ -750,6 +768,20 @@ object AppSettings {
     val preferredStreamTier = MutableStateFlow(StreamTierOverride.AUTO)
     @Volatile
     var manualFormatSwitchActive = false
+
+    // ---- FFmpeg Muxing Defaults ----
+    val ffmpegMuxFormat = MutableStateFlow(FfmpegMuxFormat.AUTO)
+    val ffmpegMuxResolution = MutableStateFlow(FfmpegMuxResolution.AUTO)
+    val ffmpegAutoEmbedLyrics = MutableStateFlow(true)
+
+    // ---- M3U / XMLTV EPG ----
+    val m3uUrl = MutableStateFlow("")
+    val xmltvUrl = MutableStateFlow("")
+    val epgCacheMinutes = MutableStateFlow(1440)
+
+    // ---- Glass appearance ----
+    val dynamicTint = MutableStateFlow(true)
+    val oledDarkMode = MutableStateFlow(false)
 
     fun effectiveVoicePitchRatio(): Float {
         val totalSemitones = (voiceChangerMode.value.baseSemitones + voiceDepthSemitones.value)
@@ -1198,6 +1230,7 @@ object AppSettings {
         showListenTogetherButton.value = prefs.getBoolean(KEY_LISTEN_TOGETHER_BUTTON, false)
         reduceAnimation.value = prefs.getBoolean(KEY_REDUCE_ANIMATION, false)
         onboardingComplete.value = prefs.getBoolean(KEY_ONBOARDING_COMPLETE, false)
+        walkthroughCompleted.value = prefs.getBoolean(KEY_WALKTHROUGH_COMPLETED, false)
         highPerformanceMode.value = prefs.getBoolean(KEY_HIGH_PERFORMANCE_MODE, true)
         performanceRefreshRate.value = normalizePerformanceRefreshRate(
             prefs.getInt(KEY_PERFORMANCE_REFRESH_RATE, DEFAULT_PERFORMANCE_REFRESH_RATE),
@@ -1359,6 +1392,20 @@ object AppSettings {
                 prefs.getString(KEY_PREFERRED_STREAM_TIER, null) ?: StreamTierOverride.AUTO.name,
             )
         }.getOrDefault(StreamTierOverride.AUTO)
+        ffmpegMuxFormat.value = runCatching {
+            FfmpegMuxFormat.valueOf(prefs.getString(KEY_FFMPEG_MUX_FORMAT, null) ?: FfmpegMuxFormat.AUTO.name)
+        }.getOrDefault(FfmpegMuxFormat.AUTO)
+        ffmpegMuxResolution.value = runCatching {
+            FfmpegMuxResolution.valueOf(
+                prefs.getString(KEY_FFMPEG_MUX_RESOLUTION, null) ?: FfmpegMuxResolution.AUTO.name,
+            )
+        }.getOrDefault(FfmpegMuxResolution.AUTO)
+        ffmpegAutoEmbedLyrics.value = prefs.getBoolean(KEY_FFMPEG_AUTO_EMBED_LYRICS, true)
+        m3uUrl.value = prefs.getString(KEY_M3U_URL, "").orEmpty()
+        xmltvUrl.value = prefs.getString(KEY_XMLTV_URL, "").orEmpty()
+        epgCacheMinutes.value = prefs.getInt(KEY_EPG_CACHE_MINUTES, 1440).coerceIn(60, 43200)
+        dynamicTint.value = prefs.getBoolean(KEY_DYNAMIC_TINT, true)
+        oledDarkMode.value = prefs.getBoolean(KEY_OLED_DARK_MODE, false)
     }
 
     /**
@@ -1747,6 +1794,16 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_ONBOARDING_COMPLETE, true).apply()
     }
 
+    fun setWalkthroughCompleted(value: Boolean) {
+        walkthroughCompleted.value = value
+        prefs.edit().putBoolean(KEY_WALKTHROUGH_COMPLETED, value).apply()
+    }
+
+    fun resetWalkthrough() {
+        walkthroughCompleted.value = false
+        prefs.edit().putBoolean(KEY_WALKTHROUGH_COMPLETED, false).apply()
+    }
+
     fun setStopOnTaskRemoved(value: Boolean) {
         stopOnTaskRemoved.value = value
         prefs.edit().putBoolean(KEY_STOP_ON_TASK_REMOVED, value).apply()
@@ -1977,6 +2034,62 @@ object AppSettings {
         preferredStreamTier.value = tier
         if (::prefs.isInitialized) {
             prefs.edit().putString(KEY_PREFERRED_STREAM_TIER, tier.name).apply()
+        }
+    }
+
+    fun setFfmpegMuxFormat(format: FfmpegMuxFormat) {
+        ffmpegMuxFormat.value = format
+        if (::prefs.isInitialized) {
+            prefs.edit().putString(KEY_FFMPEG_MUX_FORMAT, format.name).apply()
+        }
+    }
+
+    fun setFfmpegMuxResolution(resolution: FfmpegMuxResolution) {
+        ffmpegMuxResolution.value = resolution
+        if (::prefs.isInitialized) {
+            prefs.edit().putString(KEY_FFMPEG_MUX_RESOLUTION, resolution.name).apply()
+        }
+    }
+
+    fun setFfmpegAutoEmbedLyrics(embed: Boolean) {
+        ffmpegAutoEmbedLyrics.value = embed
+        if (::prefs.isInitialized) {
+            prefs.edit().putBoolean(KEY_FFMPEG_AUTO_EMBED_LYRICS, embed).apply()
+        }
+    }
+
+    fun setM3uUrl(url: String) {
+        m3uUrl.value = url
+        if (::prefs.isInitialized) {
+            prefs.edit().putString(KEY_M3U_URL, url).apply()
+        }
+    }
+
+    fun setXmltvUrl(url: String) {
+        xmltvUrl.value = url
+        if (::prefs.isInitialized) {
+            prefs.edit().putString(KEY_XMLTV_URL, url).apply()
+        }
+    }
+
+    fun setEpgCacheMinutes(minutes: Int) {
+        epgCacheMinutes.value = minutes.coerceIn(60, 43200)
+        if (::prefs.isInitialized) {
+            prefs.edit().putInt(KEY_EPG_CACHE_MINUTES, epgCacheMinutes.value).apply()
+        }
+    }
+
+    fun setDynamicTint(value: Boolean) {
+        dynamicTint.value = value
+        if (::prefs.isInitialized) {
+            prefs.edit().putBoolean(KEY_DYNAMIC_TINT, value).apply()
+        }
+    }
+
+    fun setOledDarkMode(value: Boolean) {
+        oledDarkMode.value = value
+        if (::prefs.isInitialized) {
+            prefs.edit().putBoolean(KEY_OLED_DARK_MODE, value).apply()
         }
     }
 
@@ -2742,6 +2855,7 @@ object AppSettings {
     private const val KEY_CACHE_LIMIT = "audio_cache_limit_bytes"
     private const val KEY_REDUCE_ANIMATION = "reduce_animation"
     private const val KEY_ONBOARDING_COMPLETE = "onboarding_complete"
+    private const val KEY_WALKTHROUGH_COMPLETED = "walkthrough_completed"
     private const val KEY_HIGH_PERFORMANCE_MODE = "high_performance_mode"
     private const val KEY_PERFORMANCE_REFRESH_RATE = "performance_refresh_rate"
     private const val KEY_STOP_ON_TASK_REMOVED = "stop_on_task_removed"
@@ -2854,6 +2968,15 @@ object AppSettings {
     private const val KEY_VOICE_CHANGER_MODE = "voice_changer_mode"
     private const val KEY_VOICE_DEPTH_SEMITONES = "voice_depth_semitones"
     private const val KEY_PREFERRED_STREAM_TIER = "preferred_stream_tier"
+
+    private const val KEY_FFMPEG_MUX_FORMAT = "ffmpeg_mux_format"
+    private const val KEY_FFMPEG_MUX_RESOLUTION = "ffmpeg_mux_resolution"
+    private const val KEY_FFMPEG_AUTO_EMBED_LYRICS = "ffmpeg_auto_embed_lyrics"
+    private const val KEY_M3U_URL = "m3u_url"
+    private const val KEY_XMLTV_URL = "xmltv_url"
+    private const val KEY_EPG_CACHE_MINUTES = "epg_cache_minutes"
+    private const val KEY_DYNAMIC_TINT = "dynamic_tint"
+    private const val KEY_OLED_DARK_MODE = "oled_dark_mode"
 }
 
 

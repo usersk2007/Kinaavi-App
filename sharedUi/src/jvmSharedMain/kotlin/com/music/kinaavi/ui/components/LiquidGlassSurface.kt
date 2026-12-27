@@ -23,7 +23,7 @@ import dev.chrisbanes.haze.HazeTint
 object KinaaviLayout {
     val PAGE_GUTTER = 16.dp
     val BAR_GUTTER = 16.dp
-    val SHELF_CARD_WIDTH = 150.dp
+    val SHELF_CARD_WIDTH = 168.dp
     val FLOATING_BAR_MAX_WIDTH = 440.dp
 }
 

@@ -32,12 +32,12 @@ jobs:
           java-version: ${{ env.JAVA_VERSION }}
           cache: 'gradle'
 
+      # See ci.yml: setup-android@v3's `sdkmanager tools` no longer exists
+      # in cmdline-tools 16.0 and fails every run. Install packages directly.
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-        with:
-          api-level: 36
-          build-tools-version: 36.0.0
-          ndk-version: r27c
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12077973"
 
       - name: Cache Gradle wrapper
         uses: actions/cache@v4

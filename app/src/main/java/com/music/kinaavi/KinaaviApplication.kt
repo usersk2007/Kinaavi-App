@@ -233,6 +233,12 @@ class KinaaviApplication : Application(), SingletonImageLoader.Factory, Configur
         // The public "apps open right now" count; see Presence.
         com.music.kinaavi.data.presence.AndroidPresence.install(this)
         backgroundInit.join()
+        // Silent Spotify OAuth refresh: the access token lives ~1 hour, and
+        // without spending the stored refresh token every Spotify surface
+        // died an hour after login. No-op when signed out or still fresh.
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            runCatching { com.music.kinaavi.auth.SpotifyOAuthRefresher.refreshIfNeeded() }
+        }
     }
 
     /**

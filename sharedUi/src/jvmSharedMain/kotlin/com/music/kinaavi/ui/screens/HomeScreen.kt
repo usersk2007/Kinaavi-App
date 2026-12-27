@@ -14,6 +14,8 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import com.music.kinaavi.ui.components.longPressMenuClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -48,6 +50,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -245,11 +248,22 @@ fun HomeScreen(
                                 newRelease = heroNewRelease,
                                 deepCut = heroDeepCut,
                                 tastePulseDetail = tasteDetail,
+                                replayArtwork = heroSpotlight?.thumbnailUrl,
+                                // Theme A: Replay is a separate seasonal card, only
+                                // inside its window (the callback is null outside it).
+                                showReplayWeek = onOpenMonthlyReplay != null,
                                 onItemClick = { heroItem -> onItemClick(heroItem, "") },
-                                onOpenCapsule = { onOpenMonthlyReplay?.invoke() },
+                                onOpenReplay = { onOpenMonthlyReplay?.invoke() },
                                 modifier = Modifier.padding(bottom = 18.dp),
                             )
                         }
+                    }
+                    item {
+                        FeaturedArtistsRow(
+                            shelves = state.data,
+                            onItemClick = onItemClick,
+                            modifier = Modifier.padding(bottom = 10.dp),
+                        )
                     }
                     itemsIndexedShelves(
                         shelves = state.data,
@@ -656,6 +670,97 @@ internal fun SectionHeader(title: String, subtitle: String = "", onShowAll: (() 
         }
     }
 }
+
+/** A horizontal carousel of artist cards pulled from the feed's artist shelves. */
+@Composable
+private fun FeaturedArtistsRow(
+    shelves: List<HomeShelf>,
+    onItemClick: (ShelfItem, String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val artists = shelves.flatMap { it.items }
+        .filter { it.browseId?.startsWith("UC") == true || it.title.contains("artist", ignoreCase = true) }
+        .distinctBy { it.title }
+        .take(10)
+    if (artists.isEmpty()) return
+    Column(modifier = modifier) {
+        SectionHeader(title = "Featured Artists")
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = PAGE_GUTTER),
+        ) {
+            Spacer(Modifier.width(PAGE_GUTTER))
+            artists.forEachIndexed { index, item ->
+                ShelfCard(
+                    item = item,
+                    onClick = { onItemClick(item, "Featured Artists") },
+                    modifier = Modifier.width(168.dp),
+                )
+                Spacer(Modifier.width(12.dp))
+            }
+            Spacer(Modifier.width(PAGE_GUTTER))
+        }
+    }
+}
+
+/** A horizontal row of language catalog tiles for browsing content by language. */
+@Composable
+private fun LanguageTilesRow(modifier: Modifier = Modifier) {
+    val languages = listOf(
+        "All" to "IN", "Tamil" to "IN", "English" to "US", "Hindi" to "IN",
+        "Telugu" to "IN", "Malayalam" to "IN", "Kannada" to "IN", "Bengali" to "IN",
+        "Punjabi" to "IN", "Marathi" to "IN", "Gujarati" to "IN", "Urdu" to "PK",
+        "Chinese" to "CN", "Japanese" to "JP", "Korean" to "KR", "Spanish" to "ES",
+        "French" to "FR", "German" to "DE", "Arabic" to "AE",
+    )
+    Column(modifier = modifier) {
+        SectionHeader(title = "Browse by Language")
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = PAGE_GUTTER),
+        ) {
+            Spacer(Modifier.width(PAGE_GUTTER))
+            languages.forEachIndexed { index, (lang, country) ->
+                val selected = remember { mutableStateOf(index == 0) }
+                Box(
+                    modifier = Modifier
+                        .clickable { selected.value = !selected.value }
+                        .padding(vertical = 4.dp)
+                        .background(
+                            if (selected.value) {
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.30f)
+                            },
+                        )
+                        .border(
+                            width = 0.7.dp,
+                            color = if (selected.value) {
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
+                            } else {
+                                Color.White.copy(alpha = 0.10f)
+                            },
+                        )
+                        .clip(RoundedCornerShape(20.dp)),
+                ) {
+                    Text(
+                        text = lang,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+            }
+            Spacer(Modifier.width(PAGE_GUTTER))
+        }
+    }
+}
+
 @Composable
 internal fun localizeShelfTitle(title: String): String {
     val trimmed = title.trim()

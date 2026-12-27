@@ -11,13 +11,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
-import androidx.core.view.WindowCompat
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
 import com.music.kinaavi.R
 import com.music.kinaavi.data.settings.AppBackgroundStyle
 import com.music.kinaavi.data.settings.AppFont
@@ -25,61 +25,49 @@ import com.music.kinaavi.data.settings.AppFont
 val AccentRed = Color(0xFFFA2D48)
 
 /**
- * The Kinaavi Charcoal identity: warm near-black surfaces, ivory text and a
- * single brass accent — quiet, editorial and deliberately monochrome-first.
+ * Kinaavi Liquid Glass identity: deep indigo-black surfaces, frosted white text,
+ * and a vivid indigo→violet accent. Smooth, poured-glass, creamy dark.
  */
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFFC9A227),
-    onPrimary = Color(0xFF1A1405),
-    secondary = Color(0xFF9A968E),
-    onSecondary = Color(0xFF17171B),
-    tertiary = Color(0xFFB0764F),
-    onTertiary = Color(0xFF241207),
-    background = Color(0xFF0E0E10),
-    onBackground = Color(0xFFF2EFE9),
-    surface = Color(0xFF17171B),
-    onSurface = Color(0xFFF2EFE9),
-    surfaceVariant = Color(0xFF232329),
-    onSurfaceVariant = Color(0xFFA8A39A),
-    outline = Color(0xFF303038),
+    primary = Color(0xFF8B5CF6),
+    onPrimary = Color(0xFF0B0C14),
+    secondary = Color(0xFF7C3AED),
+    onSecondary = Color(0xFF0F172A),
+    tertiary = Color(0xFFC084FC),
+    onTertiary = Color(0xFF1E1B4B),
+    background = Color(0xFF0B0C14),
+    onBackground = Color(0xFFF1F5F9),
+    surface = Color(0xFF0F172A),
+    onSurface = Color(0xFFF8FAFC),
+    surfaceVariant = Color(0xFF1E293B),
+    onSurfaceVariant = Color(0xFFCBD5E1),
+    outline = Color(0xFF334155),
 )
 
 private val LightColors = lightColorScheme(
-    primary = Color(0xFF8A6D1F),
-    onPrimary = Color.White,
-    secondary = Color(0xFF5E5A52),
-    onSecondary = Color.White,
-    tertiary = Color(0xFF8C5A36),
-    onTertiary = Color.White,
-    background = Color(0xFFF6F3ED),
-    onBackground = Color(0xFF1D1C19),
+    primary = Color(0xFF6D28D9),
+    onPrimary = Color(0xFFFFFFFF),
+    secondary = Color(0xFF5B21B6),
+    onSecondary = Color(0xFFFFFFFF),
+    tertiary = Color(0xFFA855F7),
+    onTertiary = Color(0xFFFFFFFF),
+    background = Color(0xFFF1F5F9),
+    onBackground = Color(0xFF0B0C14),
     surface = Color(0xFFFFFFFF),
-    onSurface = Color(0xFF1D1C19),
-    surfaceVariant = Color(0xFFECE7DC),
-    onSurfaceVariant = Color(0xFF6E6A61),
-    outline = Color(0xFFD8D2C4),
+    onSurface = Color(0xFF0B0C14),
+    surfaceVariant = Color(0xFFF8FAFC),
+    onSurfaceVariant = Color(0xFF64748B),
+    outline = Color(0xFFCBD5E1),
 )
 
-/**
- * The liquid-glass shape scale: rounder at every step than Material's
- * defaults, so cards, sheets and menus read as poured glass rather than
- * cut panels. Applied app-wide through [KinaaviTheme]; components that set
- * their own shape keep it.
- */
 private val KinaaviShapes = androidx.compose.material3.Shapes(
-    extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
-    small = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
-    medium = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
-    large = androidx.compose.foundation.shape.RoundedCornerShape(26.dp),
-    extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(32.dp),
+    extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
+    small = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+    medium = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+    large = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
+    extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(36.dp),
 )
 
-/**
- * Outfit, Kinaavi's default face since 0.10.1 (Open Font License, bundled
- * from Google Fonts). A geometric sans with true cuts per weight, chosen so
- * the app's voice stops reading as SF Pro with a violet coat of paint:
- * [AppFont.LEGACY] keeps the old SF Pro Display scale for anyone who wants it.
- */
 val OutfitDisplay = FontFamily(
     Font(R.font.outfit_regular, FontWeight.W400),
     Font(R.font.outfit_medium, FontWeight.W500),
@@ -88,15 +76,6 @@ val OutfitDisplay = FontFamily(
     Font(R.font.outfit_extrabold, FontWeight.W800),
 )
 
-/*
- * Letter spacing measured off Apple Music's own screens: the spacing the
- * bundled Display cut needs, at the weight it draws, to set a line to the
- * width Apple sets it. Apple sets text under 20pt in SF Pro Text, which is
- * spaced looser than Display, so the small sizes open up — about +0.25 to
- * +0.4 at 12 to 14 — and the spacing closes as the size grows, to just under
- * nothing for semibold titles at 18 to 24. The large titles had nothing to
- * measure against and follow the same trend.
- */
 private val KinaaviTypography = Typography(
     displayLarge = TextStyle(fontWeight = FontWeight.W800, fontSize = 34.sp, lineHeight = 40.sp, letterSpacing = (-0.6).sp),
     headlineLarge = TextStyle(fontWeight = FontWeight.W800, fontSize = 29.sp, lineHeight = 34.sp, letterSpacing = (-0.5).sp),
@@ -109,11 +88,6 @@ private val KinaaviTypography = Typography(
     labelSmall = TextStyle(fontWeight = FontWeight.W600, fontSize = 11.sp, letterSpacing = 0.3.sp),
 ).withFamily(OutfitDisplay)
 
-/**
- * SF Pro Display as the app first shipped it, before the default face moved
- * to [OutfitDisplay]: each weight draws its own cut, Heavy included. Kept for
- * [AppFont.LEGACY].
- */
 val SFProDisplayLegacy = FontFamily(
     Font(R.font.sf_pro_display_regular, FontWeight.W400),
     Font(R.font.sf_pro_display_medium, FontWeight.W500),
@@ -122,7 +96,6 @@ val SFProDisplayLegacy = FontFamily(
     Font(R.font.sf_pro_display_heavy, FontWeight.W800),
 )
 
-// Heavy, tight typography — the original scale [AppFont.LEGACY] restores.
 private val LegacyTypography = Typography(
     displayLarge = TextStyle(fontWeight = FontWeight.W800, fontSize = 34.sp, letterSpacing = (-0.8).sp),
     headlineLarge = TextStyle(fontWeight = FontWeight.W800, fontSize = 30.sp, letterSpacing = (-0.7).sp),
@@ -135,7 +108,6 @@ private val LegacyTypography = Typography(
     labelSmall = TextStyle(fontWeight = FontWeight.W600, fontSize = 11.sp),
 ).withFamily(SFProDisplayLegacy)
 
-/** Applies [family] to every style in the scale, so nothing is left on Roboto. */
 private fun Typography.withFamily(family: FontFamily) = Typography(
     displayLarge = displayLarge.copy(fontFamily = family),
     displayMedium = displayMedium.copy(fontFamily = family),
@@ -198,9 +170,9 @@ private val ArtisticScriptTypography = KinaaviTypography.scaledFor(FontFamily.Cu
 
 fun backgroundPaletteFor(style: AppBackgroundStyle, darkTheme: Boolean): List<Color> = when (style) {
     AppBackgroundStyle.PRISM_AURORA -> if (darkTheme) {
-        listOf(Color(0xFF0E0E10), Color(0xFF17171B), Color(0xFF1F1E23), Color(0xFF0A0A0C))
+        listOf(Color(0xFF0B0C14), Color(0xFF1E1B4B), Color(0xFF312E81), Color(0xFF0A0A0C))
     } else {
-        listOf(Color(0xFFF6F3ED), Color(0xFFEEE9DF), Color(0xFFF1EDE3))
+        listOf(Color(0xFFF1F5F9), Color(0xFFE2E8F0), Color(0xFFEAEAF7))
     }
     AppBackgroundStyle.OBSIDIAN_GOLD -> if (darkTheme) {
         listOf(Color(0xFF100C08), Color(0xFF281B0D), Color(0xFF141118), Color(0xFF070709))
@@ -229,9 +201,9 @@ fun backgroundPaletteFor(style: AppBackgroundStyle, darkTheme: Boolean): List<Co
     }
     AppBackgroundStyle.ADAPTIVE,
     AppBackgroundStyle.CUSTOM_PHOTO -> if (darkTheme) {
-        listOf(Color(0xFF0E0E10), Color(0xFF0E0E10))
+        listOf(Color(0xFF0B0C14), Color(0xFF0B0C14))
     } else {
-        listOf(Color(0xFFF6F3ED), Color(0xFFF6F3ED))
+        listOf(Color(0xFFF1F5F9), Color(0xFFF1F5F9))
     }
 }
 
@@ -247,7 +219,7 @@ fun KinaaviTheme(
         val brightness = 0.299f * accentSeed.red + 0.587f * accentSeed.green + 0.114f * accentSeed.blue
         baseScheme.copy(
             primary = accentSeed,
-            onPrimary = if (brightness > 0.55f) Color(0xFF1A1405) else Color.White,
+            onPrimary = if (brightness > 0.55f) Color(0xFF0B0C14) else Color(0xFFFFFFFF),
             tertiary = accentSeed.copy(alpha = 0.82f),
         )
     } else {
@@ -272,16 +244,6 @@ fun KinaaviTheme(
     )
 }
 
-/**
- * Draws the status and navigation bar glyphs dark or light.
- *
- * `enableEdgeToEdge()` decides this from the *system* dark-mode setting, which
- * is the wrong input the moment the in-app theme disagrees with it: Light theme
- * on a phone in dark mode left white icons on a white bar, invisible. The bars
- * have to follow the content the app is actually painting. The player supplies
- * its own stable light-icon value and paints contrast behind it; every other
- * surface follows the theme. Hence a parameter rather than reading it here.
- */
 @Composable
 fun SystemBarIcons(dark: Boolean) {
     val view = LocalView.current
@@ -294,4 +256,3 @@ fun SystemBarIcons(dark: Boolean) {
         }
     }
 }
-

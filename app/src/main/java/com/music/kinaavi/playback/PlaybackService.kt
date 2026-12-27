@@ -1434,8 +1434,18 @@ class PlaybackService : MediaLibraryService() {
     override fun onCreate() {
         super.onCreate()
 
+        // AuthStore reads EncryptedSharedPreferences (KeyStore crypto init) —
+        // far too heavy to block onCreate/onStartCommand on the main thread
+        // (executing-service ANR risk). Nothing resolves a stream before the
+        // user taps Play, so load the cookie off-thread; resolvers read it then.
         if (com.music.kinaavi.data.innertube.Innertube.cookie == null) {
-            com.music.kinaavi.data.innertube.Innertube.cookie = com.music.kinaavi.auth.AuthStore(this).cookie
+            val appContext = applicationContext
+            scope.launch(Dispatchers.IO) {
+                runCatching {
+                    com.music.kinaavi.data.innertube.Innertube.cookie =
+                        com.music.kinaavi.auth.AuthStore(appContext).cookie
+                }
+            }
         }
 
         // First, because everything below assumes it is standing up fresh and
@@ -1617,7 +1627,7 @@ class PlaybackService : MediaLibraryService() {
                     .build()
             }
             if (com.music.kinaavi.data.radio.IptvClient.isIptvId(videoId)) {
-                val iptvUrl = com.music.kinaavi.data.radio.IptvClient.streamUrlFor(videoId)
+                val iptvUrl = com.music.kinaavi.data.radio.IptvClient.resolvedStreamUrlFor(videoId)
                     ?: throw java.io.IOException("Live TV IPTV stream unavailable for $videoId")
                 NerdStats.recordSource(videoId, "Live TV IPTV")
                 val iptvHeaders = com.music.kinaavi.data.radio.IptvClient.headersFor(videoId)

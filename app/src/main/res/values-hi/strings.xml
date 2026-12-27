@@ -1598,6 +1598,50 @@
     <string name="replay_unlock_title">आपका Kinaavi 2026 Replay तैयार है</string>
     <string name="replay_unlock_body">अपनी संगीत यात्रा को फिर से जिएं — शीर्ष कलाकार, मूड आर्क और उपलब्धियाँ।</string>
     <string name="replay_unlock_action">Replay खोलें</string>
+    <string name="walkthrough_step1_title">Featured Artists, just for you</string>
+    <string name="walkthrough_step1_body">Your Home surface surfaces artists and mixes personalized from your listening history. Tap any card to start playing instantly.</string>
+    <string name="walkthrough_step2_title">Language-First Channels</string>
+    <string name="walkthrough_step2_body">Live TV, FM Radio and Podcasts are grouped by language � Tamil, English, Hindi and 15+ more. Browse by language from the Home tiles.</string>
+    <string name="walkthrough_step3_title">Spotify Podcast Sync</string>
+    <string name="walkthrough_step3_body">Connect Spotify with one-tap PKCE sign-in. Once connected, your podcasts appear here and the sign-in prompt hides automatically.</string>
+    <string name="walkthrough_step4_title">AI Search &amp; Zero-Lag Lyrics</string>
+    <string name="walkthrough_step4_body">Search across every source at once, and get millisecond-synced lyrics � even when no online .lrc exists, thanks to AI vocal transcription fallback.</string>
+    <string name="walkthrough_step5_title">Downloads &amp; User Replay</string>
+    <string name="walkthrough_step5_body">Download tracks for offline listening with embedded cover art and lyrics. Your Replay story deck is always available � anytime, no wait.</string>
+    <string name="profile">Profile</string>
+    <!-- FFmpeg muxing defaults -->
+    <string name="ffmpeg_muxing_title">FFmpeg Muxing Defaults</string>
+    <string name="ffmpeg_muxing_footer">Container format, max resolution and auto-embed behaviour applied when muxing downloaded or converted tracks.</string>
+    <string name="ffmpeg_mux_format">Container format</string>
+    <string name="ffmpeg_mux_resolution">Max resolution</string>
+    <string name="ffmpeg_auto_embed_lyrics">Auto-embed synced lyrics</string>
+    <string name="ffmpeg_auto_embed_lyrics_sub">Burn LRC subtitles into the muxed file where a player supports them.</string>
+
+    <!-- M3U / XMLTV EPG -->
+    <string name="epg_title">Live TV EPG</string>
+    <string name="epg_footer">M3U playlist and XMLTV guide URLs plus how long guide data is cached.</string>
+    <string name="epg_m3u_url">M3U playlist URL</string>
+    <string name="epg_m3u_url_hint">https://example.com/playlist.m3u</string>
+    <string name="epg_xmltv_url">XMLTV guide URL</string>
+    <string name="epg_xmltv_url_hint">https://example.com/guide.xmltv</string>
+    <string name="epg_cache_minutes">EPG cache duration</string>
+
+    <!-- Glass appearance -->
+    <string name="glass_appearance_title">Liquid Glass Appearance</string>
+    <string name="glass_appearance_footer">Blur intensity, dynamic tint and OLED black behaviour for glass surfaces.</string>
+    <string name="glass_dynamic_tint">Dynamic tint</string>
+    <string name="glass_dynamic_tint_sub">Tint glass from the active artwork&#8217;s dominant colours.</string>
+    <string name="glass_oled_dark">OLED dark mode</string>
+    <string name="glass_oled_dark_sub">Use true black (#000000) on glass surfaces for OLED panels.</string>
+
+    <!-- Walkthrough -->
+    <string name="walkthrough_title">Walkthrough</string>
+    <string name="walkthrough_footer">Replay the first-launch spotlight tour.</string>
+    <string name="walkthrough_reset">Reset walkthrough</string>
+    <string name="walkthrough_reset_sub">Show the spotlight tour again on next launch.</string>
 </resources>
+
+
+
 
 

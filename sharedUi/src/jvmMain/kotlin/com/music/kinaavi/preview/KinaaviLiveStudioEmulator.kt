@@ -35,7 +35,7 @@ import java.io.File
  *
  * Renders an authentic Android phone frame (412dp x 915dp) on a clean studio
  * white (#F8F9FA) backdrop, auto-positioned on the RIGHT half of the Windows
- * desktop beside Kilo Code (left half).
+ * desktop beside the editor (left half).
  *
  * Watches `preview_active_route.txt` so that whenever any screen file
  * (HomeScreen, ArtistScreen, PodcastScreen, TvScreen, NowPlaying,

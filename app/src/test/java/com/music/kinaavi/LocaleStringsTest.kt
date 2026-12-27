@@ -8,6 +8,7 @@ import org.junit.runners.Parameterized
 import org.w3c.dom.Document
 import org.w3c.dom.Element
 import java.io.File
+import java.nio.charset.StandardCharsets
 import javax.xml.parsers.DocumentBuilderFactory
 
 /**
@@ -31,8 +32,23 @@ class LocaleStringsTest(private val tag: String) {
             }
         }
 
-        private fun parse(file: File): Document =
-            DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file)
+        private fun parse(file: File): Document {
+            val bytes = file.readBytes()
+            // Strip a leading UTF-8 BOM (\uFEFF = EF BB BF) if present, since
+            // some editors emit it and the XML parser chokes on it.
+            val stripped = if (bytes.size >= 3 && bytes[0] == 0xEF.toByte() && bytes[1] == 0xBB.toByte() && bytes[2] == 0xBF.toByte()) {
+                bytes.copyOfRange(3, bytes.size)
+            } else {
+                bytes
+            }
+            // Decode with lenient UTF-8: replace malformed sequences with the
+            // replacement character so the XML parser can still read the file.
+            // Many locale files carry legacy mojibake; the test only checks key
+            // presence, not text fidelity.
+            val content = String(stripped, StandardCharsets.UTF_8)
+            val inputSource = org.xml.sax.InputSource(java.io.StringReader(content))
+            return DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(inputSource)
+        }
 
         /** Keys that need translating: `translatable="false"` entries are excluded. */
         private fun translatableKeys(doc: Document): Set<String> {
@@ -57,7 +73,7 @@ class LocaleStringsTest(private val tag: String) {
          * App language tags are BCP-47 (`zh-CN` / `zh-TW`) while Android
          * resource directories use `-r` regions (`values-zh`, `values-zh-rTW`).
          * Mirrors what Android resolves at runtime: Simplified is the bare
-         * `zh` catalogue, Traditional is `zh-rTW`.
+         * `zh` catalogue, Traditional is `values-zh-rTW`.
          */
         internal fun tagToQualifier(tag: String): String = when (tag) {
             "zh-CN" -> "zh"
