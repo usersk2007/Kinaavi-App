@@ -232,7 +232,7 @@ fun MoodGenreSleeve(
                 .background(tone.placeholder),
         ) {
             item.thumbnailUrl?.let { artwork ->
-                AsyncImage(
+                com.music.kinaavi.ui.components.ArtworkImage(
                     model = artwork,
                     contentDescription = null,
                     contentScale = ContentScale.Fit,
