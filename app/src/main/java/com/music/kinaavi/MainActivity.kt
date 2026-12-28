@@ -144,6 +144,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.music.kinaavi.auth.SpotifyAuthActivity
+import com.music.kinaavi.auth.SpotifyLoginScreen
 import com.music.kinaavi.auth.GoogleAccountSession
 import com.music.kinaavi.auth.WebSessionMode
 import com.music.kinaavi.auth.YtMusicLoginScreen
@@ -757,6 +758,7 @@ private fun KinaaviApp(
     // year story is drawn from a calendar year rather than the page's period.
     var yearStoryOpen by rememberSaveable { mutableStateOf(false) }
     var showSpotifyCanvasAuth by remember { mutableStateOf(false) }
+    var showSpotifyLogin by remember { mutableStateOf(false) }
 
     // Hosted here rather than inside SourcesScreen so its frosted card has
     // something to blur: that screen is drawn inside the `hazeSource` subtree,
@@ -3393,9 +3395,8 @@ private fun KinaaviApp(
                                     )
                                 },
                                 onOpenLogin = {
-                                    // Working sign-in path (sp_dc setup in Settings flow);
-                                    // PKCE activity dead-ends without a Client ID.
-                                    showSpotifyCanvasAuth = true
+                                    // Original Spotify authentication page.
+                                    showSpotifyLogin = true
                                 },
                                 onOpenTokenSetup = { showSpotifyCanvasAuth = true },
                                 contentPadding = listPadding,
@@ -3507,7 +3508,7 @@ private fun KinaaviApp(
                                 onTranslationLanguage = { showTranslationLanguage = true },
                                 onSources = { navigator.push(AppRoute.Sources) },
                                 onListenTogether = { navigator.push(AppRoute.ListenTogether) },
-                                onSpotifyCanvasAuth = { showSpotifyCanvasAuth = true },
+                                onSpotifyCanvasAuth = { showSpotifyLogin = true },
                                 onAppLanguage = { showAppLanguage = true },
                                 onEditSignatureApi = { editingSignatureApi = true },
                                 onConfirmBitPerfect = { confirmBitPerfect = it },
@@ -6417,6 +6418,20 @@ private fun KinaaviApp(
                     )
                 }
             }
+        }
+
+        // Original Spotify authentication page (accounts.spotify.com in a
+        // WebView): the user signs in with email/Google/Facebook there, and
+        // the session cookie is captured automatically — no paste box, no
+        // Client ID needed. Root overlay, per SpotifyLoginScreen's contract.
+        if (showSpotifyLogin) {
+            BackHandler { showSpotifyLogin = false }
+            SpotifyLoginScreen(
+                onConnected = { token ->
+                    AppSettings.setSpotifySpdcToken(token)
+                    showSpotifyLogin = false
+                },
+            )
         }
 
         if (showSpotifyCanvasAuth) {
