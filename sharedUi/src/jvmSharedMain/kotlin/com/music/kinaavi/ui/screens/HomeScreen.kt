@@ -249,29 +249,31 @@ fun HomeScreen(
                     val heroDeepCuts = state.data.lastOrNull()?.items.orEmpty()
                         .filter { it.thumbnailUrl != null && it !in heroArtists && it !in heroNewReleases }
                         .take(2)
-                    var spotlightPhoto by remember(heroArtists.firstOrNull()?.browseId) {
-                        mutableStateOf<String?>(null)
-                    }
-                    LaunchedEffect(heroArtists.firstOrNull()?.browseId) {
-                        val artist = heroArtists.firstOrNull() ?: return@LaunchedEffect
-                        spotlightPhoto = runCatching {
-                            AppleArtistPhotos.photoFor(artist.title) {
-                                state.data.flatMap { it.items }.map { it.title }
-                            }
-                        }.getOrNull()
-                    }
+                    // Artist photo state/effect lives inside the hero item below
+                    // (this LazyListScope block is not a composable context).
                     if (heroArtists.isNotEmpty() || heroNewReleases.isNotEmpty() || heroDeepCuts.isNotEmpty()) {
                         item(key = "kinaavi_home_heroes") {
                             // Deep cuts are computed with the other hero lists above.
                             val tasteDetail = currentSong?.artist?.takeIf { it.isNotBlank() }
                                 ?: state.data.firstOrNull { it.items.isNotEmpty() }?.items?.firstOrNull()?.subtitle.orEmpty()
+                            val spotlightPhotoState = remember(heroArtists.firstOrNull()?.browseId) {
+                                mutableStateOf<String?>(null)
+                            }
+                            LaunchedEffect(heroArtists.firstOrNull()?.browseId) {
+                                val artist = heroArtists.firstOrNull() ?: return@LaunchedEffect
+                                spotlightPhotoState.value = runCatching {
+                                    AppleArtistPhotos.photoFor(artist.title) {
+                                        state.data.flatMap { it.items }.map { it.title }
+                                    }
+                                }.getOrNull()
+                            }
                             HomeHeroStack(
                                 spotlights = heroArtists,
                                 newReleases = heroNewReleases,
                                 deepCuts = heroDeepCuts,
                                 tastePulseDetail = tasteDetail,
                                 replayArtwork = heroArtists.firstOrNull()?.thumbnailUrl,
-                                spotlightArtwork = spotlightPhoto,
+                                spotlightArtwork = spotlightPhotoState.value,
                                 // Theme A: Replay is a separate seasonal card, only
                                 // inside its window (the callback is null outside it).
                                 showReplayWeek = onOpenMonthlyReplay != null,
