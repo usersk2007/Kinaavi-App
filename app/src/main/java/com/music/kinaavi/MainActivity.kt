@@ -4134,7 +4134,7 @@ private fun KinaaviApp(
                                 homeState = homeState, listState = videosListState,
                                 contentPadding = listPadding,
                                 playRadio = playRadio, viewModel = viewModel,
-                                topArtists = topPicks.mapNotNull { it.artistName }
+                                topArtists = topPicks.orEmpty().mapNotNull { it.artistName }
                                     .map { it.trim() }.filter { it.isNotBlank() }
                                     .distinct().take(4),
                             )
