@@ -696,7 +696,7 @@ internal fun SectionHeader(title: String, subtitle: String = "", onShowAll: (() 
  * title/artist, fed by the listener's own [TopPick]s.
  */
 @Composable
-private fun TopPicksForYouRow(topPicks: List<TopPick>, onClick: (TopPick) -> Unit) {
+private fun TopPicksForYouRow(topPicks: List<TopPick>, onClick: (TopPick, String) -> Unit) {
     val palettes = listOf(
         Color(0xFFF97316) to Color(0xFFEA580C),
         Color(0xFFFB923C) to Color(0xFFEA580C),
@@ -718,7 +718,7 @@ private fun TopPicksForYouRow(topPicks: List<TopPick>, onClick: (TopPick) -> Uni
                         .height(300.dp)
                         .clip(RoundedCornerShape(28.dp))
                         .background(Brush.linearGradient(listOf(from, to)))
-                        .clickable { onClick(pick) },
+                        .clickable { onClick(pick, "Top Picks for You") },
                 ) {
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         val center = Offset(size.width * 0.68f, size.height * 0.34f)
