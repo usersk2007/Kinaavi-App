@@ -188,7 +188,7 @@
     <string name="shelf_mixed_for_you">Mixed for you</string>
     <string name="shelf_new_releases">New releases</string>
     <string name="shelf_quick_picks">Quick picks</string>
-    <string name="shelf_recents">Recents</string>
+    <string name="shelf_recents">Recently Played</string>
     <string name="shelf_recommended_music_videos">Recommended music videos</string>
     <string name="shelf_shorts">Shorts</string>
     <string name="shelf_similar_to">Similar to %1$s</string>

@@ -32,7 +32,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.lazy.LazyListState
 import com.music.kinaavi.ui.components.ShelfRow
 import androidx.compose.foundation.lazy.items
@@ -233,6 +237,13 @@ fun HomeScreen(
                 is UiState.Success -> {
                     if (recentlyPlayedLoading) {
                         recentlyPlayedSkeleton()
+                    }
+                    if (!topPicks.isNullOrEmpty()) {
+                        onTopPickClick?.let { handler ->
+                            item(key = "kinaavi_top_picks_for_you") {
+                                TopPicksForYouRow(topPicks = topPicks.orEmpty(), onClick = handler)
+                            }
+                        }
                     }
                     // Hero carousel count raised (owner): up to 3 featured ARTISTS
                     // (channel items, with a real artist photo loaded below —
@@ -573,7 +584,7 @@ internal fun HomeTitle(
                 .padding(end = 10.dp),
         )
         Text(
-            text = "Kinaavi",
+            text = title.ifBlank { "Kinaavi" },
             style = MaterialTheme.typography.headlineLarge.copy(
                 fontWeight = FontWeight.Bold,
                 letterSpacing = (-0.5).sp,
@@ -675,6 +686,96 @@ internal fun SectionHeader(title: String, subtitle: String = "", onShowAll: (() 
                     .clickable(onClick = onShowAll)
                     .padding(start = 12.dp, top = 4.dp, bottom = 4.dp),
             )
+        }
+    }
+}
+
+/**
+ * "Top Picks for You" editorial row (BitChord/Apple Listen Now treatment):
+ * large orange-gradient cards with concentric rings, artwork thumb and
+ * title/artist, fed by the listener's own [TopPick]s.
+ */
+@Composable
+private fun TopPicksForYouRow(topPicks: List<TopPick>, onClick: (TopPick) -> Unit) {
+    val palettes = listOf(
+        Color(0xFFF97316) to Color(0xFFEA580C),
+        Color(0xFFFB923C) to Color(0xFFEA580C),
+        Color(0xFFF59E0B) to Color(0xFFB45309),
+        Color(0xFFEF4444) to Color(0xFFB91C1C),
+    )
+    Column(modifier = Modifier.padding(bottom = 6.dp)) {
+        SectionHeader(title = "Top Picks for You")
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            items(topPicks.take(8), key = { "tpfy-" + (it.browseId ?: it.title) }) { pick ->
+                val idx = ((pick.title.hashCode() % palettes.size) + palettes.size) % palettes.size
+                val (from, to) = palettes[idx]
+                Box(
+                    modifier = Modifier
+                        .width(248.dp)
+                        .height(300.dp)
+                        .clip(RoundedCornerShape(28.dp))
+                        .background(Brush.linearGradient(listOf(from, to)))
+                        .clickable { onClick(pick) },
+                ) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val center = Offset(size.width * 0.68f, size.height * 0.34f)
+                        listOf(52f, 88f, 126f, 166f, 208f).forEachIndexed { ringIdx, radius ->
+                            drawCircle(
+                                color = Color.White.copy(alpha = 0.30f - ringIdx * 0.045f),
+                                radius = radius.dp.toPx(),
+                                center = center,
+                                style = Stroke(width = 1.4.dp.toPx()),
+                            )
+                        }
+                    }
+                    pick.images.firstOrNull()?.let { url ->
+                        com.music.kinaavi.ui.components.ArtworkImage(
+                            model = url.artworkAt(480),
+                            contentDescription = null,
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(14.dp)
+                                .size(72.dp)
+                                .clip(RoundedCornerShape(14.dp)),
+                        )
+                    }
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(16.dp)
+                            .padding(end = 84.dp),
+                    ) {
+                        Text(
+                            text = "Kinaavi Music",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White.copy(alpha = 0.85f),
+                        )
+                        Text(
+                            text = pick.title.ifBlank { pick.subtitle },
+                            style = MaterialTheme.typography.titleLarge,
+                            color = Color.White,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        val line2 = listOfNotNull(
+                            pick.artistName?.takeIf { it.isNotBlank() },
+                            pick.subtitle.takeIf { it.isNotBlank() && it != pick.title },
+                        ).joinToString(" · ")
+                        if (line2.isNotBlank()) {
+                            Text(
+                                text = line2,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = Color.White.copy(alpha = 0.85f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
