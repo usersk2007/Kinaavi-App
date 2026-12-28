@@ -646,7 +646,8 @@ data class SavedIptvSource(
                 addAll(langMap.entries.firstOrNull { it.key.equals(langName, ignoreCase = true) }?.value.orEmpty())
             }
         }
-            .distinctBy { it.streamUrl }
+            // Best variant first, then one entry per channel name — no repeated
+            // boxes for the same channel at different qualities/sources.
             .sortedByDescending { ch ->
                 val n = ch.name.lowercase()
                 when {
@@ -656,6 +657,7 @@ data class SavedIptvSource(
                     else -> 1
                 }
             }
+            .distinctBy { it.name.lowercase().trim() }
 
         if (merged.isEmpty()) emptyList()
         else {

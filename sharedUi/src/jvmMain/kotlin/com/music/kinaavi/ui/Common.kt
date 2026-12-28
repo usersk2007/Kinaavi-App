@@ -9,7 +9,7 @@ object Common {
     /** Bar gutter for top/bottom bars. */
     val BAR_GUTTER = 16.dp
     /** Shelf card width for horizontal scrolling shelves. */
-    val SHELF_CARD_WIDTH = 168.dp
+    val SHELF_CARD_WIDTH = 184.dp
     /** Maximum width for the floating bottom bar. */
     val FLOATING_BAR_MAX_WIDTH = 440.dp
     /** Default card corner radius. */

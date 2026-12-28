@@ -232,14 +232,23 @@ fun HomeScreen(
                     if (recentlyPlayedLoading) {
                         recentlyPlayedSkeleton()
                     }
+                    // Featured artist = the ARTIST's photo (channel art), never a
+                    // random song cover (owner). No artist in feed → no spotlight card.
                     val heroSpotlight = state.data.asSequence()
                         .flatMap { it.items.asSequence() }
-                        .firstOrNull { it.thumbnailUrl != null && !it.isVideo }
-                    if (heroSpotlight != null) {
+                        .firstOrNull { it.thumbnailUrl != null && it.browseId?.startsWith("UC") == true }
+                        ?: state.data.asSequence()
+                            .flatMap { it.items.asSequence() }
+                            .firstOrNull {
+                                it.thumbnailUrl != null &&
+                                    (it.title.contains("artist", ignoreCase = true) ||
+                                        it.subtitle.contains("artist", ignoreCase = true))
+                            }
+                    val heroNewRelease = state.data.firstOrNull {
+                        it.title.contains("new", ignoreCase = true)
+                    }?.items?.firstOrNull() ?: state.data.getOrNull(1)?.items?.firstOrNull()
+                    if (heroSpotlight != null || heroNewRelease != null) {
                         item(key = "kinaavi_home_heroes") {
-                            val heroNewRelease = state.data.firstOrNull {
-                                it.title.contains("new", ignoreCase = true)
-                            }?.items?.firstOrNull() ?: state.data.getOrNull(1)?.items?.firstOrNull()
                             val heroDeepCut = state.data.lastOrNull()?.items?.lastOrNull { it.thumbnailUrl != null }
                             val tasteDetail = currentSong?.artist?.takeIf { it.isNotBlank() }
                                 ?: state.data.firstOrNull { it.items.isNotEmpty() }?.items?.firstOrNull()?.subtitle.orEmpty()
@@ -576,25 +585,8 @@ internal fun HomeTitle(
                 )
             }
         }
-        if (onOpenAppearance != null) {
-            Spacer(Modifier.width(if (onOpenSearch != null) 10.dp else 0.dp))
-            Box(
-                modifier = Modifier
-                    .size(42.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
-                    .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f), CircleShape)
-                    .clickable { onOpenAppearance() },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    Icons.Rounded.Settings,
-                    contentDescription = "Settings",
-                    tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
-        }
+        // No standalone settings gear here (owner): the profile button in the
+        // top bar opens Settings directly, signed in or not.
         if (replayYear != null) {
             Spacer(Modifier.width(10.dp))
             ReplayYearButton(replayYear, height = 34.dp)
@@ -1320,7 +1312,9 @@ internal fun ShelfCard(
                     AsyncImage(
                         model = item.thumbnailUrl.artworkAt(CARD_ART_PX),
                         contentDescription = null,
-                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        // Owner: show the whole cover inside the box (no left/right/
+                        // top/bottom cropping like a zoomed thumbnail).
+                        contentScale = androidx.compose.ui.layout.ContentScale.Fit,
                         modifier = Modifier.fillMaxSize(),
                     )
                     if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))

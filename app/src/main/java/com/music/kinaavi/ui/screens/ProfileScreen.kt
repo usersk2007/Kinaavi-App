@@ -294,40 +294,8 @@ private fun ConnectedAccountsRow(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
             }
-            Row(
-                modifier = Modifier.fillMaxWidth().clickable(onClick = onSwitch).padding(vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                androidx.compose.material3.Icon(
-                    imageVector = SfIcons.ArrowBack,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    text = "Switch account",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth().clickable(onClick = onAdd).padding(vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                androidx.compose.material3.Icon(
-                    imageVector = SfIcons.Add,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    text = "Add account",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            // Switch/Add account rows removed (owner): account management lives
+            // in Settings → Accounts & Integrations, not on the profile page.
         }
     }
 }

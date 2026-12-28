@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 fun OneTapDownloadButton(
     title: String,
     artist: String? = null,
+    isVideo: Boolean = false,
     enabled: Boolean = true,
     onClick: (com.music.kinaavi.data.download.UniversalDownloadRequest) -> Unit,
     modifier: Modifier = Modifier,
@@ -60,47 +61,23 @@ fun OneTapDownloadButton(
                 shape = RoundedCornerShape(16.dp),
             )
             .clickable(enabled = enabled) { showPrompt = true }
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(9.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Download,
-                    contentDescription = "Download",
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-            Spacer(Modifier.size(10.dp))
-            Column {
-                Text(
-                    text = "Download",
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                if (artist != null) {
-                    Text(
-                        text = artist,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        }
+        // Owner: shrink to a single symbol — no label/artist text in the player.
+        Icon(
+            imageVector = Icons.Filled.Download,
+            contentDescription = "Download",
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(22.dp),
+        )
     }
 
     if (showPrompt) {
         DownloadOptionsPrompt(
             songTitle = title,
             songArtist = artist,
+            fromVideo = isVideo,
             onConfirm = { req ->
                 showPrompt = false
                 onClick(req)

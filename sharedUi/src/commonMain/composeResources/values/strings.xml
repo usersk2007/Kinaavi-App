@@ -367,6 +367,15 @@
     <!-- Download options prompt -->
     <string name="download_options_title">Download Options</string>
     <string name="download_options_subtitle">Choose how to save this track</string>
+    <string name="download_selection">Selection</string>
+    <string name="download_quality">Quality</string>
+    <string name="download_select_quality">Select quality</string>
+    <string name="download_format_label">Format</string>
+    <string name="download_lyrics_label">Lyrics</string>
+    <string name="download_audio_only">Audio only</string>
+    <string name="download_audio_plus_lyrics">Audio + Lyrics</string>
+    <string name="download_lyrics_only">Lyrics only</string>
+    <string name="download_video_only">Video only</string>
     <string name="download_target_video">Video</string>
     <string name="download_target_audio">Audio</string>
     <string name="download_target_lyrics">Lyrics Only</string>

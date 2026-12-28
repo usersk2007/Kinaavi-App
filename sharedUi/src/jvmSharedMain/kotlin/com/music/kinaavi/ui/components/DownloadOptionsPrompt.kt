@@ -3,6 +3,7 @@ package com.music.kinaavi.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,7 +17,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.DownloadDone
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -45,13 +49,18 @@ import com.music.kinaavi.data.download.UniversalDownloadRequest
 import com.music.kinaavi.data.download.UniversalVideoFormat
 import com.music.kinaavi.data.download.VideoQualityTier
 
+/** What to save, as the dialog's Selection boxes name it. */
+private enum class DownloadMode { AUDIO_ONLY, AUDIO_LYRICS, LYRICS_ONLY, VIDEO }
+
 /**
  * Liquid Glass Download Options Prompt — shown before every single track/video
- * or batch playlist download. Asks for:
- *   (1) Target: Video / Audio / Lyrics Only
- *   (2) Resolution/Quality (+ one-tap "Best Available" preset)
- *   (3) Format/Extension
- *   (4) Lyrics Option: Embed inside file / Save as separate file / Both / None
+ * or batch playlist download.
+ *
+ * Audio context ([fromVideo] = false): Selection = Audio only / Audio + Lyrics /
+ * Lyrics only. Video context: Selection = Video only, no lyrics options.
+ * Quality is a dropdown (no "Best available" preset); the embed-lyrics row only
+ * appears for Audio + Lyrics. [exactSizeLabel] is shown verbatim at the bottom
+ * when the caller knows the source's exact byte size — never an estimate.
  *
  * Max-res cover art is always auto-embedded — no prompt needed for it.
  */
@@ -61,19 +70,24 @@ fun DownloadOptionsPrompt(
     songArtist: String?,
     onConfirm: (UniversalDownloadRequest) -> Unit,
     onDismiss: () -> Unit,
+    fromVideo: Boolean = false,
+    exactSizeLabel: String? = null,
 ) {
     val shape = RoundedCornerShape(26.dp)
 
     // ---- State ----
-    var target by remember { mutableStateOf(DownloadTarget.AUDIO) }
+    var mode by remember {
+        mutableStateOf(if (fromVideo) DownloadMode.VIDEO else DownloadMode.AUDIO_ONLY)
+    }
     var videoTier by remember { mutableStateOf<VideoQualityTier?>(null) }
-    var audioFormat by remember { mutableStateOf(UniversalAudioFormat.FLAC) }
+    var audioFormat by remember { mutableStateOf<UniversalAudioFormat?>(null) }
     var videoFormat by remember { mutableStateOf(UniversalVideoFormat.MP4) }
-    var lyricsAttachment by remember { mutableStateOf(LyricsAttachment.BOTH) }
+    var lyricsAttachment by remember { mutableStateOf(LyricsAttachment.EMBED) }
+    var qualityExpanded by remember { mutableStateOf(false) }
 
-    val isVideo = target == DownloadTarget.VIDEO
-    val isAudio = target == DownloadTarget.AUDIO
-    val isLyricsOnly = target == DownloadTarget.LYRICS_ONLY
+    val isVideo = mode == DownloadMode.VIDEO
+    val isAudio = mode == DownloadMode.AUDIO_ONLY || mode == DownloadMode.AUDIO_LYRICS
+    val isAudioLyrics = mode == DownloadMode.AUDIO_LYRICS
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
@@ -134,7 +148,7 @@ fun DownloadOptionsPrompt(
                                 text = songArtist,
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.primary,
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
@@ -151,86 +165,135 @@ fun DownloadOptionsPrompt(
 
                 Spacer(Modifier.height(14.dp))
 
-                // ---- (1) Target ----
+                // ---- (1) Selection ----
                 Text(
-                    text = stringResource(Res.string.download_target_video),
+                    text = stringResource(Res.string.download_selection),
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(6.dp))
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    targetChip(
-                        label = stringResource(Res.string.download_target_video),
-                        selected = isVideo,
-                        onClick = { target = DownloadTarget.VIDEO },
-                    )
-                    targetChip(
-                        label = stringResource(Res.string.download_target_audio),
-                        selected = isAudio,
-                        onClick = { target = DownloadTarget.AUDIO },
-                    )
-                    targetChip(
-                        label = stringResource(Res.string.download_target_lyrics),
-                        selected = isLyricsOnly,
-                        onClick = { target = DownloadTarget.LYRICS_ONLY },
-                    )
+                    if (fromVideo) {
+                        targetChip(
+                            label = stringResource(Res.string.download_video_only),
+                            selected = isVideo,
+                            onClick = { mode = DownloadMode.VIDEO },
+                        )
+                    } else {
+                        targetChip(
+                            label = stringResource(Res.string.download_audio_only),
+                            selected = mode == DownloadMode.AUDIO_ONLY,
+                            onClick = { mode = DownloadMode.AUDIO_ONLY },
+                        )
+                        targetChip(
+                            label = stringResource(Res.string.download_audio_plus_lyrics),
+                            selected = isAudioLyrics,
+                            onClick = { mode = DownloadMode.AUDIO_LYRICS },
+                        )
+                        targetChip(
+                            label = stringResource(Res.string.download_lyrics_only),
+                            selected = mode == DownloadMode.LYRICS_ONLY,
+                            onClick = { mode = DownloadMode.LYRICS_ONLY },
+                        )
+                    }
                 }
 
                 Spacer(Modifier.height(14.dp))
 
-                // ---- (2) Resolution/Quality ----
+                // ---- (2) Quality dropdown (no "Best available" preset) ----
                 if (isVideo || isAudio) {
                     Text(
-                        text = stringResource(Res.string.download_quality_best),
+                        text = stringResource(Res.string.download_quality),
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(6.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        qualityChip(
-                            label = stringResource(Res.string.download_quality_best),
-                            selected = videoTier == null && audioFormat == UniversalAudioFormat.FLAC,
-                            onClick = {
-                                videoTier = null
-                                audioFormat = UniversalAudioFormat.FLAC
-                            },
-                        )
-                        if (isVideo) {
-                            listOf(
-                                VideoQualityTier.P1080 to stringResource(Res.string.download_quality_1080p),
-                                VideoQualityTier.P720 to stringResource(Res.string.download_quality_720p),
-                                VideoQualityTier.P480 to stringResource(Res.string.download_quality_480p),
-                                VideoQualityTier.P360 to stringResource(Res.string.download_quality_360p),
-                                VideoQualityTier.P240 to stringResource(Res.string.download_quality_240p),
-                                VideoQualityTier.P144 to stringResource(Res.string.download_quality_144p),
-                            ).forEach { (tier, label) ->
-                                qualityChip(
-                                    label = label,
-                                    selected = videoTier == tier,
-                                    onClick = { videoTier = tier },
+                    val qualityLabel = when {
+                        isVideo -> videoTier?.label
+                        isAudio -> audioFormat?.extension?.uppercase()
+                        else -> null
+                    }
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.72f))
+                                .border(
+                                    width = 1.dp,
+                                    color = Color.White.copy(alpha = 0.10f),
+                                    shape = RoundedCornerShape(14.dp),
                                 )
+                                .clickable { qualityExpanded = true }
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                        ) {
+                            Text(
+                                text = qualityLabel ?: stringResource(Res.string.download_select_quality),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (qualityLabel != null) {
+                                    MaterialTheme.colorScheme.onSurface
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Icon(
+                                imageVector = Icons.Rounded.ArrowDropDown,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = qualityExpanded,
+                            onDismissRequest = { qualityExpanded = false },
+                        ) {
+                            if (isVideo) {
+                                VideoQualityTier.ascending.forEach { tier ->
+                                    DropdownMenuItem(
+                                        text = { Text(tier.label) },
+                                        onClick = {
+                                            videoTier = tier
+                                            qualityExpanded = false
+                                        },
+                                    )
+                                }
+                            } else if (isAudio) {
+                                UniversalAudioFormat.entries.forEach { format ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                format.extension.uppercase() +
+                                                    if (format.lossless) " · Lossless" else "",
+                                            )
+                                        },
+                                        onClick = {
+                                            audioFormat = format
+                                            qualityExpanded = false
+                                        },
+                                    )
+                                }
                             }
                         }
                     }
                     Spacer(Modifier.height(10.dp))
                 }
 
-                // ---- (3) Format/Extension ----
+                // ---- (3) Format/Extension (video only; audio formats live in Quality) ----
                 if (isVideo) {
                     Text(
-                        text = stringResource(Res.string.download_format_mp4),
+                        text = stringResource(Res.string.download_format_label),
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(6.dp))
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         formatChip(
@@ -270,76 +333,18 @@ fun DownloadOptionsPrompt(
                         )
                     }
                     Spacer(Modifier.height(10.dp))
-                } else if (isAudio) {
-                    Text(
-                        text = stringResource(Res.string.download_format_flac),
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        formatChip(
-                            label = stringResource(Res.string.download_format_flac),
-                            selected = audioFormat == UniversalAudioFormat.FLAC,
-                            onClick = { audioFormat = UniversalAudioFormat.FLAC },
-                        )
-                        formatChip(
-                            label = stringResource(Res.string.download_format_m4a),
-                            selected = audioFormat == UniversalAudioFormat.ALAC || audioFormat == UniversalAudioFormat.M4A,
-                            onClick = { audioFormat = UniversalAudioFormat.M4A },
-                        )
-                        formatChip(
-                            label = stringResource(Res.string.download_format_mp3),
-                            selected = audioFormat == UniversalAudioFormat.MP3,
-                            onClick = { audioFormat = UniversalAudioFormat.MP3 },
-                        )
-                        formatChip(
-                            label = stringResource(Res.string.download_format_wav),
-                            selected = audioFormat == UniversalAudioFormat.WAV,
-                            onClick = { audioFormat = UniversalAudioFormat.WAV },
-                        )
-                        formatChip(
-                            label = stringResource(Res.string.download_format_opus),
-                            selected = audioFormat == UniversalAudioFormat.OPUS,
-                            onClick = { audioFormat = UniversalAudioFormat.OPUS },
-                        )
-                        formatChip(
-                            label = stringResource(Res.string.download_format_ogg),
-                            selected = audioFormat == UniversalAudioFormat.OGG,
-                            onClick = { audioFormat = UniversalAudioFormat.OGG },
-                        )
-                        formatChip(
-                            label = stringResource(Res.string.download_format_alac),
-                            selected = audioFormat == UniversalAudioFormat.ALAC,
-                            onClick = { audioFormat = UniversalAudioFormat.ALAC },
-                        )
-                        formatChip(
-                            label = stringResource(Res.string.download_format_aiff),
-                            selected = audioFormat == UniversalAudioFormat.AIFF,
-                            onClick = { audioFormat = UniversalAudioFormat.AIFF },
-                        )
-                        formatChip(
-                            label = stringResource(Res.string.download_format_wma),
-                            selected = audioFormat == UniversalAudioFormat.WMA,
-                            onClick = { audioFormat = UniversalAudioFormat.WMA },
-                        )
-                    }
-                    Spacer(Modifier.height(10.dp))
                 }
 
-                // ---- (4) Lyrics Option ----
-                if (isVideo || isAudio) {
+                // ---- (4) Lyrics Option — only for Audio + Lyrics ----
+                if (isAudioLyrics) {
                     Text(
-                        text = stringResource(Res.string.download_lyrics_embed),
+                        text = stringResource(Res.string.download_lyrics_label),
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(6.dp))
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         lyricsChip(
@@ -373,6 +378,18 @@ fun DownloadOptionsPrompt(
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                 )
 
+                // Exact size from the source stream when the caller knows it —
+                // shown verbatim at the bottom, never estimated. Hidden when
+                // unknown rather than guessed.
+                if (exactSizeLabel != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = exactSizeLabel,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
                 Spacer(Modifier.height(20.dp))
 
                 // ---- Actions ----
@@ -389,17 +406,45 @@ fun DownloadOptionsPrompt(
                     Spacer(Modifier.width(12.dp))
                     TextButton(
                         onClick = {
-                            onConfirm(
-                                UniversalDownloadRequest(
-                                    target = target,
+                            val request = when (mode) {
+                                DownloadMode.AUDIO_ONLY -> UniversalDownloadRequest(
+                                    target = DownloadTarget.AUDIO,
                                     videoFormat = videoFormat,
-                                    videoTier = videoTier,
-                                    audioFormat = audioFormat,
+                                    videoTier = null,
+                                    audioFormat = audioFormat ?: UniversalAudioFormat.FLAC,
+                                    lyricsFormat = com.music.kinaavi.data.download.LyricsFileFormat.LRC,
+                                    lyricsAttachment = LyricsAttachment.NONE,
+                                    embedCoverArt = true,
+                                )
+                                DownloadMode.AUDIO_LYRICS -> UniversalDownloadRequest(
+                                    target = DownloadTarget.AUDIO,
+                                    videoFormat = videoFormat,
+                                    videoTier = null,
+                                    audioFormat = audioFormat ?: UniversalAudioFormat.FLAC,
                                     lyricsFormat = com.music.kinaavi.data.download.LyricsFileFormat.LRC,
                                     lyricsAttachment = lyricsAttachment,
                                     embedCoverArt = true,
-                                ),
-                            )
+                                )
+                                DownloadMode.LYRICS_ONLY -> UniversalDownloadRequest(
+                                    target = DownloadTarget.LYRICS_ONLY,
+                                    videoFormat = videoFormat,
+                                    videoTier = null,
+                                    audioFormat = UniversalAudioFormat.FLAC,
+                                    lyricsFormat = com.music.kinaavi.data.download.LyricsFileFormat.LRC,
+                                    lyricsAttachment = LyricsAttachment.BOTH,
+                                    embedCoverArt = true,
+                                )
+                                DownloadMode.VIDEO -> UniversalDownloadRequest(
+                                    target = DownloadTarget.VIDEO,
+                                    videoFormat = videoFormat,
+                                    videoTier = videoTier,
+                                    audioFormat = UniversalAudioFormat.FLAC,
+                                    lyricsFormat = com.music.kinaavi.data.download.LyricsFileFormat.LRC,
+                                    lyricsAttachment = LyricsAttachment.NONE,
+                                    embedCoverArt = true,
+                                )
+                            }
+                            onConfirm(request)
                         },
                     ) {
                         Text(

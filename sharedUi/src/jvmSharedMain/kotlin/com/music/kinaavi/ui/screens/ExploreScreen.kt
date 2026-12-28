@@ -113,13 +113,39 @@ fun ExploreScreen(
                                 modifier = Modifier.padding(bottom = 14.dp),
                             )
                         }
-                        // Moods and genres read as one grid; the server's
-                        // grouping only decides the order.
-                        val rows = state.data.flatMap(MoodGenreSection::items)
+                        // Owner: languages on top (languages only), genres & moods
+                        // below — never the same language tiles repeated in both.
+                        val allItems = state.data.flatMap(MoodGenreSection::items)
                             .distinctBy { it.browseId to it.params }
-                            .chunked(columns)
-                        items(rows, key = { row -> row.first().let { "${it.browseId}|${it.params}" } }) { row ->
-                            MoodGenreRow(row = row, columns = columns, onCategoryClick = onCategoryClick)
+                        val languageTitles = setOf(
+                            "tamil", "hindi", "telugu", "malayalam", "kannada", "bengali",
+                            "punjabi", "marathi", "gujarati", "urdu", "english", "tulu",
+                            "konkani", "odia", "assamese", "sinhala", "nepali",
+                        )
+                        fun MoodGenre.isLanguage() = title.trim().lowercase() in languageTitles
+                        val languageItems = allItems.filter { it.isLanguage() }
+                        val genreItems = allItems.filterNot { it.isLanguage() }
+                        if (languageItems.isNotEmpty()) {
+                            item(key = "explore_languages_header") {
+                                SectionHeader(title = "Languages")
+                            }
+                            items(
+                                languageItems.chunked(columns),
+                                key = { row -> "lang-" + row.first().let { "${it.browseId}|${it.params}" } },
+                            ) { row ->
+                                MoodGenreRow(row = row, columns = columns, onCategoryClick = onCategoryClick)
+                            }
+                        }
+                        if (genreItems.isNotEmpty()) {
+                            item(key = "explore_genres_header") {
+                                SectionHeader(title = "Genres & Moods")
+                            }
+                            items(
+                                genreItems.chunked(columns),
+                                key = { row -> "genre-" + row.first().let { "${it.browseId}|${it.params}" } },
+                            ) { row ->
+                                MoodGenreRow(row = row, columns = columns, onCategoryClick = onCategoryClick)
+                            }
                         }
                     }
                 }

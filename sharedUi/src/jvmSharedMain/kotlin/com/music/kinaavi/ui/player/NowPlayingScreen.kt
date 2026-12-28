@@ -1946,7 +1946,7 @@ fun NowPlayingScreen(
             OneTapDownloadButton(
                 title = song.title,
                 artist = song.artist,
-                modifier = Modifier.fillMaxWidth(),
+                isVideo = song.isVideo,
                 onClick = it,
             )
         }

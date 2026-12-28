@@ -163,7 +163,7 @@ val FLOATING_BAR_MAX_WIDTH = 440.dp
  * Sized so a phone-width row shows two cards whole with the edge of a third
  * showing: enough to say the row scrolls without a card being half a card.
  */
-val SHELF_CARD_WIDTH = 168.dp
+val SHELF_CARD_WIDTH = 184.dp
 
 /**
  * A track's thumbnail box at [height]: square for a song, 16:9 at the same
@@ -285,14 +285,8 @@ fun ArtworkFallback(
         )
     }
     val (from, to) = palettes[abs(title.hashCode()) % palettes.size]
-    Box(modifier.background(Brush.linearGradient(listOf(from, to))), contentAlignment = Alignment.Center) {
-        Icon(
-            icon,
-            contentDescription = null,
-            tint = Color.White.copy(alpha = 0.9f),
-            modifier = Modifier.size(iconSize),
-        )
-    }
+    // Owner: no symbol forced over missing artwork — plain seeded gradient only.
+    Box(modifier.background(Brush.linearGradient(listOf(from, to))))
 }
 
 /**

@@ -158,6 +158,47 @@ object YtMusicRepository {
         }
     }
 
+    /**
+     * Per-artist official-video shelves for the Videos tab, fed by the
+     * listener's own top artists — so Videos follows what they actually
+     * listen to instead of one generic row.
+     */
+    suspend fun artistVideoShelves(artists: List<String>): Result<List<HomeShelf>> = call("videos:artists") {
+        artists.asSequence()
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+            .distinct()
+            .take(4)
+            .mapNotNull { artist ->
+                val results = runCatching {
+                    InnertubeParser.parseSearchPage(
+                        Innertube.search("$artist official video", SearchFilter.VIDEOS.params),
+                    ).rows
+                }.getOrNull().orEmpty()
+                val items = results
+                    .mapNotNull { row -> (row as? SearchResult.Track)?.song }
+                    .filter { !it.videoId.isNullOrBlank() }
+                    .distinctBy { it.videoId }
+                    .take(12)
+                    .map { track ->
+                        ShelfItem(
+                            title = track.title,
+                            subtitle = track.artist,
+                            thumbnailUrl = track.thumbnailUrl,
+                            videoId = track.videoId,
+                            browseId = null,
+                            isVideo = true,
+                        )
+                    }
+                if (items.isEmpty()) null else HomeShelf(
+                    title = "More like $artist",
+                    items = items,
+                    layout = ShelfLayout.VIDEO,
+                )
+            }
+            .toList()
+    }
+
     val HOME_SUPPLEMENT_BROWSE_IDS = listOf(
         "FEmusic_new_releases",
     )

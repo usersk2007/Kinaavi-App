@@ -3393,9 +3393,9 @@ private fun KinaaviApp(
                                     )
                                 },
                                 onOpenLogin = {
-                                    context.startActivity(
-                                        Intent(context, SpotifyAuthActivity::class.java)
-                                    )
+                                    // Working sign-in path (sp_dc setup in Settings flow);
+                                    // PKCE activity dead-ends without a Client ID.
+                                    showSpotifyCanvasAuth = true
                                 },
                                 onOpenTokenSetup = { showSpotifyCanvasAuth = true },
                                 contentPadding = listPadding,
@@ -4114,6 +4114,7 @@ private fun KinaaviApp(
                                 listState = podcastListState, radioShelves = radioShelves,
                                 playRadio = playRadio, viewModel = viewModel,
                                 onItemLongPress = onShelfLongPress,
+                                onConnectSpotify = { navigator.push(AppRoute.Settings) },
                                 onSignIn = { webSession = WebSessionMode.SIGN_IN },
                                 refreshing = MainViewModel.Feed.MIXES in refreshing,
                                 pullState = mixesPull, contentPadding = listPadding,
@@ -4133,6 +4134,9 @@ private fun KinaaviApp(
                                 homeState = homeState, listState = videosListState,
                                 contentPadding = listPadding,
                                 playRadio = playRadio, viewModel = viewModel,
+                                topArtists = topPicks.mapNotNull { it.artistName }
+                                    .map { it.trim() }.filter { it.isNotBlank() }
+                                    .distinct().take(4),
                             )
                             else -> LibraryScreen(
                                 signedIn = signedIn,
@@ -4622,9 +4626,9 @@ private fun KinaaviApp(
                             if (!isReleaseDetail) TopBarAccountButton(
                                 account = account,
                                 onClick = {
-                                    if (signedIn) {
-                                        navigator.push(AppRoute.Profile)
-                                    } else navigator.push(AppRoute.Settings)
+                                    // Owner: tapping the profile photo opens Settings
+                                    // immediately (Accounts & Integrations lives there).
+                                    navigator.push(AppRoute.Settings)
                                 },
                                 onSwipeProfile = { forward -> viewModel.stepProfile(forward) },
                             )
@@ -6103,7 +6107,8 @@ private fun KinaaviApp(
             }
         }
         if (showUpdateDialog && onboardingComplete) {
-            updateNotice?.let { update ->
+            val update = updateNotice
+            if (update != null) {
                 UpdateAvailableDialog(
                     version = update.version,
                     notes = update.notes,
@@ -6133,6 +6138,19 @@ private fun KinaaviApp(
                         AppUpdateChecker.resetDownload()
                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(update.releaseUrl)))
                         showUpdateDialog = false
+                    },
+                )
+            } else {
+                // Tapping the update icon always shows a box (owner): when there
+                // is no newer version, say so instead of showing nothing.
+                androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { showUpdateDialog = false },
+                    title = { Text("You're up to date") },
+                    text = { Text("Kinaavi ${BuildConfig.VERSION_NAME} is the version you have.") },
+                    confirmButton = {
+                        androidx.compose.material3.TextButton(onClick = { showUpdateDialog = false }) {
+                            Text("OK")
+                        }
                     },
                 )
             }
@@ -7020,12 +7038,24 @@ private fun VideosTabDestination(
     contentPadding: PaddingValues,
     playRadio: (Song, QueueSource) -> Unit,
     viewModel: MainViewModel,
+    topArtists: List<String> = emptyList(),
 ) {
+    // Listening-following shelves ("More like <top artist>") merged under the
+    // feed's own video shelves, so Videos is more than one scrolling row.
+    var artistShelves by remember { mutableStateOf<List<HomeShelf>>(emptyList()) }
+    LaunchedEffect(topArtists) {
+        if (topArtists.isNotEmpty()) {
+            artistShelves = runCatching {
+                YtMusicRepository.artistVideoShelves(topArtists).getOrThrow()
+            }.getOrDefault(emptyList())
+        }
+    }
+    val homeVideoShelves = (homeState as? UiState.Success)?.data?.filter { shelf ->
+        shelf.layout == ShelfLayout.VIDEO ||
+            shelf.title.contains("video", ignoreCase = true)
+    } ?: emptyList()
     VideosScreen(
-        shelves = (homeState as? UiState.Success)?.data?.filter { shelf ->
-            shelf.layout == ShelfLayout.VIDEO ||
-                shelf.title.contains("video", ignoreCase = true)
-        } ?: emptyList(),
+        shelves = (homeVideoShelves + artistShelves).distinctBy { it.title },
         listState = listState,
         contentPadding = contentPadding,
         isLoading = homeState is UiState.Loading,
@@ -7073,8 +7103,8 @@ private fun MixesTabDestination(
     refreshing: Boolean,
     pullState: PullToRefreshState,
     contentPadding: PaddingValues,
+    onConnectSpotify: () -> Unit = {},
 ) {
-    val context = LocalContext.current
     val isPodcasts = fixedSection == "Podcasts"
     val spotifyConnected = if (isPodcasts) {
         // Connected = silently renewable: an sp_dc cookie (web harvest) or a
@@ -7093,11 +7123,9 @@ private fun MixesTabDestination(
         radioShelves = radioShelves,
         fixedSection = fixedSection,
         spotifyConnected = spotifyConnected,
-        onConnectSpotify = if (isPodcasts) {
-            { context.startActivity(Intent(context, SpotifyAuthActivity::class.java)) }
-        } else {
-            null
-        },
+        // Owner: no separate Spotify page/dialog from here — the Podcast tab's
+        // Spotify box goes straight to Settings → Accounts & Integrations.
+        onConnectSpotify = if (isPodcasts) onConnectSpotify else null,
         onItemClick = { item ->
             val videoId = item.videoId
             val browseId = item.browseId
