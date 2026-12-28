@@ -593,7 +593,28 @@ object PodcastClient {
      */
     suspend fun episodesForShow(browseId: String): List<Song> = withContext(Dispatchers.IO) {
         val showId = browseId.removePrefix(PODCAST_PAGE_PREFIX)
-        val show = showRegistry[showId] ?: lookupItunesPodcast(showId) ?: return@withContext emptyList()
+        val show = showRegistry[showId] ?: lookupItunesPodcast(showId) ?: run {
+            // Registry miss after a restart for a Spotify show: go straight to
+            // Spotify's own episode list instead of an empty page.
+            if (showId.startsWith("sp_")) {
+                val spId = showId.removePrefix("sp_")
+                val eps = runCatching { SpotifyLibrary.showEpisodes(spId) }.getOrDefault(emptyList())
+                return@withContext eps.map { ep ->
+                    val epId = "$PODCAST_SPOTIFY_WEB_PREFIX${ep.id}"
+                    ep.audioPreviewUrl?.let { episodeStreamUrls[epId] = it }
+                    Song(
+                        videoId = epId,
+                        title = ep.name,
+                        artist = ep.showName.ifBlank { "Spotify" },
+                        thumbnailUrl = ep.imageUrl,
+                        durationText = formatDurationText((ep.durationMs / 1000).coerceAtLeast(1)),
+                        albumName = ep.showName,
+                        sourceQuality = "SPOTIFY",
+                    )
+                }
+            }
+            return@withContext emptyList()
+        }
         saveShowToHistory(show)
 
         if (show.feedUrl.startsWith("spotify:show:")) {

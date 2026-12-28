@@ -659,16 +659,37 @@ data class SavedIptvSource(
             }
             .distinctBy { it.name.lowercase().trim() }
 
-        if (merged.isEmpty()) emptyList()
-        else {
-            val grouped = merged.groupBy { it.group.ifBlank { label } }
-            if (grouped.size > 1 && grouped.size <= 10) {
-                grouped.map { (groupName, list) ->
-                    HomeShelf(title = "$groupName · $label (${list.size})", items = list.map(::toShelfItem))
-                }
-            } else {
-                listOf(HomeShelf(title = "$label (${merged.size} Channels)", items = merged.map(::toShelfItem)))
+        // Language boxes must truly be that language (owner): iptv-org's
+        // language playlists tag secondary languages, so tighten by channel
+        // name/group + known network keywords for the major Indian languages.
+        val effective = if (m3uUrl.contains("/languages/")) {
+            val langName = label.removeSuffix(" TV").trim()
+            val keywords = mapOf(
+                "Tamil" to listOf("tamil", "sun tv", "vijay", "zee tamil", "colors tamil", "kalaignar", "jaya tv", "polimer", "puthiyathalaimurai", "thanthi", "news7", "makkal", "vasanth", "isaiyaruvi", "raj tv", "mega tv", "dd tamil", "sathiyam"),
+                "Telugu" to listOf("telugu", "etv", "zee telugu", "gemini", "maa tv", "star maa", "abn", "tv9 telugu", "sakshi", "10tv"),
+                "Malayalam" to listOf("malayalam", "manorama", "asianet", "mazhavil", "kairali", "amrita", "flowers tv", "news18 kerala"),
+                "Kannada" to listOf("kannada", "kasthuri", "colors kannada", "udaya", "zee kannada", "suvarna", "public tv"),
+                "Hindi" to listOf("hindi", "aaj tak", "abp news", "zee tv", "colors", "sony", "star plus", "ndtv india", "news nation", "dd national"),
+                "Bengali" to listOf("bengali", "bangla", "zee bangla", "star jalsha", "kolkata", "abp ananda", "news18 bangla"),
+                "Punjabi" to listOf("punjabi", "ptc", "mh1", "sadaa punjab", "abp sanjha"),
+                "Marathi" to listOf("marathi", "ee tv", "zee marathi", "colors marathi", "abp majha", "lokmat"),
+                "Gujarati" to listOf("gujarati", "colors gujarati", "etc gujarati", "abp asmita", "tv9 gujarati"),
+                "Urdu" to listOf("urdu", "ari", "geo", "hum tv", "ary"),
+            )[langName].orEmpty()
+            val byLanguage = merged.filter { ch ->
+                val n = ch.name.lowercase()
+                val g = ch.group.lowercase()
+                langName.lowercase() in n || langName.lowercase() in g || keywords.any { it in n }
             }
+            if (byLanguage.size >= 5) byLanguage else merged
+        } else {
+            merged
+        }
+
+        if (effective.isEmpty()) emptyList()
+        else {
+            // One shelf per language box (owner): no sub-group repetition.
+            listOf(HomeShelf(title = "$label (${effective.size} Channels)", items = effective.map(::toShelfItem)))
         }
     }
 

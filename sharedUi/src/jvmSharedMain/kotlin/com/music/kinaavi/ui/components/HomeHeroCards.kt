@@ -246,14 +246,15 @@ fun HomeReplayWeekCard(
 
 @Composable
 fun HomeHeroStack(
-    spotlight: ShelfItem?,
-    newRelease: ShelfItem?,
-    deepCut: ShelfItem?,
+    spotlights: List<ShelfItem> = emptyList(),
+    newReleases: List<ShelfItem> = emptyList(),
+    deepCuts: List<ShelfItem> = emptyList(),
     tastePulseDetail: String,
     replayArtwork: String?,
     onItemClick: (ShelfItem) -> Unit,
     onOpenReplay: () -> Unit,
     modifier: Modifier = Modifier,
+    spotlightArtwork: String? = null,
     /** Seasonal only: the Jan 1–7 Replay card is a separate card shown in its
      *  window (via the caller's month-end/year-end gate), never a permanent tile. */
     showReplayWeek: Boolean = false,
@@ -266,18 +267,19 @@ fun HomeHeroStack(
         contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        if (spotlight != null) {
-            item(key = "hero_spotlight") {
+        spotlights.forEachIndexed { index, artist ->
+            item(key = "hero_spotlight_$index") {
                 HomeSpotlightHero(
-                    item = spotlight,
+                    item = artist,
                     eyebrow = stringResource(Res.string.hero_artist_spotlight),
-                    onClick = { onItemClick(spotlight) },
+                    onClick = { onItemClick(artist) },
+                    artworkOverride = if (index == 0) spotlightArtwork else null,
                     modifier = Modifier.width(270.dp).height(400.dp),
                 )
             }
         }
-        newRelease?.let { release ->
-            item(key = "hero_new_release") {
+        newReleases.forEachIndexed { index, release ->
+            item(key = "hero_new_release_$index") {
                 HomeNewReleaseCard(
                     item = release,
                     eyebrow = stringResource(Res.string.hero_new_releases),
@@ -286,12 +288,12 @@ fun HomeHeroStack(
                 )
             }
         }
-        if (deepCut != null) {
-            item(key = "hero_deep_cut") {
+        deepCuts.forEachIndexed { index, cut ->
+            item(key = "hero_deep_cut_$index") {
                 HomeSpotlightHero(
-                    item = deepCut,
+                    item = cut,
                     eyebrow = stringResource(Res.string.hero_deep_cuts),
-                    onClick = { onItemClick(deepCut) },
+                    onClick = { onItemClick(cut) },
                     modifier = Modifier.width(270.dp).height(400.dp),
                 )
             }
@@ -318,6 +320,7 @@ fun HomeSpotlightHero(
     eyebrow: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    artworkOverride: String? = null,
 ) {
     val shape = RoundedCornerShape(28.dp)
     Box(
@@ -330,7 +333,7 @@ fun HomeSpotlightHero(
             .clickable(onClick = onClick),
     ) {
         AsyncImage(
-            model = item.thumbnailUrl.artworkAt(900),
+            model = (artworkOverride ?: item.thumbnailUrl).artworkAt(900),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),

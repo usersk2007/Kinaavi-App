@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -107,12 +108,6 @@ fun ExploreScreen(
                         MessageState(state.message, actionLabel = stringResource(Res.string.retry), onAction = onRetry)
                     }
                     is UiState.Success -> {
-                        item(key = "kinaavi_curated_catalog") {
-                            com.music.kinaavi.ui.components.CuratedCatalogRow(
-                                onGroupClick = { group -> onCuratedClick?.invoke(group) },
-                                modifier = Modifier.padding(bottom = 14.dp),
-                            )
-                        }
                         // Owner: languages on top (languages only), genres & moods
                         // below — never the same language tiles repeated in both.
                         val allItems = state.data.flatMap(MoodGenreSection::items)
@@ -129,11 +124,21 @@ fun ExploreScreen(
                             item(key = "explore_languages_header") {
                                 SectionHeader(title = "Languages")
                             }
-                            items(
-                                languageItems.chunked(columns),
-                                key = { row -> "lang-" + row.first().let { "${it.browseId}|${it.params}" } },
-                            ) { row ->
-                                MoodGenreRow(row = row, columns = columns, onCategoryClick = onCategoryClick)
+                            // Owner: all languages in ONE horizontal stretch.
+                            item(key = "explore_languages_strip") {
+                                LazyRow(
+                                    contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+                                    horizontalArrangement = Arrangement.spacedBy(MOOD_SPACING),
+                                    modifier = Modifier.padding(bottom = MOOD_SPACING),
+                                ) {
+                                    items(languageItems, key = { "lang-" + it.browseId + "|" + it.params }) { item ->
+                                        MoodGenreCard(
+                                            item = item,
+                                            onClick = { onCategoryClick(item) },
+                                            modifier = Modifier.fillMaxWidth(0.42f),
+                                        )
+                                    }
+                                }
                             }
                         }
                         if (genreItems.isNotEmpty()) {

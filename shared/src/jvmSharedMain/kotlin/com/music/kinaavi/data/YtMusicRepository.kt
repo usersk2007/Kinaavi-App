@@ -146,7 +146,31 @@ object YtMusicRepository {
                 )
             }
         }
-        val items = collected.values.toList()
+        // Strict regional gate (owner): search returns cross-language hits
+        // (e.g. Hindi videos in a Tamil feed). Keep only items whose title/
+        // credit uses the target script or who are the listener's own top
+        // artists; fall back to everything only when nothing matches.
+        val allItems = collected.values.toList()
+        val scriptRange = when (langName) {
+            "Tamil" -> 0x0B80..0x0BFF
+            "Telugu" -> 0x0C00..0x0C7F
+            "Malayalam" -> 0x0D00..0x0D7F
+            "Hindi", "Marathi" -> 0x0900..0x097F
+            "Kannada" -> 0x0C80..0x0CFF
+            "Bengali" -> 0x0980..0x09FF
+            "Punjabi" -> 0x0A00..0x0A7F
+            "Gujarati" -> 0x0A80..0x0AFF
+            "Urdu" -> 0x0600..0x06FF
+            else -> null
+        }
+        fun String.hasRegionalScript(): Boolean =
+            scriptRange != null && any { it.code in scriptRange }
+        val topArtistKeys = topArtists.map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+        val strictItems = allItems.filter { item ->
+            item.title.hasRegionalScript() || item.subtitle.hasRegionalScript() ||
+                topArtistKeys.any { it in item.subtitle.lowercase() }
+        }
+        val items = strictItems.ifEmpty { allItems }
         if (items.isEmpty()) {
             null
         } else {

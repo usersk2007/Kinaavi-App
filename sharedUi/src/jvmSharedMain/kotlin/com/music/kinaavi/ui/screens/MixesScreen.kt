@@ -377,7 +377,7 @@ fun MixesScreen(
                     }
                 }
             }
-            if (selectedSection == "Podcasts" && onConnectSpotify != null) {
+            if (selectedSection == "Podcasts" && onConnectSpotify != null && !spotifyConnected) {
                 item(key = "spotify_sync_banner") {
                     Row(
                         modifier = Modifier
@@ -568,21 +568,9 @@ fun MixesScreen(
                                                         ),
                                                     ),
                                             )
-                                        } else {
-                                            Icon(
-                                                when (selectedSection) {
-                                                    "Radio" -> AuroraIcons.RadioTower
-                                                    "Podcasts" -> AuroraIcons.PodcastMic
-                                                    else -> AuroraIcons.TvMonitor
-                                                },
-                                                contentDescription = null,
-                                                tint = boxAccent.copy(alpha = 0.5f),
-                                                modifier = Modifier
-                                                    .align(Alignment.CenterEnd)
-                                                    .padding(end = 14.dp)
-                                                    .size(32.dp),
-                                            )
                                         }
+                                        // Owner: no forced symbol on art-less boxes —
+                                        // plain gradient + label only.
                                         Column(modifier = Modifier.padding(8.dp)) {
                                             Text(
                                                 text = boxName,

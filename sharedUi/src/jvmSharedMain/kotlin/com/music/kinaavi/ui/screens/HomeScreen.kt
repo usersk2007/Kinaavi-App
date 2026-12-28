@@ -74,6 +74,7 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Storage
 import com.music.kinaavi.ui.icons.KinaaviIcons
 import coil3.compose.AsyncImage
+import com.music.kinaavi.data.AppleArtistPhotos
 import com.music.kinaavi.data.model.CARD_ART_PX
 import com.music.kinaavi.data.model.HomeShelf
 import com.music.kinaavi.data.model.ROW_ART_PX
@@ -232,32 +233,45 @@ fun HomeScreen(
                     if (recentlyPlayedLoading) {
                         recentlyPlayedSkeleton()
                     }
-                    // Featured artist = the ARTIST's photo (channel art), never a
-                    // random song cover (owner). No artist in feed → no spotlight card.
-                    val heroSpotlight = state.data.asSequence()
-                        .flatMap { it.items.asSequence() }
-                        .firstOrNull { it.thumbnailUrl != null && it.browseId?.startsWith("UC") == true }
-                        ?: state.data.asSequence()
-                            .flatMap { it.items.asSequence() }
-                            .firstOrNull {
-                                it.thumbnailUrl != null &&
-                                    (it.title.contains("artist", ignoreCase = true) ||
-                                        it.subtitle.contains("artist", ignoreCase = true))
-                            }
-                    val heroNewRelease = state.data.firstOrNull {
+                    // Hero carousel count raised (owner): up to 3 featured ARTISTS
+                    // (channel items, with a real artist photo loaded below —
+                    // never a random song cover), 3 new releases, 2 deep cuts.
+                    val allHeroItems = state.data.flatMap { it.items }
+                    val heroArtists = allHeroItems
+                        .filter { it.thumbnailUrl != null && it.browseId?.startsWith("UC") == true }
+                        .distinctBy { it.browseId }
+                        .take(3)
+                    val heroNewReleases = (state.data.firstOrNull {
                         it.title.contains("new", ignoreCase = true)
-                    }?.items?.firstOrNull() ?: state.data.getOrNull(1)?.items?.firstOrNull()
-                    if (heroSpotlight != null || heroNewRelease != null) {
+                    }?.items ?: state.data.getOrNull(1)?.items.orEmpty())
+                        .filter { it.thumbnailUrl != null }
+                        .take(3)
+                    val heroDeepCuts = state.data.lastOrNull()?.items.orEmpty()
+                        .filter { it.thumbnailUrl != null && it !in heroArtists && it !in heroNewReleases }
+                        .take(2)
+                    var spotlightPhoto by remember(heroArtists.firstOrNull()?.browseId) {
+                        mutableStateOf<String?>(null)
+                    }
+                    LaunchedEffect(heroArtists.firstOrNull()?.browseId) {
+                        val artist = heroArtists.firstOrNull() ?: return@LaunchedEffect
+                        spotlightPhoto = runCatching {
+                            AppleArtistPhotos.photoFor(artist.title) {
+                                state.data.flatMap { it.items }.map { it.title }
+                            }
+                        }.getOrNull()
+                    }
+                    if (heroArtists.isNotEmpty() || heroNewReleases.isNotEmpty() || heroDeepCuts.isNotEmpty()) {
                         item(key = "kinaavi_home_heroes") {
-                            val heroDeepCut = state.data.lastOrNull()?.items?.lastOrNull { it.thumbnailUrl != null }
+                            // Deep cuts are computed with the other hero lists above.
                             val tasteDetail = currentSong?.artist?.takeIf { it.isNotBlank() }
                                 ?: state.data.firstOrNull { it.items.isNotEmpty() }?.items?.firstOrNull()?.subtitle.orEmpty()
                             HomeHeroStack(
-                                spotlight = heroSpotlight,
-                                newRelease = heroNewRelease,
-                                deepCut = heroDeepCut,
+                                spotlights = heroArtists,
+                                newReleases = heroNewReleases,
+                                deepCuts = heroDeepCuts,
                                 tastePulseDetail = tasteDetail,
-                                replayArtwork = heroSpotlight?.thumbnailUrl,
+                                replayArtwork = heroArtists.firstOrNull()?.thumbnailUrl,
+                                spotlightArtwork = spotlightPhoto,
                                 // Theme A: Replay is a separate seasonal card, only
                                 // inside its window (the callback is null outside it).
                                 showReplayWeek = onOpenMonthlyReplay != null,
