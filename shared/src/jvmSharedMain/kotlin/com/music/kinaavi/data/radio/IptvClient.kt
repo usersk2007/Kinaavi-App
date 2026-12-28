@@ -601,8 +601,9 @@ data class SavedIptvSource(
                             .header("User-Agent", "Mozilla/5.0")
                             .get()
                             .build()
-                        Http.client.newCall(req).timeout().timeout(6, TimeUnit.SECONDS)
-                            .execute().use { res -> res.code in 200..299 }
+                        val call = Http.client.newCall(req)
+                        call.timeout().timeout(6, TimeUnit.SECONDS)
+                        call.execute().use { res -> res.code in 200..299 }
                     }.getOrDefault(false)
                     if (alive) ch else null
                 }
