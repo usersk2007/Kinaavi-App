@@ -134,13 +134,24 @@ fun MixesScreen(
     var searchLoading by remember(selectedSection) { mutableStateOf(false) }
     var customM3uUrlToLoad by remember(selectedSection) { mutableStateOf<String?>(null) }
     var spotifySyncedShelves by remember(selectedSection, spotifyConnected) { mutableStateOf<List<HomeShelf>>(emptyList()) }
+    var podcastArtworkShelves by remember(selectedSection) { mutableStateOf<List<HomeShelf>>(emptyList()) }
 
     LaunchedEffect(selectedSection, spotifyConnected) {
-        if (selectedSection == "Podcasts" && spotifyConnected) {
-            spotifySyncedShelves = com.music.kinaavi.data.radio.PodcastClient.loadPodcastsByLanguage("All")
-                .filter { it.title.contains("Spotify", ignoreCase = true) }
+        if (selectedSection == "Podcasts") {
+            // Always load "All" so language boxes get cover art; the synced
+            // (Spotify-titled) shelves themselves only display when connected.
+            val all = runCatching {
+                com.music.kinaavi.data.radio.PodcastClient.loadPodcastsByLanguage("All")
+            }.getOrDefault(emptyList())
+            podcastArtworkShelves = all
+            spotifySyncedShelves = if (spotifyConnected) {
+                all.filter { it.title.contains("Spotify", ignoreCase = true) }
+            } else {
+                emptyList()
+            }
         } else {
             spotifySyncedShelves = emptyList()
+            podcastArtworkShelves = emptyList()
         }
     }
 
@@ -248,7 +259,7 @@ fun MixesScreen(
                         }
                     }
                 }
-            "Podcasts" -> (savedSectionShelves + spotifySyncedShelves).forEach { shelf ->
+            "Podcasts" -> (savedSectionShelves + spotifySyncedShelves + podcastArtworkShelves).forEach { shelf ->
                 com.music.kinaavi.data.radio.PodcastClient.WORLD_LANGUAGES.forEach { (lang, _) ->
                     if (lang !in byBox && shelf.title.contains(lang, ignoreCase = true)) {
                         firstArt(shelf.items)?.let { byBox[lang] = it }

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -264,54 +265,63 @@ fun HomeHeroStack(
      *  window (via the caller's month-end/year-end gate), never a permanent tile. */
     showReplayWeek: Boolean = false,
 ) {
-    // Apple-Music-style horizontal carousel (owner revision): tall portrait
-    // cards side by side, swiped sideways — NOT a top-to-bottom stack. LazyRow
-    // also keeps off-screen hero artwork out of composition (less jank).
-    LazyRow(
+    // Apple Music "Listen Now" layout (owner): full-width wide featured cards
+    // stacked vertically (16:9, artwork fills without side-cropping), then a
+    // horizontal row of square new-release cards like Apple's New Releases.
+    Column(
         modifier = modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         spotlights.forEachIndexed { index, artist ->
-            item(key = "hero_spotlight_$index") {
-                HomeSpotlightHero(
-                    item = artist,
-                    eyebrow = stringResource(Res.string.hero_artist_spotlight),
-                    onClick = { onItemClick(artist) },
-                    modifier = Modifier.width(248.dp).height(360.dp),
-                )
-            }
+            HomeSpotlightHero(
+                item = artist,
+                eyebrow = stringResource(Res.string.hero_artist_spotlight),
+                onClick = { onItemClick(artist) },
+                modifier = Modifier
+                    .padding(horizontal = PAGE_GUTTER)
+                    .fillMaxWidth()
+                    .aspectRatio(16f / 9f),
+            )
         }
-        newReleases.forEachIndexed { index, release ->
-            item(key = "hero_new_release_$index") {
-                HomeNewReleaseCard(
-                    item = release,
-                    eyebrow = stringResource(Res.string.hero_new_releases),
-                    onClick = { onItemClick(release) },
-                    modifier = Modifier.width(248.dp).height(360.dp),
-                )
+        if (newReleases.isNotEmpty()) {
+            com.music.kinaavi.ui.screens.SectionHeader(
+                title = stringResource(Res.string.hero_new_releases),
+            )
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                items(newReleases, key = { "hero_new_release_" + it.browseId + it.videoId }) { release ->
+                    HomeNewReleaseCard(
+                        item = release,
+                        eyebrow = stringResource(Res.string.hero_new_releases),
+                        onClick = { onItemClick(release) },
+                        modifier = Modifier.width(158.dp),
+                    )
+                }
             }
         }
         deepCuts.forEachIndexed { index, cut ->
-            item(key = "hero_deep_cut_$index") {
-                HomeSpotlightHero(
-                    item = cut,
-                    eyebrow = stringResource(Res.string.hero_deep_cuts),
-                    onClick = { onItemClick(cut) },
-                    modifier = Modifier.width(248.dp).height(360.dp),
-                )
-            }
+            HomeSpotlightHero(
+                item = cut,
+                eyebrow = stringResource(Res.string.hero_deep_cuts),
+                onClick = { onItemClick(cut) },
+                modifier = Modifier
+                    .padding(horizontal = PAGE_GUTTER)
+                    .fillMaxWidth()
+                    .aspectRatio(16f / 9f),
+            )
         }
         if (showReplayWeek) {
-            item(key = "hero_replay_week") {
-                HomeReplayWeekCard(
-                    title = stringResource(Res.string.replay_2026_week),
-                    subtitle = stringResource(Res.string.replay_2026_week_subtitle),
-                    artworkUrl = replayArtwork,
-                    onClick = onOpenReplay,
-                    modifier = Modifier.width(248.dp).height(360.dp),
-                )
-            }
+            HomeReplayWeekCard(
+                title = stringResource(Res.string.replay_2026_week),
+                subtitle = stringResource(Res.string.replay_2026_week_subtitle),
+                artworkUrl = replayArtwork,
+                onClick = onOpenReplay,
+                modifier = Modifier
+                    .padding(horizontal = PAGE_GUTTER)
+                    .fillMaxWidth(),
+            )
         }
     }
 }

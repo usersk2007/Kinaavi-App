@@ -191,7 +191,7 @@ object YtMusicRepository {
      */
     suspend fun artistVideoShelves(artists: List<String>): Result<List<HomeShelf>> = call("videos:artists") {
         val out = mutableListOf<HomeShelf>()
-        val names = artists.map { it.trim() }.filter { it.isNotBlank() }.distinct().take(4)
+        val names = artists.map { it.trim() }.filter { it.isNotBlank() }.distinct().take(8)
         for (artist in names) {
             val results = runCatching {
                 InnertubeParser.parseSearchPage(

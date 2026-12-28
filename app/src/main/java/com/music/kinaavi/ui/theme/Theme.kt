@@ -25,47 +25,47 @@ import com.music.kinaavi.data.settings.AppFont
 val AccentRed = Color(0xFFFA2D48)
 
 /**
- * Kinaavi Liquid Glass identity: deep indigo-black surfaces, frosted white text,
- * and a vivid indigo→violet accent. Smooth, poured-glass, creamy dark.
+ * Apple Music identity (owner): true-black dark / white light surfaces,
+ * Apple Music red accent (#FA586A), system grays. SF Pro typography below.
  */
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFF8B5CF6),
-    onPrimary = Color(0xFF0B0C14),
-    secondary = Color(0xFF7C3AED),
-    onSecondary = Color(0xFF0F172A),
-    tertiary = Color(0xFFC084FC),
-    onTertiary = Color(0xFF1E1B4B),
-    background = Color(0xFF0B0C14),
-    onBackground = Color(0xFFF1F5F9),
-    surface = Color(0xFF0F172A),
-    onSurface = Color(0xFFF8FAFC),
-    surfaceVariant = Color(0xFF1E293B),
-    onSurfaceVariant = Color(0xFFCBD5E1),
-    outline = Color(0xFF334155),
+    primary = Color(0xFFFA586A),
+    onPrimary = Color(0xFFFFFFFF),
+    secondary = Color(0xFF86868B),
+    onSecondary = Color(0xFFFFFFFF),
+    tertiary = Color(0xFFFC3C44),
+    onTertiary = Color(0xFFFFFFFF),
+    background = Color(0xFF000000),
+    onBackground = Color(0xFFFFFFFF),
+    surface = Color(0xFF1C1C1E),
+    onSurface = Color(0xFFFFFFFF),
+    surfaceVariant = Color(0xFF2C2C2E),
+    onSurfaceVariant = Color(0xFFAEAEB2),
+    outline = Color(0xFF38383A),
 )
 
 private val LightColors = lightColorScheme(
-    primary = Color(0xFF6D28D9),
+    primary = Color(0xFFFA586A),
     onPrimary = Color(0xFFFFFFFF),
-    secondary = Color(0xFF5B21B6),
+    secondary = Color(0xFF86868B),
     onSecondary = Color(0xFFFFFFFF),
-    tertiary = Color(0xFFA855F7),
+    tertiary = Color(0xFFFC3C44),
     onTertiary = Color(0xFFFFFFFF),
-    background = Color(0xFFF1F5F9),
-    onBackground = Color(0xFF0B0C14),
+    background = Color(0xFFFFFFFF),
+    onBackground = Color(0xFF1D1D1F),
     surface = Color(0xFFFFFFFF),
-    onSurface = Color(0xFF0B0C14),
-    surfaceVariant = Color(0xFFF8FAFC),
-    onSurfaceVariant = Color(0xFF64748B),
-    outline = Color(0xFFCBD5E1),
+    onSurface = Color(0xFF1D1D1F),
+    surfaceVariant = Color(0xFFF5F5F7),
+    onSurfaceVariant = Color(0xFF6E6E73),
+    outline = Color(0xFFD2D2D7),
 )
 
 private val KinaaviShapes = androidx.compose.material3.Shapes(
-    extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
-    small = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
-    medium = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
-    large = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
-    extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(36.dp),
+    extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(6.dp),
+    small = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
+    medium = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+    large = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+    extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
 )
 
 val OutfitDisplay = FontFamily(
@@ -170,9 +170,10 @@ private val ArtisticScriptTypography = KinaaviTypography.scaledFor(FontFamily.Cu
 
 fun backgroundPaletteFor(style: AppBackgroundStyle, darkTheme: Boolean): List<Color> = when (style) {
     AppBackgroundStyle.PRISM_AURORA -> if (darkTheme) {
-        listOf(Color(0xFF0B0C14), Color(0xFF1E1B4B), Color(0xFF312E81), Color(0xFF0A0A0C))
+        // Apple Music: flat true black, no gradient wash.
+        listOf(Color(0xFF000000), Color(0xFF000000), Color(0xFF000000), Color(0xFF000000))
     } else {
-        listOf(Color(0xFFF1F5F9), Color(0xFFE2E8F0), Color(0xFFEAEAF7))
+        listOf(Color(0xFFFFFFFF), Color(0xFFFFFFFF), Color(0xFFFFFFFF))
     }
     AppBackgroundStyle.OBSIDIAN_GOLD -> if (darkTheme) {
         listOf(Color(0xFF100C08), Color(0xFF281B0D), Color(0xFF141118), Color(0xFF070709))
@@ -229,7 +230,9 @@ fun KinaaviTheme(
         colorScheme = colorScheme,
         shapes = KinaaviShapes,
         typography = when (font) {
-            AppFont.DEFAULT -> KinaaviTypography
+            // Owner: Apple Music typography preserved — SF Pro Display is the
+            // default face (sizes/tracking match Apple's scales in LegacyTypography).
+            AppFont.DEFAULT -> LegacyTypography
             AppFont.LEGACY -> LegacyTypography
             AppFont.EDITORIAL_SERIF -> EditorialSerifTypography
             AppFont.GEOMETRIC_SANS -> GeometricSansTypography

@@ -7059,8 +7059,9 @@ private fun VideosTabDestination(
         }
     }
     val homeVideoShelves = (homeState as? UiState.Success)?.data?.filter { shelf ->
-        shelf.layout == ShelfLayout.VIDEO ||
-            shelf.title.contains("video", ignoreCase = true)
+        // Only the regional shelf ("<Language> Music Videos", strict-filtered
+        // in the repository) — generic trending shelves leak other languages.
+        shelf.title.contains("Music Videos")
     } ?: emptyList()
     VideosScreen(
         shelves = (homeVideoShelves + artistShelves).distinctBy { it.title },
