@@ -165,6 +165,8 @@ fun HomeScreen(
     onMoodsShowAll: () -> Unit = {},
     /** Whether the Top Picks and mood artwork may animate — see [LocalArtworkMotion]. */
     artworkMotion: Boolean = true,
+    /** Spotify playlists as home shelf items (mixed-metadata home, owner). */
+    spotifyShelfItems: List<ShelfItem> = emptyList(),
     /** The Replay year story's button beside the wordmark, or null for none. See [ReplayYearButton]. */
     replayYear: ReplayYearBadge? = null,
     /** Seasonal month-end Monthly Replay card beside Top Picks, or null outside month-end. */
@@ -276,6 +278,17 @@ fun HomeScreen(
                             onItemClick = onItemClick,
                             modifier = Modifier.padding(bottom = 10.dp),
                         )
+                    }
+                    if (spotifyShelfItems.isNotEmpty()) {
+                        item(key = "home_spotify_shelf") {
+                            Shelf(
+                                shelf = HomeShelf(title = "From Spotify", items = spotifyShelfItems),
+                                onItemClick = { onItemClick(it, "From Spotify") },
+                                onItemLongPress = onItemLongPress,
+                                currentSong = currentSong,
+                                isPlaying = isPlaying,
+                            )
+                        }
                     }
                     itemsIndexedShelves(
                         shelves = state.data,
@@ -1312,7 +1325,7 @@ internal fun ShelfCard(
                         iconSize = 34.dp,
                         modifier = Modifier.matchParentSize(),
                     )
-                    AsyncImage(
+                    com.music.kinaavi.ui.components.ArtworkImage(
                         model = item.thumbnailUrl.artworkAt(CARD_ART_PX),
                         contentDescription = null,
                         // Owner: show the whole cover inside the box (no left/right/
@@ -1342,7 +1355,7 @@ internal fun ShelfCard(
                 text = item.title,
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                 color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
             )

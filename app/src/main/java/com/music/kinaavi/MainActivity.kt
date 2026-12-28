@@ -145,6 +145,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.music.kinaavi.auth.SpotifyAuthActivity
 import com.music.kinaavi.auth.SpotifyLoginScreen
+import com.music.kinaavi.data.spotify.SpotifyLibrary
+import com.music.kinaavi.data.spotify.SPOTIFY_PAGE_PREFIX
 import com.music.kinaavi.auth.GoogleAccountSession
 import com.music.kinaavi.auth.WebSessionMode
 import com.music.kinaavi.auth.YtMusicLoginScreen
@@ -757,6 +759,25 @@ private fun KinaaviApp(
     // year story is drawn from a calendar year rather than the page's period.
     var yearStoryOpen by rememberSaveable { mutableStateOf(false) }
     var showSpotifyLogin by remember { mutableStateOf(false) }
+    var spotifyHomeItems by remember { mutableStateOf<List<ShelfItem>>(emptyList()) }
+    val spotifyHomeToken by AppSettings.spotifySpdcToken.collectAsStateWithLifecycle()
+    LaunchedEffect(spotifyHomeToken) {
+        if (spotifyHomeToken.isNotBlank()) {
+            spotifyHomeItems = runCatching {
+                SpotifyLibrary.playlists().take(12).map { playlist ->
+                    ShelfItem(
+                        title = playlist.name,
+                        subtitle = playlist.owner.orEmpty(),
+                        thumbnailUrl = playlist.imageUrl,
+                        videoId = null,
+                        browseId = SPOTIFY_PAGE_PREFIX + playlist.id,
+                    )
+                }
+            }.getOrDefault(emptyList())
+        } else {
+            spotifyHomeItems = emptyList()
+        }
+    }
 
     // Hosted here rather than inside SourcesScreen so its frosted card has
     // something to blur: that screen is drawn inside the `hazeSource` subtree,
@@ -3800,6 +3821,7 @@ private fun KinaaviApp(
                                 listenerName = account?.name,
                                 // Neither shelf is drawn without its callback.
                                 onTopPickClick = openTopPick.takeUnless { hideTopPicks },
+                                spotifyShelfItems = spotifyHomeItems,
                                 onMoodClick = playMood.takeUnless { hideHomeMoods },
                                 onMoodsShowAll = { navigator.push(AppRoute.Moods) },
                                 // Nothing on Home is seen while the greeting covers it.
@@ -7051,11 +7073,14 @@ private fun VideosTabDestination(
     // Listening-following shelves ("More like <top artist>") merged under the
     // feed's own video shelves, so Videos is more than one scrolling row.
     var artistShelves by remember { mutableStateOf<List<HomeShelf>>(emptyList()) }
+    var artistLoading by remember { mutableStateOf(false) }
     LaunchedEffect(topArtists) {
         if (topArtists.isNotEmpty()) {
+            artistLoading = true
             artistShelves = runCatching {
                 YtMusicRepository.artistVideoShelves(topArtists).getOrThrow()
             }.getOrDefault(emptyList())
+            artistLoading = false
         }
     }
     val homeVideoShelves = (homeState as? UiState.Success)?.data?.filter { shelf ->
@@ -7068,6 +7093,7 @@ private fun VideosTabDestination(
         listState = listState,
         contentPadding = contentPadding,
         isLoading = homeState is UiState.Loading,
+        isLoadingMore = artistLoading,
         onItemClick = { item ->
             val videoId = item.videoId
             val browseId = item.browseId

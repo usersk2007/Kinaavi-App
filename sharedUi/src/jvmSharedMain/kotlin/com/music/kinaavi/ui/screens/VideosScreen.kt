@@ -8,7 +8,9 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.music.kinaavi.data.model.HomeShelf
@@ -30,6 +32,7 @@ fun VideosScreen(
     onItemClick: (ShelfItem) -> Unit,
     modifier: Modifier = Modifier,
     isLoading: Boolean = false,
+    isLoadingMore: Boolean = false,
 ) {
     LazyColumn(
         state = listState,
@@ -64,6 +67,16 @@ fun VideosScreen(
         }
         items(shelves, key = { "videos:${it.title}" }) { shelf ->
             Shelf(shelf = shelf, onItemClick = onItemClick)
+        }
+        if (isLoadingMore) {
+            item(key = "videos_loading_more") {
+                Box(
+                    Modifier.fillMaxWidth().padding(24.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator()
+                }
+            }
         }
     }
 }

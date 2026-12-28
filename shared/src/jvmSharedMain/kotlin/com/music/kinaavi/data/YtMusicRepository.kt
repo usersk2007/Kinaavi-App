@@ -172,7 +172,15 @@ object YtMusicRepository {
         }
         // No fallback to the unfiltered pool: an absent regional shelf is
         // better than a wrong-language one (owner: Hindi in Tamil feed).
-        val items = strictItems
+        // Official music videos only: drop lyric/cover/karaoke/reaction cuts.
+        val unofficialTerms = listOf(
+            "lyrics", "lyric video", "cover song", "karaoke", "reaction",
+            "fanmade", "lofi version", "sped up", "nightcore",
+        )
+        val items = strictItems.filterNot { item ->
+            val t = item.title.lowercase()
+            unofficialTerms.any { it in t }
+        }
         if (items.isEmpty()) {
             null
         } else {
@@ -201,10 +209,23 @@ object YtMusicRepository {
             val items = results
                 .mapNotNull { row -> (row as? SearchResult.Track)?.song }
                 .filter { !it.videoId.isNullOrBlank() }
-                // Search is fuzzy: only keep videos actually by this artist.
+                // Search is fuzzy: only keep videos actually by this artist,
+                // and only official-music-video shaped titles (no lyrics/
+                // cover/karaoke/reaction cuts by other people).
                 .filter { track ->
                     track.artist.contains(artist, ignoreCase = true) ||
                         track.title.contains(artist, ignoreCase = true)
+                }
+                .filter { track ->
+                    val t = track.title.lowercase()
+                    "official" in t || track.artist.contains(artist, ignoreCase = true)
+                }
+                .filter { track ->
+                    val t = track.title.lowercase()
+                    listOf(
+                        "lyrics", "lyric video", "cover song", "karaoke", "reaction",
+                        "fanmade", "lofi version", "sped up", "nightcore",
+                    ).none { it in t }
                 }
                 .distinctBy { it.videoId }
                 .take(12)

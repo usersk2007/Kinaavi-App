@@ -8,6 +8,8 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -580,6 +582,34 @@ data class SavedIptvSource(
         }.awaitAll().filterNotNull().sortedByDescending { it.items.size }
     }
 
+    /**
+     * Drops channels whose stream does not answer (dead links are the norm in
+     * public playlists). Probes run concurrently (16 at a time, 6s timeout,
+     * range request so full streams are never downloaded). Anything that
+     * answers 2xx/206 stays; callers fall back to the unprobed list if the
+     * probe itself finds nothing (e.g. offline).
+     */
+    private suspend fun probeAlive(channels: List<IptvChannel>): List<IptvChannel> = coroutineScope {
+        val gate = Semaphore(16)
+        channels.map { ch ->
+            async {
+                gate.withPermit {
+                    val alive = runCatching {
+                        val req = Request.Builder()
+                            .url(ch.streamUrl)
+                            .header("Range", "bytes=0-2048")
+                            .header("User-Agent", "Mozilla/5.0")
+                            .get()
+                            .build()
+                        Http.client.newCall(req).timeout().timeout(6, TimeUnit.SECONDS)
+                            .execute().use { res -> res.code in 200..299 }
+                    }.getOrDefault(false)
+                    if (alive) ch else null
+                }
+            }
+        }.awaitAll().filterNotNull()
+    }
+
     suspend fun loadIptvCategory(label: String, m3uUrl: String): List<HomeShelf> = withContext(Dispatchers.IO) {
         when {
             m3uUrl == "cricfy_live" -> return@withContext CricfyClient.loadCricfyShelves()
@@ -657,36 +687,12 @@ data class SavedIptvSource(
                     else -> 1
                 }
             }
-            .distinctBy { it.name.lowercase().trim() }
+            .distinctBy { it.streamUrl }
 
-        // Language boxes must truly be that language (owner): iptv-org's
-        // language playlists tag secondary languages, so tighten by channel
-        // name/group + known network keywords for the major Indian languages.
-        val effective = if (m3uUrl.contains("/languages/")) {
-            val langName = label.removeSuffix(" TV").trim()
-            val keywords = mapOf(
-                "Tamil" to listOf("tamil", "sun tv", "vijay", "zee tamil", "colors tamil", "kalaignar", "jaya tv", "polimer", "puthiyathalaimurai", "thanthi", "news7", "makkal", "vasanth", "isaiyaruvi", "raj tv", "mega tv", "dd tamil", "sathiyam"),
-                "Telugu" to listOf("telugu", "etv", "zee telugu", "gemini", "maa tv", "star maa", "abn", "tv9 telugu", "sakshi", "10tv"),
-                "Malayalam" to listOf("malayalam", "manorama", "asianet", "mazhavil", "kairali", "amrita", "flowers tv", "news18 kerala"),
-                "Kannada" to listOf("kannada", "kasthuri", "colors kannada", "udaya", "zee kannada", "suvarna", "public tv"),
-                "Hindi" to listOf("hindi", "aaj tak", "abp news", "zee tv", "colors", "sony", "star plus", "ndtv india", "news nation", "dd national"),
-                "Bengali" to listOf("bengali", "bangla", "zee bangla", "star jalsha", "kolkata", "abp ananda", "news18 bangla"),
-                "Punjabi" to listOf("punjabi", "ptc", "mh1", "sadaa punjab", "abp sanjha"),
-                "Marathi" to listOf("marathi", "ee tv", "zee marathi", "colors marathi", "abp majha", "lokmat"),
-                "Gujarati" to listOf("gujarati", "colors gujarati", "etc gujarati", "abp asmita", "tv9 gujarati"),
-                "Urdu" to listOf("urdu", "ari", "geo", "hum tv", "ary"),
-            )[langName].orEmpty()
-            val byLanguage = merged.filter { ch ->
-                val n = ch.name.lowercase()
-                val g = ch.group.lowercase()
-                langName.lowercase() in n || langName.lowercase() in g || keywords.any { it in n }
-            }
-            // Keep every channel (owner: count must not drop); language order
-            // and dedupe above already remove the repetition.
-            merged
-        } else {
-            merged
-        }
+        // Keep every merged source's channels (owner: count must not drop),
+        // then drop the ones whose streams do not answer on this network.
+        val probed = probeAlive(merged)
+        val effective = probed.ifEmpty { merged }
 
         if (effective.isEmpty()) emptyList()
         else {

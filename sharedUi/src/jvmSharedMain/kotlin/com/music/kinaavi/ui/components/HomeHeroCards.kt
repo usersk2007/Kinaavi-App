@@ -45,6 +45,37 @@ import com.music.kinaavi.ui.icons.KinaaviIcons
 import com.music.kinaavi.sharedui.resources.*
 import org.jetbrains.compose.resources.stringResource
 
+/**
+ * Artwork image with a thumbnail fallback chain: when a high-size YouTube
+ * rendition 404s (old/low-res uploads lack sd/maxres), retry once with
+ * `hqdefault`, which every video has — instead of leaving a blank box.
+ */
+@Composable
+fun ArtworkImage(
+    model: String?,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+    contentScale: androidx.compose.ui.layout.ContentScale = androidx.compose.ui.layout.ContentScale.Crop,
+    colorFilter: androidx.compose.ui.graphics.ColorFilter? = null,
+) {
+    var url by remember(model) { mutableStateOf(model) }
+    AsyncImage(
+        model = url,
+        contentDescription = contentDescription,
+        contentScale = contentScale,
+        colorFilter = colorFilter,
+        modifier = modifier,
+        onError = {
+            val current = url
+            if (current != null && ("maxresdefault" in current || "sddefault" in current)) {
+                url = current
+                    .replace("maxresdefault", "hqdefault")
+                    .replace("sddefault", "hqdefault")
+            }
+        },
+    )
+}
+
 /** New Releases card (Apple Music style): tall portrait rectangle, full-bleed
  *  cover art, title + artist at the bottom, play badge top-right. Shown in the
  *  horizontal hero carousel (see [HomeHeroStack]), sized artwork (lag). */
@@ -67,7 +98,7 @@ fun HomeNewReleaseCard(
                 .fillMaxWidth()
                 .aspectRatio(1f),
         ) {
-            AsyncImage(
+            ArtworkImage(
                 model = item.thumbnailUrl.artworkAt(900),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
@@ -351,7 +382,7 @@ fun HomeSpotlightHero(
             .clip(shape)
             .clickable(onClick = onClick),
     ) {
-        AsyncImage(
+        ArtworkImage(
             model = (artistPhoto ?: item.thumbnailUrl).artworkAt(900),
             contentDescription = null,
             contentScale = ContentScale.Crop,
