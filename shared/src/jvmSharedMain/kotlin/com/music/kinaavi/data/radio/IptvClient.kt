@@ -639,7 +639,7 @@ data class SavedIptvSource(
                             "murasu" in n || "seithigal" in n || "pepper" in n || "vendhar" in n || "7s" in n
                     }
                 addAll(extraTamil)
-            } else if (primary.isEmpty() && m3uUrl.contains("/languages/")) {
+            } else if (m3uUrl.contains("/languages/")) {
                 val langName = label.removeSuffix(" TV").trim()
                 val langMap = loadGroupedIndex("https://iptv-org.github.io/iptv/index.language.m3u", cachedLanguageGroups)
                     .also { cachedLanguageGroups = it }
@@ -681,7 +681,9 @@ data class SavedIptvSource(
                 val g = ch.group.lowercase()
                 langName.lowercase() in n || langName.lowercase() in g || keywords.any { it in n }
             }
-            if (byLanguage.size >= 5) byLanguage else merged
+            // Keep every channel (owner: count must not drop); language order
+            // and dedupe above already remove the repetition.
+            merged
         } else {
             merged
         }

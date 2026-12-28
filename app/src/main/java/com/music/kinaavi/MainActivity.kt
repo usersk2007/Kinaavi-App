@@ -6365,9 +6365,13 @@ private fun KinaaviApp(
         }
 
         // ---- First-launch spotlight walkthrough overlay ----
-        OnboardingOverlay(
-            onDismiss = { /* handled internally via setWalkthroughCompleted */ },
-        )
+        // Home root only: never over Search/player/detail pages (owner: the
+        // box kept reappearing on Back navigation everywhere else).
+        if (route == null && detail == null && selectedTab == TAB_HOME) {
+            OnboardingOverlay(
+                onDismiss = { /* handled internally via setWalkthroughCompleted */ },
+            )
+        }
 
         }
 

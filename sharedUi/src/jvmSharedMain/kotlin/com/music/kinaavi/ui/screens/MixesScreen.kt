@@ -155,7 +155,11 @@ fun MixesScreen(
             } else if (q.length >= 2) {
                 kotlinx.coroutines.delay(250)
                 searchLoading = true
-                searchResults = com.music.kinaavi.data.radio.PodcastClient.searchPodcasts(q)
+                val rssResults = com.music.kinaavi.data.radio.PodcastClient.searchPodcasts(q)
+                val spotifyResults = runCatching {
+                    com.music.kinaavi.data.radio.PodcastClient.searchSpotifyShows(q)
+                }.getOrDefault(emptyList())
+                searchResults = (spotifyResults + rssResults).distinctBy { it.title.lowercase() }
                 searchLoading = false
             } else {
                 searchResults = emptyList()

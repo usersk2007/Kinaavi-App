@@ -113,6 +113,35 @@ object AppleArtistPhotos {
      * candidate must first share a title with [titles]; one that doesn't is
      * somebody else and is never counted against [MATCHES_TRIED].
      */
+    /**
+     * Hero-card artist photo without the title-proof: first iTunes artist
+     * result whose name matches, preferring a real portrait
+     * (Features/AMCArtistImages bucket via [ogImage]). For cards billed as
+     * an artist, where a song poster is the bigger error. Never throws.
+     */
+    suspend fun directPhotoFor(artistName: String): String? {
+        val key = artistName.matchKey()
+        if (key.isEmpty()) return null
+        return withContext(Dispatchers.IO) {
+            runCatching {
+                val url = "https://itunes.apple.com/search?term=${URLEncoder.encode(artistName, "UTF-8")}" +
+                    "&entity=musicArtist&limit=5"
+                val body = client.newCall(Request.Builder().url(url).header("User-Agent", USER_AGENT).build())
+                    .execute().use { if (it.isSuccessful) it.body?.string() else null }
+                    ?: return@withContext null
+                val results = json.parseToJsonElement(body).jsonObject["results"]?.jsonArray
+                    ?: return@withContext null
+                val candidates = results.asSequence()
+                    .map { it.jsonObject }
+                    .filter { it.string("artistName").orEmpty().matchKey() == key }
+                    .filter { it.string("artistLinkUrl").orEmpty().startsWith("https://music.apple.com/") }
+                    .mapNotNull { it.string("artistLinkUrl")?.substringBefore('?') }
+                    .toList()
+                candidates.firstNotNullOfOrNull(::ogImage)
+            }.getOrNull()
+        }
+    }
+
     private fun lookup(artistName: String, key: String, titles: Set<String>): String? {
         val url = "https://itunes.apple.com/search?term=${URLEncoder.encode(artistName, "UTF-8")}" +
             "&entity=musicArtist&limit=5"

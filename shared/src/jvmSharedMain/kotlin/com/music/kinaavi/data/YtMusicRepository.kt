@@ -170,7 +170,9 @@ object YtMusicRepository {
             item.title.hasRegionalScript() || item.subtitle.hasRegionalScript() ||
                 topArtistKeys.any { it in item.subtitle.lowercase() }
         }
-        val items = strictItems.ifEmpty { allItems }
+        // No fallback to the unfiltered pool: an absent regional shelf is
+        // better than a wrong-language one (owner: Hindi in Tamil feed).
+        val items = strictItems
         if (items.isEmpty()) {
             null
         } else {
@@ -199,6 +201,11 @@ object YtMusicRepository {
             val items = results
                 .mapNotNull { row -> (row as? SearchResult.Track)?.song }
                 .filter { !it.videoId.isNullOrBlank() }
+                // Search is fuzzy: only keep videos actually by this artist.
+                .filter { track ->
+                    track.artist.contains(artist, ignoreCase = true) ||
+                        track.title.contains(artist, ignoreCase = true)
+                }
                 .distinctBy { it.videoId }
                 .take(12)
                 .map { track ->

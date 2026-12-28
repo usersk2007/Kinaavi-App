@@ -74,7 +74,6 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Storage
 import com.music.kinaavi.ui.icons.KinaaviIcons
 import coil3.compose.AsyncImage
-import com.music.kinaavi.data.AppleArtistPhotos
 import com.music.kinaavi.data.model.CARD_ART_PX
 import com.music.kinaavi.data.model.HomeShelf
 import com.music.kinaavi.data.model.ROW_ART_PX
@@ -256,24 +255,12 @@ fun HomeScreen(
                             // Deep cuts are computed with the other hero lists above.
                             val tasteDetail = currentSong?.artist?.takeIf { it.isNotBlank() }
                                 ?: state.data.firstOrNull { it.items.isNotEmpty() }?.items?.firstOrNull()?.subtitle.orEmpty()
-                            val spotlightPhotoState = remember(heroArtists.firstOrNull()?.browseId) {
-                                mutableStateOf<String?>(null)
-                            }
-                            LaunchedEffect(heroArtists.firstOrNull()?.browseId) {
-                                val artist = heroArtists.firstOrNull() ?: return@LaunchedEffect
-                                spotlightPhotoState.value = runCatching {
-                                    AppleArtistPhotos.photoFor(artist.title) {
-                                        state.data.flatMap { it.items }.map { it.title }
-                                    }
-                                }.getOrNull()
-                            }
                             HomeHeroStack(
                                 spotlights = heroArtists,
                                 newReleases = heroNewReleases,
                                 deepCuts = heroDeepCuts,
                                 tastePulseDetail = tasteDetail,
                                 replayArtwork = heroArtists.firstOrNull()?.thumbnailUrl,
-                                spotlightArtwork = spotlightPhotoState.value,
                                 // Theme A: Replay is a separate seasonal card, only
                                 // inside its window (the callback is null outside it).
                                 showReplayWeek = onOpenMonthlyReplay != null,

@@ -22,6 +22,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.music.kinaavi.data.AppleArtistPhotos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -152,7 +158,7 @@ fun HomeReplayWeekCard(
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(248.dp),
+                .height(210.dp),
         ) {
             artworkUrl?.let {
                 AsyncImage(
@@ -254,7 +260,6 @@ fun HomeHeroStack(
     onItemClick: (ShelfItem) -> Unit,
     onOpenReplay: () -> Unit,
     modifier: Modifier = Modifier,
-    spotlightArtwork: String? = null,
     /** Seasonal only: the Jan 1–7 Replay card is a separate card shown in its
      *  window (via the caller's month-end/year-end gate), never a permanent tile. */
     showReplayWeek: Boolean = false,
@@ -273,8 +278,7 @@ fun HomeHeroStack(
                     item = artist,
                     eyebrow = stringResource(Res.string.hero_artist_spotlight),
                     onClick = { onItemClick(artist) },
-                    artworkOverride = if (index == 0) spotlightArtwork else null,
-                    modifier = Modifier.width(270.dp).height(400.dp),
+                    modifier = Modifier.width(248.dp).height(360.dp),
                 )
             }
         }
@@ -284,7 +288,7 @@ fun HomeHeroStack(
                     item = release,
                     eyebrow = stringResource(Res.string.hero_new_releases),
                     onClick = { onItemClick(release) },
-                    modifier = Modifier.width(270.dp).height(400.dp),
+                    modifier = Modifier.width(248.dp).height(360.dp),
                 )
             }
         }
@@ -294,7 +298,7 @@ fun HomeHeroStack(
                     item = cut,
                     eyebrow = stringResource(Res.string.hero_deep_cuts),
                     onClick = { onItemClick(cut) },
-                    modifier = Modifier.width(270.dp).height(400.dp),
+                    modifier = Modifier.width(248.dp).height(360.dp),
                 )
             }
         }
@@ -305,7 +309,7 @@ fun HomeHeroStack(
                     subtitle = stringResource(Res.string.replay_2026_week_subtitle),
                     artworkUrl = replayArtwork,
                     onClick = onOpenReplay,
-                    modifier = Modifier.width(270.dp).height(400.dp),
+                    modifier = Modifier.width(248.dp).height(360.dp),
                 )
             }
         }
@@ -320,9 +324,14 @@ fun HomeSpotlightHero(
     eyebrow: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    artworkOverride: String? = null,
 ) {
     val shape = RoundedCornerShape(28.dp)
+    // Real artist photo (owner: Sai Abhyankkar's face, not his song cover):
+    // loaded per card by artist name, falling back to the feed artwork.
+    var artistPhoto by remember(item.browseId, item.title) { mutableStateOf<String?>(null) }
+    LaunchedEffect(item.browseId, item.title) {
+        artistPhoto = runCatching { AppleArtistPhotos.directPhotoFor(item.title) }.getOrNull()
+    }
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -333,7 +342,7 @@ fun HomeSpotlightHero(
             .clickable(onClick = onClick),
     ) {
         AsyncImage(
-            model = (artworkOverride ?: item.thumbnailUrl).artworkAt(900),
+            model = (artistPhoto ?: item.thumbnailUrl).artworkAt(900),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),

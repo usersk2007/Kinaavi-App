@@ -37,6 +37,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.activity.compose.BackHandler
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material3.Text
 import com.music.kinaavi.R
@@ -61,6 +62,13 @@ fun OnboardingOverlay(
     var step by remember { mutableIntStateOf(0) }
 
     if (completed) return
+
+    // System Back dismisses the tour for good (persisted), instead of just
+    // navigating the page underneath while the box stays on top (owner bug).
+    BackHandler {
+        AppSettings.setWalkthroughCompleted(true)
+        onDismiss()
+    }
 
     Box(
         modifier = modifier.fillMaxSize(),

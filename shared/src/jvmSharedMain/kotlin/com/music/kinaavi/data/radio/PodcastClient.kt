@@ -414,6 +414,28 @@ object PodcastClient {
         return out
     }
 
+    /**
+     * Spotify catalogue search for the Podcast tab's search box: signed-in
+     * results registered like any other show, so tapping one opens its
+     * episodes ([episodesForShow]). Empty when Spotify is not connected —
+     * callers merge these ahead of RSS results.
+     */
+    suspend fun searchSpotifyShows(query: String): List<ShelfItem> = withContext(Dispatchers.IO) {
+        if (query.trim().length < 2) return@withContext emptyList()
+        runCatching {
+            SpotifyLibrary.searchShowsAndEpisodes(query.trim()).map { sp ->
+                val show = PodcastShow(
+                    id = "sp_${sp.id}",
+                    title = sp.name,
+                    author = sp.publisher.ifBlank { "Spotify" },
+                    feedUrl = "spotify:show:${sp.id}",
+                    artworkUrl = sp.imageUrl,
+                ).also { showRegistry[it.id] = it }
+                toShelfItem(show)
+            }
+        }.getOrDefault(emptyList())
+    }
+
     suspend fun loadPodcastsByLanguage(language: String): List<HomeShelf> = withContext(Dispatchers.IO) {
         if (language.equals("All", ignoreCase = true)) return@withContext loadPodcastShelves()
         if (language.equals("Audiobooks", ignoreCase = true)) {
@@ -637,10 +659,36 @@ object PodcastClient {
                 val showArtwork = show.artworkUrl?.takeIf { it.isNotBlank() }
                     ?: bestRss.artworkUrl?.takeIf { it.isNotBlank() }
                     ?: SpotifyLibrary.fetchOembedCover("https://open.spotify.com/show/$spId")
-                val piEps = fetchPodcastIndexEpisodes(bestRss.feedUrl, feedId, showId, show.title, bestRss.author.ifBlank { show.author }, showArtwork)
-                if (piEps.isNotEmpty()) return@withContext piEps
-                val rssEps = fetchAndParseRss(bestRss.feedUrl, showId, show.title, bestRss.author.ifBlank { show.author }, showArtwork)
-                if (rssEps.isNotEmpty()) return@withContext rssEps
+                var rssEps = fetchPodcastIndexEpisodes(bestRss.feedUrl, feedId, showId, show.title, bestRss.author.ifBlank { show.author }, showArtwork)
+                if (rssEps.isEmpty()) {
+                    rssEps = fetchAndParseRss(bestRss.feedUrl, showId, show.title, bestRss.author.ifBlank { show.author }, showArtwork)
+                }
+                if (rssEps.isNotEmpty()) {
+                    // Spotify's list is authoritative for membership/order (all
+                    // episodes); the RSS mirror only upgrades title-matched
+                    // items to full audio. Previously the RSS list returned
+                    // early with as little as one trailer episode.
+                    val spEps = runCatching { SpotifyLibrary.showEpisodes(spId, show.title) }.getOrDefault(emptyList())
+                    if (spEps.isEmpty()) return@withContext rssEps
+                    return@withContext spEps.map { ep ->
+                        val matched = rssEps.firstOrNull { normalizeTitle(it.title) == normalizeTitle(ep.name) }
+                        if (matched != null) {
+                            matched
+                        } else {
+                            val epId = "$PODCAST_SPOTIFY_WEB_PREFIX${ep.id}"
+                            ep.audioPreviewUrl?.let { episodeStreamUrls[epId] = it }
+                            Song(
+                                videoId = epId,
+                                title = ep.name,
+                                artist = show.author.ifBlank { show.title } + " · Spotify",
+                                thumbnailUrl = ep.imageUrl?.takeIf { it.isNotBlank() } ?: showArtwork,
+                                durationText = formatDurationText((ep.durationMs / 1000).coerceAtLeast(1)),
+                                albumName = show.title,
+                                sourceQuality = "SPOTIFY",
+                            )
+                        }
+                    }
+                }
             }
 
             // 2) Spotify-Exclusive show (DRM protected full audio, no public RSS feed):
