@@ -218,7 +218,6 @@ import com.music.kinaavi.ui.screens.SettingsScreen
 import com.music.kinaavi.ui.screens.SourceEditorAlert
 import com.music.kinaavi.ui.screens.SourcesScreen
 import com.music.kinaavi.data.sources.TrackMatcher
-import com.music.kinaavi.ui.screens.SpotifyCanvasAuthScreen
 import com.music.kinaavi.ui.screens.SpotifyLibraryScreen
 import com.music.kinaavi.data.spotify.SPOTIFY_PAGE_PREFIX
 import com.music.kinaavi.playback.AudioCache
@@ -757,7 +756,6 @@ private fun KinaaviApp(
     // the share sheet is up for. Apart from the ordinary Replay's, because the
     // year story is drawn from a calendar year rather than the page's period.
     var yearStoryOpen by rememberSaveable { mutableStateOf(false) }
-    var showSpotifyCanvasAuth by remember { mutableStateOf(false) }
     var showSpotifyLogin by remember { mutableStateOf(false) }
 
     // Hosted here rather than inside SourcesScreen so its frosted card has
@@ -3398,7 +3396,6 @@ private fun KinaaviApp(
                                     // Original Spotify authentication page.
                                     showSpotifyLogin = true
                                 },
-                                onOpenTokenSetup = { showSpotifyCanvasAuth = true },
                                 contentPadding = listPadding,
                             )
                         } else if (pageRoute == AppRoute.AccountScrobbling) {
@@ -3508,7 +3505,6 @@ private fun KinaaviApp(
                                 onTranslationLanguage = { showTranslationLanguage = true },
                                 onSources = { navigator.push(AppRoute.Sources) },
                                 onListenTogether = { navigator.push(AppRoute.ListenTogether) },
-                                onSpotifyCanvasAuth = { showSpotifyLogin = true },
                                 onAppLanguage = { showAppLanguage = true },
                                 onEditSignatureApi = { editingSignatureApi = true },
                                 onConfirmBitPerfect = { confirmBitPerfect = it },
@@ -6431,13 +6427,6 @@ private fun KinaaviApp(
                     AppSettings.setSpotifySpdcToken(token)
                     showSpotifyLogin = false
                 },
-            )
-        }
-
-        if (showSpotifyCanvasAuth) {
-            BackHandler { showSpotifyCanvasAuth = false }
-            SpotifyCanvasAuthScreen(
-                onNavigateUp = { showSpotifyCanvasAuth = false }
             )
         }
 

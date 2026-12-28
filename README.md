@@ -12,11 +12,11 @@
 ---
 
 ## Overview
-**Kinaavi** (`v0.10.13`) is an independent, audiophile-grade music streaming & local player for **Android Phone**. Built with a native C++ audio core (`kinaavi_audio`) and a customizable **Liquid Glass** interface, Kinaavi delivers bit-perfect USB DAC output, Hi-Res FLAC via built-in **Monochrome** ISRC resolution and custom addons, **Dolby Atmos (E-AC-3 JOC)** spatial rendering, Live Tamil & All-India FM Radio + Podcasts, a built-in Ringtone & Alarm trimmer, and a multilingual Prism Voice AI assistant.
+**Kinaavi** (`v0.10.14`) is an independent, audiophile-grade music streaming & local player for **Android Phone**. Built with a native C++ audio core (`kinaavi_audio`) and a customizable **Liquid Glass** interface, Kinaavi delivers bit-perfect USB DAC output, Hi-Res FLAC via built-in **Monochrome** ISRC resolution and custom addons, **Dolby Atmos (E-AC-3 JOC)** spatial rendering, Live Tamil & All-India FM Radio + Podcasts, a built-in Ringtone & Alarm trimmer, and a multilingual Prism Voice AI assistant.
 
 ---
 
-## Key Features (`v0.10.13`)
+## Key Features (`v0.10.14`)
 
 - **Hi-Res Lossless, Monochrome & Bit-Perfect**: Built-in **Monochrome (`hifi-api`)** ISRC resolution with automatic mirror failover, JioSaavn 320kbps, custom addons, multi-client YouTube extraction (up to 256kbps Opus when signed in with YouTube Premium), and direct USB DAC pass-through.
 - **Dolby Atmos & Spatializer**: Native C++ engine (`kinaavi_audio`) and Android `Spatializer` pipeline for genuine `E-AC-3 JOC` Dolby Atmos & studio mid/side spatial sound.

@@ -64,7 +64,6 @@ import com.music.kinaavi.data.spotify.SpotifyTrack
 fun SpotifyLibraryScreen(
     onOpenPlaylist: (SpotifyPlaylist) -> Unit,
     onOpenLogin: () -> Unit,
-    onOpenTokenSetup: () -> Unit,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
 ) {
@@ -177,10 +176,7 @@ fun SpotifyLibraryScreen(
                     Button(onClick = onOpenLogin) {
                         Text(stringResource(R.string.spotify_sign_in))
                     }
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedButton(onClick = onOpenTokenSetup) {
-                        Text(stringResource(R.string.spotify_use_spdc_token))
-                    }
+
                 }
             }
         } else {
