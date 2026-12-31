@@ -1,110 +1,151 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  Kinaavi full-cover media notification (expanded).
+  Layer 0: blurred, darkened cover filling the whole shade (no black bars).
+  Layer 1: readability scrim.
+  Layer 2: the FULL square cover, uncropped, in a rounded frame, beside the
+           track text; transport controls along the bottom.
+  Only RemoteViews-safe views/attributes are used (no custom views, no
+  android:tint, no <View> backgrounds) so strict OEM inflaters accept it.
+-->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="178dp"
-    android:background="#FF111111">
+    android:layout_height="192dp"
+    android:background="#FF05070A">
 
     <ImageView
         android:id="@+id/notif_bg_art"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:scaleType="fitXY" />
+        android:scaleType="centerCrop"
+        android:contentDescription="@null" />
 
     <ImageView
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:scaleType="fitXY"
-        android:src="@drawable/notification_scrim" />
+        android:src="@drawable/notification_scrim_full"
+        android:contentDescription="@null" />
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:gravity="center_vertical"
         android:orientation="vertical"
-        android:paddingStart="18dp"
+        android:paddingStart="16dp"
         android:paddingTop="14dp"
-        android:paddingEnd="18dp"
+        android:paddingEnd="16dp"
         android:paddingBottom="12dp">
-
-        <TextView
-            android:id="@+id/notif_app_label"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:letterSpacing="0.04"
-            android:text="Kinaavi"
-            android:textColor="#E6FFFFFF"
-            android:textSize="11sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/notif_title"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:shadowColor="#80000000"
-            android:shadowDx="0"
-            android:shadowDy="1"
-            android:shadowRadius="4"
-            android:textColor="#FFFFFFFF"
-            android:textSize="17sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/notif_artist"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:textColor="#D6FFFFFF"
-            android:textSize="13sp" />
-
-        <TextView
-            android:id="@+id/notif_album"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="1dp"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:textColor="#BFFFFFFF"
-            android:textSize="11sp" />
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="40dp"
-            android:layout_marginTop="10dp"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:id="@+id/notif_cover"
+                android:layout_width="104dp"
+                android:layout_height="104dp"
+                android:scaleType="fitCenter"
+                android:contentDescription="@null" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="14dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/notif_app_label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:letterSpacing="0.05"
+                    android:text="Kinaavi"
+                    android:textColor="#CCFFFFFF"
+                    android:textSize="10sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/notif_title"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="3dp"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:shadowColor="#99000000"
+                    android:shadowDx="0"
+                    android:shadowDy="1"
+                    android:shadowRadius="5"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="18sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/notif_artist"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:shadowColor="#80000000"
+                    android:shadowDx="0"
+                    android:shadowDy="1"
+                    android:shadowRadius="4"
+                    android:textColor="#E6FFFFFF"
+                    android:textSize="13sp" />
+
+                <TextView
+                    android:id="@+id/notif_album"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="1dp"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:shadowColor="#80000000"
+                    android:shadowDx="0"
+                    android:shadowDy="1"
+                    android:shadowRadius="4"
+                    android:textColor="#B3FFFFFF"
+                    android:textSize="11sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:layout_marginTop="6dp"
             android:gravity="center_vertical|start"
             android:orientation="horizontal">
 
             <ImageView
                 android:id="@+id/notif_prev"
-                android:layout_width="42dp"
-                android:layout_height="38dp"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
                 android:clickable="true"
                 android:contentDescription="Previous"
-                android:padding="7dp"
+                android:padding="8dp"
                 android:scaleType="fitCenter" />
 
             <ImageView
                 android:id="@+id/notif_play_pause"
-                android:layout_width="48dp"
-                android:layout_height="40dp"
-                android:layout_marginStart="14dp"
+                android:layout_width="52dp"
+                android:layout_height="44dp"
+                android:layout_marginStart="10dp"
                 android:clickable="true"
-                android:contentDescription="Play or Pause"
-                android:padding="6dp"
+                android:contentDescription="Play or pause"
+                android:padding="7dp"
                 android:scaleType="fitCenter" />
 
             <ImageView
                 android:id="@+id/notif_next"
-                android:layout_width="42dp"
-                android:layout_height="38dp"
-                android:layout_marginStart="14dp"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_marginStart="10dp"
                 android:clickable="true"
                 android:contentDescription="Next"
-                android:padding="7dp"
+                android:padding="8dp"
                 android:scaleType="fitCenter" />
         </LinearLayout>
     </LinearLayout>

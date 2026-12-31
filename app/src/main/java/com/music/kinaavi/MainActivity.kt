@@ -501,8 +501,10 @@ class MainActivity : AppCompatActivity() {
                 val bgPalette = remember(appBackgroundStyle, darkTheme) {
                     backgroundPaletteFor(appBackgroundStyle, darkTheme)
                 }
-                val hasCustomPhoto = appBackgroundStyle == AppBackgroundStyle.CUSTOM_PHOTO &&
-                    !customBackgroundUri.isNullOrBlank()
+                // Custom photo backgrounds were removed at the owner's request:
+                // the full-bleed user photo caused rendering bugs and visual
+                // clutter. CUSTOM_PHOTO now falls back to the stable themed base.
+                val hasCustomPhoto = false
                 val hasGradientBackdrop = appBackgroundStyle != AppBackgroundStyle.ADAPTIVE &&
                     appBackgroundStyle != AppBackgroundStyle.CUSTOM_PHOTO
                 val paintBackdrop: ContentDrawScope.() -> Unit = remember(
@@ -531,15 +533,8 @@ class MainActivity : AppCompatActivity() {
                                 .fillMaxSize()
                                 .background(Brush.verticalGradient(bgPalette)),
                         )
-                    } else if (hasCustomPhoto) {
-                        AsyncImage(
-                            model = customBackgroundUri,
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize(),
-                        )
                     }
-                    if ((hasGradientBackdrop || hasCustomPhoto) && backgroundDimPercent > 0) {
+                    if (hasGradientBackdrop && backgroundDimPercent > 0) {
                         Box(
                             Modifier
                                 .fillMaxSize()

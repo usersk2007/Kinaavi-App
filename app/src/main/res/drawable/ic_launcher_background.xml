@@ -4,6 +4,8 @@
     android:height="108dp"
     android:viewportWidth="1024"
     android:viewportHeight="1024">
+
+    <!-- Deep liquid-glass base: near-black blue, never flat pure black. -->
     <path android:pathData="M0,0h1024v1024h-1024z">
         <aapt:attr name="android:fillColor">
             <gradient
@@ -12,9 +14,53 @@
                 android:startY="0"
                 android:endX="1024"
                 android:endY="1024">
-                <item android:color="#120924" android:offset="0.0" />
-                <item android:color="#19163B" android:offset="0.50" />
-                <item android:color="#08242C" android:offset="1.0" />
+                <item android:color="#FF070A13" android:offset="0.0" />
+                <item android:color="#FF0C1224" android:offset="0.52" />
+                <item android:color="#FF05070F" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Cyan glass glow, top-left. -->
+    <path android:pathData="M0,0h1024v1024h-1024z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="250"
+                android:centerY="210"
+                android:gradientRadius="620">
+                <item android:offset="0.0" android:color="#3D22D3EE" />
+                <item android:offset="0.55" android:color="#1422D3EE" />
+                <item android:offset="1.0" android:color="#0022D3EE" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Violet glass glow, bottom-right. -->
+    <path android:pathData="M0,0h1024v1024h-1024z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="800"
+                android:centerY="840"
+                android:gradientRadius="640">
+                <item android:offset="0.0" android:color="#408B5CF6" />
+                <item android:offset="0.55" android:color="#168B5CF6" />
+                <item android:offset="1.0" android:color="#008B5CF6" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Rose warmth at the lower-left edge for brand continuity. -->
+    <path android:pathData="M0,0h1024v1024h-1024z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="180"
+                android:centerY="880"
+                android:gradientRadius="480">
+                <item android:offset="0.0" android:color="#26F43F5E" />
+                <item android:offset="1.0" android:color="#00F43F5E" />
             </gradient>
         </aapt:attr>
     </path>

@@ -12,13 +12,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import com.music.kinaavi.ui.icons.AuroraIcons
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,23 +50,23 @@ fun OneTapDownloadButton(
 
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
+            .clip(CircleShape)
             .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
             .border(
                 width = 1.dp,
                 color = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
-                shape = RoundedCornerShape(16.dp),
+                shape = CircleShape,
             )
             .clickable(enabled = enabled) { showPrompt = true }
-            .padding(9.dp),
+            .padding(10.dp),
         contentAlignment = Alignment.Center,
     ) {
-        // Owner: shrink to a single symbol — no label/artist text in the player.
+        // Owner: a unique Kinaavi tray glyph (not the generic Material box).
         Icon(
-            imageVector = Icons.Filled.Download,
+            imageVector = AuroraIcons.DownloadTray,
             contentDescription = "Download",
             tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(22.dp),
+            modifier = Modifier.size(23.dp),
         )
     }
 
@@ -111,10 +108,10 @@ fun DownloadIconButton(
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            imageVector = Icons.Filled.Download,
+            imageVector = AuroraIcons.DownloadTray,
             contentDescription = "Download",
             tint = tint,
-            modifier = Modifier.size(20.dp),
+            modifier = Modifier.size(21.dp),
         )
     }
 }
@@ -128,9 +125,9 @@ fun DownloadDoneIcon(
     modifier: Modifier = Modifier,
 ) {
     Icon(
-        imageVector = Icons.Filled.DownloadDone,
+        imageVector = AuroraIcons.DownloadedCheck,
         contentDescription = "Downloaded",
         tint = tint,
-        modifier = modifier.size(20.dp),
+        modifier = modifier.size(21.dp),
     )
 }

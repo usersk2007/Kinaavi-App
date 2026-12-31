@@ -802,14 +802,106 @@ private fun FeaturedArtistsRow(
         ) {
             Spacer(Modifier.width(PAGE_GUTTER))
             artists.forEachIndexed { index, item ->
-                ShelfCard(
+                FeaturedArtistCard(
                     item = item,
                     onClick = { onItemClick(item, "Featured Artists") },
-                    modifier = Modifier.width(168.dp),
+                    modifier = Modifier.width(212.dp),
                 )
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(14.dp))
             }
             Spacer(Modifier.width(PAGE_GUTTER))
+        }
+    }
+}
+
+/**
+ * Large featured-artist card — Apple Music style: the artist photo fills a
+ * tall rounded card at high resolution, with a glass "ARTIST" tag and a
+ * bottom scrim carrying the name. This is intentionally distinct from the
+ * square album [ShelfCard]: artists get a full-bleed portrait treatment.
+ */
+@Composable
+private fun FeaturedArtistCard(
+    item: ShelfItem,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(28.dp)
+    Box(
+        modifier = modifier
+            .height(286.dp)
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .border(0.8.dp, Color.White.copy(alpha = 0.10f), shape)
+            .clickable(onClick = onClick),
+    ) {
+        ArtworkFallback(
+            title = item.title,
+            iconSize = 56.dp,
+            modifier = Modifier.matchParentSize(),
+        )
+        com.music.kinaavi.ui.components.ArtworkImage(
+            model = item.thumbnailUrl.artworkAt(800),
+            contentDescription = item.title,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
+        // Bottom readability scrim.
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            Color.Black.copy(alpha = 0f),
+                            Color.Black.copy(alpha = 0.12f),
+                            Color.Black.copy(alpha = 0.74f),
+                        ),
+                    ),
+                ),
+        )
+        // Glass artist tag.
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(12.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .background(Color.Black.copy(alpha = 0.42f))
+                .border(0.7.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(20.dp))
+                .padding(horizontal = 10.dp, vertical = 4.dp),
+        ) {
+            Text(
+                text = "ARTIST",
+                style = MaterialTheme.typography.labelSmall,
+                color = Color.White,
+                fontWeight = FontWeight.W800,
+            )
+        }
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .padding(14.dp),
+        ) {
+            Text(
+                text = item.title,
+                style = MaterialTheme.typography.titleLarge,
+                color = Color.White,
+                fontWeight = FontWeight.W800,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            val subtitle = item.subtitle?.takeIf { it.isNotBlank() }
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color.White.copy(alpha = 0.82f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
         }
     }
 }

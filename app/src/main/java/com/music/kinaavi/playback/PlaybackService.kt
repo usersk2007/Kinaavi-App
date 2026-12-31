@@ -4411,9 +4411,14 @@ class PlaybackService : MediaLibraryService() {
                                     .setShowActionsInCompactView(0, 1, 2),
                             )
                         } else {
-                            val rv = buildFullBleedRemoteViews(mediaSession, meta, safeArt, dominant)
-                            enhanced.setCustomContentView(rv)
-                            enhanced.setCustomBigContentView(rv)
+                            // Samsung/Spotify-style: a compact collapsed card
+                            // (full square cover + text + keys) and an expanded
+                            // card whose background is a blurred fill of the
+                            // same cover with the uncropped sleeve beside text.
+                            val compact = buildMediaRemoteViews(mediaSession, meta, safeArt, dominant, expanded = false)
+                            val expanded = buildMediaRemoteViews(mediaSession, meta, safeArt, dominant, expanded = true)
+                            enhanced.setCustomContentView(compact)
+                            enhanced.setCustomBigContentView(expanded)
                         }
                     }
                     androidx.media3.session.MediaNotification(base.notificationId, enhanced.build())
@@ -4428,21 +4433,31 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
-    private fun buildFullBleedRemoteViews(
+    private fun buildMediaRemoteViews(
         mediaSession: MediaSession,
         meta: MediaMetadata,
         art: android.graphics.Bitmap,
         dominantColor: Int,
+        expanded: Boolean,
     ): android.widget.RemoteViews {
-        val rv = android.widget.RemoteViews(packageName, R.layout.notification_media_fullbleed)
-        // The text colour follows the artwork, checked the same way the
-        // player checks it: whichever of white/ink has the higher WCAG
-        // contrast against the dominant colour wins, and the composited
-        // backdrop is scrimmed toward that choice so the letters stay
-        // readable on light sleeves as well as dark ones.
+        val rv = android.widget.RemoteViews(
+            packageName,
+            if (expanded) R.layout.notification_media_fullbleed else R.layout.notification_media_compact,
+        )
+        // Full, uncropped square sleeve in the foreground frame.
+        val cover = runCatching {
+            android.graphics.Bitmap.createScaledBitmap(art, 256, 256, true)
+        }.getOrDefault(art)
+        rv.setImageViewBitmap(R.id.notif_cover, cover)
+        if (expanded) {
+            // Blurred, darkened fill of the same sleeve behind the card so the
+            // whole shade is cover art (never an empty black rectangle).
+            rv.setImageViewBitmap(
+                R.id.notif_bg_art,
+                compositeCoverBackdrop(art, 560, 280, dominantColor),
+            )
+        }
         val fg = notificationForegroundForArt(dominantColor)
-        val blendedBg = compositeFullBleedCardBitmap(art, dominantColor, fg)
-        rv.setImageViewBitmap(R.id.notif_bg_art, blendedBg)
         val currentId = mediaSession.player.currentMediaItem?.mediaId
         val sourceTag = when {
             com.music.kinaavi.data.radio.IptvClient.isIptvId(currentId) -> "Kinaavi · Live TV"
@@ -4450,17 +4465,18 @@ class PlaybackService : MediaLibraryService() {
             com.music.kinaavi.data.radio.RadioBrowserClient.isRadioId(currentId) -> "Kinaavi · Live FM"
             else -> "Kinaavi · Lossless"
         }
-        rv.setTextViewText(R.id.notif_app_label, sourceTag)
         rv.setTextViewText(R.id.notif_title, meta.title?.toString().orEmpty().ifBlank { "Kinaavi" })
         rv.setTextViewText(R.id.notif_artist, meta.artist?.toString().orEmpty())
-        val album = meta.albumTitle?.toString().orEmpty()
-        rv.setTextViewText(R.id.notif_album, album)
-        rv.setViewVisibility(
-            R.id.notif_album,
-            if (album.isBlank()) android.view.View.GONE else android.view.View.VISIBLE,
-        )
+        if (expanded) {
+            rv.setTextViewText(R.id.notif_app_label, sourceTag)
+            val album = meta.albumTitle?.toString().orEmpty()
+            rv.setTextViewText(R.id.notif_album, album)
+            rv.setViewVisibility(
+                R.id.notif_album,
+                if (album.isBlank()) android.view.View.GONE else android.view.View.VISIBLE,
+            )
+        }
         runCatching {
-            rv.setTextColor(R.id.notif_app_label, fg)
             rv.setTextColor(R.id.notif_title, fg)
             rv.setTextColor(
                 R.id.notif_artist,
@@ -4471,15 +4487,18 @@ class PlaybackService : MediaLibraryService() {
                     android.graphics.Color.blue(fg),
                 ),
             )
-            rv.setTextColor(
-                R.id.notif_album,
-                android.graphics.Color.argb(
-                    191,
-                    android.graphics.Color.red(fg),
-                    android.graphics.Color.green(fg),
-                    android.graphics.Color.blue(fg),
-                ),
-            )
+            if (expanded) {
+                rv.setTextColor(R.id.notif_app_label, fg)
+                rv.setTextColor(
+                    R.id.notif_album,
+                    android.graphics.Color.argb(
+                        191,
+                        android.graphics.Color.red(fg),
+                        android.graphics.Color.green(fg),
+                        android.graphics.Color.blue(fg),
+                    ),
+                )
+            }
         }
         val isPlaying = mediaSession.player.isPlaying
         rv.setImageViewResource(R.id.notif_prev, android.R.drawable.ic_media_previous)
@@ -4540,6 +4559,55 @@ class PlaybackService : MediaLibraryService() {
      * With dark [foregroundColor] the wash turns light, so ink letters keep
      * their contrast on pale sleeves.
      */
+    /**
+     * Blurred, darkened cover fill for the expanded notification background.
+     * The sleeve is centre-cropped to the card ratio, downscaled to a tiny
+     * bitmap and scaled back up with bilinear filtering (a dependency-free
+     * blur), then lightly darkened. The layout's scrim drawable supplies the
+     * final text contrast.
+     */
+    private fun compositeCoverBackdrop(
+        src: android.graphics.Bitmap,
+        targetW: Int,
+        targetH: Int,
+        @Suppress("UNUSED_PARAMETER") dominantColor: Int,
+    ): android.graphics.Bitmap {
+        val out = android.graphics.Bitmap.createBitmap(targetW, targetH, android.graphics.Bitmap.Config.RGB_565)
+        val canvas = android.graphics.Canvas(out)
+        val filter = android.graphics.Paint(
+            android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG,
+        )
+
+        val ratio = targetW.toFloat() / targetH.coerceAtLeast(1)
+        val srcRatio = src.width.toFloat() / src.height.coerceAtLeast(1)
+        val srcRect = if (srcRatio > ratio) {
+            val w = (src.height * ratio).toInt().coerceIn(1, src.width)
+            val left = (src.width - w) / 2
+            android.graphics.Rect(left, 0, left + w, src.height)
+        } else {
+            val h = (src.width / ratio).toInt().coerceIn(1, src.height)
+            val top = (src.height - h) / 2
+            android.graphics.Rect(0, top, src.width, top + h)
+        }
+
+        val tinyW = 40
+        val tinyH = (tinyW / ratio).toInt().coerceAtLeast(1)
+        val tiny = android.graphics.Bitmap.createBitmap(tinyW, tinyH, android.graphics.Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(tiny).drawBitmap(
+            src, srcRect, android.graphics.Rect(0, 0, tinyW, tinyH), filter,
+        )
+        canvas.drawBitmap(
+            tiny, null,
+            android.graphics.RectF(0f, 0f, targetW.toFloat(), targetH.toFloat()),
+            filter,
+        )
+        tiny.recycle()
+
+        // Light uniform darkening; the XML gradient scrim does the heavy lift.
+        canvas.drawColor(android.graphics.Color.argb(60, 4, 6, 12))
+        return out
+    }
+
     private fun compositeFullBleedCardBitmap(
         src: android.graphics.Bitmap,
         dominantColor: Int,

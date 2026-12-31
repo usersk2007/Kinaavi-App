@@ -3,26 +3,13 @@
     android:height="24dp"
     android:viewportWidth="1024"
     android:viewportHeight="1024">
-  <!-- Monochrome Crystal Prism + Spiral Resonance Small Icon -->
-  <group
-      android:pivotX="512"
-      android:pivotY="512"
-      android:scaleX="0.82"
-      android:scaleY="0.82">
-    <path
-        android:fillColor="#00000000"
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="54"
-        android:strokeLineJoin="round"
-        android:pathData="M512,110 L914,512 L512,914 L110,512 Z" />
-    <path
-        android:fillColor="#00000000"
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="44"
-        android:strokeLineCap="round"
-        android:pathData="M512,512 C512,482 544,474 558,498 C578,534 546,584 498,582 C432,580 396,510 426,446 C462,368 564,346 632,402 C712,468 716,600 636,678" />
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M472,512 A40,40 0 1,0 552,512 A40,40 0 1,0 472,512 Z" />
-  </group>
+  <!-- Kinaavi Resonance Wave — bold monochrome glyph for the status bar,
+       media notification small icon, and themed (monochrome) launcher icon. -->
+  <path
+      android:fillColor="#00000000"
+      android:strokeColor="#FFFFFFFF"
+      android:strokeWidth="92"
+      android:strokeLineCap="round"
+      android:strokeLineJoin="round"
+      android:pathData="M150,512 C214,512 210,402 282,402 C352,402 342,636 412,636 C472,636 470,308 512,308 C560,308 560,700 622,700 C692,700 682,424 752,424 C812,424 816,512 874,512" />
 </vector>

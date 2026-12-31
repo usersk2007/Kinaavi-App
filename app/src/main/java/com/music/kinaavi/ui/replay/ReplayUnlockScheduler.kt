@@ -5,9 +5,12 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import com.music.kinaavi.MainActivity
 import com.music.kinaavi.data.replay.Replay2026Analytics
 import com.music.kinaavi.notification.KinaaviCustomNotificationManager
+import java.time.LocalDate
+import java.util.Calendar
 
 object ReplayUnlockScheduler {
 
@@ -15,12 +18,53 @@ object ReplayUnlockScheduler {
     internal const val KEY_POSTED_2026 = "posted_2026"
     private const val REQUEST_CODE = 2027
 
+    /**
+     * The 2026 year-in-review unlocks at local midnight on January 1st, 2027.
+     * Before that the launch notification is suppressed (the story itself is
+     * gated by [com.music.kinaavi.ui.replay.year.ReplayYear.yearShown]).
+     */
+    private val UNLOCK_DATE: LocalDate = LocalDate.of(2027, 1, 1)
+
+    /** Midnight (00:00:00.000 local) of [UNLOCK_DATE], as an epoch millis. */
+    private fun unlockAtMillis(): Long = Calendar.getInstance().apply {
+        clear()
+        set(2027, Calendar.JANUARY, 1, 0, 0, 0)
+        set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
+
     fun schedule(context: Context) {
-        // Replay is available immediately — the 2027-01-01 unlock gate is removed.
+        scheduleMidnightAlarm(context)
         maybeNotifyOnLaunch(context)
     }
 
+    /**
+     * Arms the Jan-1 midnight unlock. Uses an exact idle alarm when the app is
+     * allowed to, and falls back to an inexact idle alarm otherwise (the story
+     * gate itself is date-based, so a few minutes' alarm slack is harmless).
+     */
+    private fun scheduleMidnightAlarm(context: Context) {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        val pending = unlockPendingIntent(context)
+        val triggerAt = unlockAtMillis()
+        runCatching {
+            val canExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+                alarmManager.canScheduleExactAlarms()
+            if (canExact) {
+                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
+            } else {
+                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
+            }
+        }.onFailure {
+            // Last-resort: never let alarm scheduling crash app start.
+            runCatching {
+                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
+            }
+        }
+    }
+
     fun maybeNotifyOnLaunch(context: Context) {
+        // Do not post the "Replay is here" notification before the unlock date.
+        if (LocalDate.now().isBefore(UNLOCK_DATE)) return
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (prefs.getBoolean(KEY_POSTED_2026, false)) return
         notifyNow(context)

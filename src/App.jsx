@@ -807,8 +807,7 @@ export default function App() {
                   <p className="text-xs text-slate-300 leading-relaxed">
                     <code className="text-white font-mono">:shared</code> provides pure data models, lyrics engines, and playback timeline math.
                     <code className="text-white font-mono"> :sharedUi</code> shares Compose components.
-                    <code className="text-white font-mono"> :app</code> compiles the Android phone app, and
-                    <code className="text-white font-mono"> :tv</code> compiles the Android TV Leanback interface.
+                    <code className="text-white font-mono"> :app</code> compiles the Android phone app (Android TV and Wear OS modules were removed per AI_RULES.md).
                   </p>
                 </div>
 
@@ -851,8 +850,8 @@ export default function App() {
 
                   <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-between">
                     <div>
-                      <div className="text-xs font-bold text-white">Android TV (Leanback)</div>
-                      <div className="text-[11px] text-slate-400">Compose for TV & D-pad Nav</div>
+                      <div className="text-xs font-bold text-white">Android Phone & Tablet</div>
+                      <div className="text-[11px] text-slate-400">Target SDK 36 (Min SDK 26)</div>
                     </div>
                     <span className="text-[10px] font-mono px-2 py-1 rounded-md bg-purple-500/20 text-purple-300">
                       KinaaviTV-0.5.5-release.apk

@@ -93,10 +93,9 @@ import org.jetbrains.compose.resources.stringResource
  */
 private val RADIO_BOX_NAMES = listOf(
     "Tamil", "Hindi", "English", "Telugu", "Malayalam", "Kannada",
-    "Punjabi", "Bengali", "Marathi", "Gujarati", "Urdu", "Spanish",
-    "Arabic", "French", "Japanese", "Tamil Nadu", "India", "South Asia",
-    "Asia Pacific", "Europe", "Americas", "Africa", "Middle East",
-    "World", "FLAC Radio", "All Radio",
+    "Punjabi", "Bengali", "Marathi", "Gujarati", "Odia", "Urdu",
+    "Spanish", "Arabic", "French", "German", "Japanese", "Korean",
+    "Chinese", "Russian", "Thai", "Vietnamese", "Portuguese", "All Radio",
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -216,10 +215,23 @@ fun MixesScreen(
         }
         boxLoading = true
         boxShelves = when (selectedSection) {
-            "Radio" -> radioShelves.filter { shelf ->
-                val lower = shelf.title.lowercase()
-                "podcast" !in lower && "tv" !in lower && "iptv" !in lower &&
-                    com.music.kinaavi.data.radio.RadioBrowserClient.matchesRegion(shelf.title, box)
+            "Radio" -> {
+                val curated = radioShelves.filter { shelf ->
+                    val lower = shelf.title.lowercase()
+                    "podcast" !in lower && "tv" !in lower && "iptv" !in lower &&
+                        com.music.kinaavi.data.radio.RadioBrowserClient.matchesRegion(shelf.title, box)
+                }
+                if (box.equals("All Radio", ignoreCase = true)) {
+                    curated
+                } else {
+                    // Language-first: dedicated bylanguage shelf on top, then
+                    // the curated/regional FM shelves that match the language.
+                    val languageShelves = runCatching {
+                        com.music.kinaavi.data.radio.RadioBrowserClient.loadLanguageRadioShelves(box)
+                    }.getOrDefault(emptyList())
+                    val curatedTitles = curated.map { it.title.lowercase() }.toHashSet()
+                    languageShelves + curated.filter { it.title.lowercase() !in curatedTitles }
+                }
             }
             "Podcasts" -> com.music.kinaavi.data.radio.PodcastClient.loadPodcastsByLanguage(box)
             "Live TV" -> {
@@ -524,7 +536,7 @@ fun MixesScreen(
                         val palette = listOf(Color(0xFF7D8C6F), Color(0xFF7A8B99), Color(0xFFC9A227), Color(0xFFA9714B), Color(0xFF87748F))
                         lang to palette[idx % palette.size]
                     }
-                    "Live TV" -> com.music.kinaavi.data.radio.IptvClient.IPTV_CATEGORIES.map { (name, _, hex) ->
+                    "Live TV" -> com.music.kinaavi.data.radio.IptvClient.TV_LANGUAGE_BOXES.map { (name, _, hex) ->
                         val parsed = runCatching { Color(hex.removePrefix("#").toLong(16) or 0xFF000000L) }.getOrDefault(Color(0xFF38BDF8))
                         name to parsed
                     }

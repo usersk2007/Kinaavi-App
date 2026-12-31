@@ -498,6 +498,24 @@ data class SavedIptvSource(
     )
 
     /**
+     * Language-first TV box grid. The owner asked for channels classified by
+     * language only (not by country), so the home TV grid surfaces the Cricfy
+     * live entry, the all-languages index, and every iptv-org language playlist
+     * (plus the regional `index_lang:` explorers). The full [IPTV_CATEGORIES]
+     * catalogue — countries, genres, community lists — stays available to
+     * search and to the loader; it is simply not shown as country boxes.
+     */
+    val TV_LANGUAGE_BOXES: List<Triple<String, String, String>> = buildList {
+        IPTV_CATEGORIES.firstOrNull { it.second == "cricfy_live" }?.let(::add)
+        IPTV_CATEGORIES.firstOrNull { it.second == "index_all_languages" }?.let(::add)
+        addAll(
+            IPTV_CATEGORIES.filter { (_, url, _) ->
+                url.contains("/languages/") || url.startsWith("index_lang")
+            },
+        )
+    }.distinctBy { it.first }
+
+    /**
      * The complete iptv-org playlist catalog this build knows about. Every
      * country, language and category code below maps to a live playlist at
      * `https://iptv-org.github.io/iptv/{countries,languages,categories}/<code>.m3u`;

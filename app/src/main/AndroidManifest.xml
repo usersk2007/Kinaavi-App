@@ -14,7 +14,10 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Removed: REQUEST_INSTALL_PACKAGES is a self-installer permission that contradicts
+         the README's "Play-Protect Clean Releases" claim. The app already uses FileProvider
+         + grantUriPermissions to serve update APKs to the system installer, which does
+         NOT require this permission. -->
 
     <!-- Touch feedback. The system's own haptics switch is honoured on top of
          this, so granting it doesn't override a user who turned buzzing off. -->

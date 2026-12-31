@@ -25,47 +25,86 @@ import com.music.kinaavi.data.settings.AppFont
 val AccentRed = Color(0xFFFA2D48)
 
 /**
- * Apple Music identity (owner): true-black dark / white light surfaces,
- * Apple Music red accent (#FA586A), system grays. SF Pro typography below.
+ * Kinaavi Liquid Glass identity (owner): deep OLED glass surfaces, large
+ * continuous corner radii, and the Apple-Music-style rose accent (#FA586A).
+ * The accent is still overridable per cover/AI via [KinaaviTheme]'s accentSeed.
  */
 private val DarkColors = darkColorScheme(
     primary = Color(0xFFFA586A),
     onPrimary = Color(0xFFFFFFFF),
-    secondary = Color(0xFF86868B),
-    onSecondary = Color(0xFFFFFFFF),
-    tertiary = Color(0xFFFC3C44),
-    onTertiary = Color(0xFFFFFFFF),
-    background = Color(0xFF000000),
-    onBackground = Color(0xFFFFFFFF),
-    surface = Color(0xFF1C1C1E),
-    onSurface = Color(0xFFFFFFFF),
-    surfaceVariant = Color(0xFF2C2C2E),
-    onSurfaceVariant = Color(0xFFAEAEB2),
-    outline = Color(0xFF38383A),
+    primaryContainer = Color(0xFFFA586A).copy(alpha = 0.14f),
+    onPrimaryContainer = Color(0xFFFFD9DE),
+    secondary = KinaaviAccentCyan,
+    onSecondary = Color(0xFF04121A),
+    secondaryContainer = KinaaviAccentCyan.copy(alpha = 0.12f),
+    onSecondaryContainer = Color(0xFFBFF3FF),
+    tertiary = KinaaviAccentViolet,
+    onTertiary = Color(0xFF160B2E),
+    tertiaryContainer = KinaaviAccentViolet.copy(alpha = 0.14f),
+    onTertiaryContainer = Color(0xFFE7DEFF),
+    background = KinaaviBackgroundDark,
+    onBackground = KinaaviTextOnDark,
+    surface = KinaaviSurfaceDark,
+    onSurface = KinaaviTextOnDark,
+    surfaceVariant = Color(0xFF1C212A),
+    onSurfaceVariant = KinaaviTextMutedDark,
+    surfaceTint = Color(0xFF22D3EE),
+    outline = Color(0xFFFFFFFF).copy(alpha = 0.10f),
+    outlineVariant = Color(0xFFFFFFFF).copy(alpha = 0.05f),
+    scrim = Color(0xFF000000).copy(alpha = 0.65f),
+    inverseSurface = Color(0xFFE6EAF2),
+    inverseOnSurface = Color(0xFF0F1420),
+    inversePrimary = Color(0xFFFF8A97),
+    surfaceDim = Color(0xFF080A10),
+    surfaceBright = Color(0xFF232A36),
+    surfaceContainerLowest = Color(0xFF07090F),
+    surfaceContainerLow = Color(0xFF0E121B),
+    surfaceContainer = Color(0xFF141925),
+    surfaceContainerHigh = Color(0xFF1D2431),
+    surfaceContainerHighest = Color(0xFF28303F),
 )
 
 private val LightColors = lightColorScheme(
-    primary = Color(0xFFFA586A),
+    primary = Color(0xFFE83E55),
     onPrimary = Color(0xFFFFFFFF),
-    secondary = Color(0xFF86868B),
+    primaryContainer = Color(0xFFFA586A).copy(alpha = 0.14f),
+    onPrimaryContainer = Color(0xFF5C0A18),
+    secondary = Color(0xFF0891B2),
     onSecondary = Color(0xFFFFFFFF),
-    tertiary = Color(0xFFFC3C44),
+    secondaryContainer = KinaaviAccentCyan.copy(alpha = 0.16f),
+    onSecondaryContainer = Color(0xFF06303A),
+    tertiary = Color(0xFF7C3AED),
     onTertiary = Color(0xFFFFFFFF),
-    background = Color(0xFFFFFFFF),
-    onBackground = Color(0xFF1D1D1F),
-    surface = Color(0xFFFFFFFF),
-    onSurface = Color(0xFF1D1D1F),
-    surfaceVariant = Color(0xFFF5F5F7),
-    onSurfaceVariant = Color(0xFF6E6E73),
-    outline = Color(0xFFD2D2D7),
+    tertiaryContainer = KinaaviAccentViolet.copy(alpha = 0.14f),
+    onTertiaryContainer = Color(0xFF2A1257),
+    background = KinaaviBackgroundLight,
+    onBackground = KinaaviTextOnLight,
+    surface = KinaaviSurfaceLight,
+    onSurface = KinaaviTextOnLight,
+    surfaceVariant = Color(0xFFEEF2F7),
+    onSurfaceVariant = KinaaviTextMutedLight,
+    surfaceTint = Color(0xFF0891B2),
+    outline = Color(0xFF0F172A).copy(alpha = 0.10f),
+    outlineVariant = Color(0xFF0F172A).copy(alpha = 0.05f),
+    scrim = Color(0xFF000000).copy(alpha = 0.35f),
+    inverseSurface = Color(0xFF11151F),
+    inverseOnSurface = Color(0xFFF8FAFC),
+    inversePrimary = Color(0xFFFFB3BD),
+    surfaceDim = Color(0xFFE7EBF2),
+    surfaceBright = Color(0xFFFFFFFF),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFF7F9FC),
+    surfaceContainer = Color(0xFFF0F3F9),
+    surfaceContainerHigh = Color(0xFFE7ECF4),
+    surfaceContainerHighest = Color(0xFFDDE4EF),
 )
 
 private val KinaaviShapes = androidx.compose.material3.Shapes(
-    extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(6.dp),
-    small = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
-    medium = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
-    large = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
-    extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+    extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
+    small = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+    medium = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
+    large = androidx.compose.foundation.shape.RoundedCornerShape(26.dp),
+    extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(34.dp),
 )
 
 val OutfitDisplay = FontFamily(
@@ -230,9 +269,9 @@ fun KinaaviTheme(
         colorScheme = colorScheme,
         shapes = KinaaviShapes,
         typography = when (font) {
-            // Owner: Apple Music typography preserved — SF Pro Display is the
-            // default face (sizes/tracking match Apple's scales in LegacyTypography).
-            AppFont.DEFAULT -> LegacyTypography
+            // Liquid Glass default: Outfit display scale (KinaaviTypography).
+            // The original SF Pro / Apple Music scale remains available as LEGACY.
+            AppFont.DEFAULT -> KinaaviTypography
             AppFont.LEGACY -> LegacyTypography
             AppFont.EDITORIAL_SERIF -> EditorialSerifTypography
             AppFont.GEOMETRIC_SANS -> GeometricSansTypography

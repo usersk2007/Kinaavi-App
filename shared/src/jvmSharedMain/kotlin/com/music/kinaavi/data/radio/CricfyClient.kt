@@ -45,9 +45,18 @@ import javax.crypto.spec.SecretKeySpec
  */
 object CricfyClient {
 
-    private const val FIREBASE_API_KEY = "AIzaSyAh9jkEU0E_UYxH0m_BKAt-uUSTiTPqhb8"
-    private const val FIREBASE_APP_ID = "1:963020218535:android:47ec53252c64fb3c9c7b82"
-    private const val CRICFY_PACKAGE = "com.cricfy.tv"
+    // SECURITY: These credentials must NOT be hardcoded. Supply them via local.properties
+    // (CRICFY_FIREBASE_API_KEY, CRICFY_FIREBASE_APP_ID, CRICFY_PACKAGE) or disable
+    // the Cricfy source entirely. The third-party app's real keys are never shipped.
+    private val FIREBASE_API_KEY get() = System.getProperty("cricfy.firebase.api.key")
+        ?: System.getenv("CRICFY_FIREBASE_API_KEY")
+        ?: ""
+    private val FIREBASE_APP_ID get() = System.getProperty("cricfy.firebase.app.id")
+        ?: System.getenv("CRICFY_FIREBASE_APP_ID")
+        ?: ""
+    private val CRICFY_PACKAGE get() = System.getProperty("cricfy.package")
+        ?: System.getenv("CRICFY_PACKAGE")
+        ?: "com.cricfy.tv"
 
     /** `keyHex:ivHex` AES-CBC pairs shipped with the Cricfy client. */
     private val SECRETS = listOf(
@@ -275,24 +284,34 @@ object CricfyClient {
             return@withContext cachedShelves
         }
 
-        val remoteBackingOff = lastRemoteFailureAtMs > 0 && now - lastRemoteFailureAtMs < FAILURE_BACKOFF_MS
-        val providers = if (remoteBackingOff) emptyList() else runCatching { fetchProviders() }.getOrDefault(emptyList())
+        // Third-party Firebase credentials are intentionally NOT shipped
+        // (supply via -Dcricfy.firebase.* / CRICFY_FIREBASE_* env). When they
+        // are absent we still serve the keyless public sports mirror so the
+        // "World Live TV" box is never empty.
+        val credentialsConfigured = FIREBASE_API_KEY.isNotBlank() && FIREBASE_APP_ID.isNotBlank()
 
-        val shelves: List<HomeShelf> = if (providers.isNotEmpty()) {
-            coroutineScope {
-                providers.map { provider ->
-                    async {
-                        val channels = runCatching { fetchProviderChannels(provider) }.getOrDefault(emptyList())
-                        if (channels.isEmpty()) null else HomeShelf(
-                            title = "${provider.title} (${channels.size})",
-                            items = channels.take(MAX_ITEMS_PER_SHELF).map(IptvClient::toShelfItem),
-                        )
-                    }
-                }.awaitAll().filterNotNull()
-            }
-        } else {
-            lastRemoteFailureAtMs = System.currentTimeMillis()
+        val shelves: List<HomeShelf> = if (!credentialsConfigured) {
             runCatching { fallbackShelves() }.getOrDefault(emptyList())
+        } else {
+            val remoteBackingOff = lastRemoteFailureAtMs > 0 && now - lastRemoteFailureAtMs < FAILURE_BACKOFF_MS
+            val providers = if (remoteBackingOff) emptyList() else runCatching { fetchProviders() }.getOrDefault(emptyList())
+
+            if (providers.isNotEmpty()) {
+                coroutineScope {
+                    providers.map { provider ->
+                        async {
+                            val channels = runCatching { fetchProviderChannels(provider) }.getOrDefault(emptyList())
+                            if (channels.isEmpty()) null else HomeShelf(
+                                title = "${provider.title} (${channels.size})",
+                                items = channels.take(MAX_ITEMS_PER_SHELF).map(IptvClient::toShelfItem),
+                            )
+                        }
+                    }.awaitAll().filterNotNull()
+                }
+            } else {
+                lastRemoteFailureAtMs = System.currentTimeMillis()
+                runCatching { fallbackShelves() }.getOrDefault(emptyList())
+            }
         }
 
         if (shelves.isNotEmpty()) {

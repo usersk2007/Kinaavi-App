@@ -4,48 +4,59 @@
     android:height="108dp"
     android:viewportWidth="1024"
     android:viewportHeight="1024">
-  <!-- Kinaavi Vibrant Sunset-to-Aqua Acoustic Soundwave Pulse Emblem -->
-  <group
-      android:pivotX="512"
-      android:pivotY="512"
-      android:scaleX="0.68"
-      android:scaleY="0.68">
-    <!-- Far Left Pulse Bar -->
-    <path android:pathData="M150,432 C150,396 178,368 214,368 C250,368 278,396 278,432 L278,592 C278,628 250,656 214,656 C178,656 150,628 150,592 Z">
-      <aapt:attr name="android:fillColor">
-        <gradient android:startX="150" android:startY="368" android:endX="278" android:endY="656" android:type="linear">
-          <item android:color="#FF7A59" android:offset="0.0" />
-          <item android:color="#FF3D7F" android:offset="1.0" />
-        </gradient>
-      </aapt:attr>
+
+    <!-- Liquid-glass disc carrying the mark. -->
+    <path
+        android:pathData="M212,512 a300,300 0 1,0 600,0 a300,300 0 1,0 -600,0"
+        android:fillColor="#0FFFFFFF"
+        android:strokeWidth="5">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:type="linear"
+                android:startX="212"
+                android:startY="212"
+                android:endX="812"
+                android:endY="812">
+                <item android:offset="0.0" android:color="#59FFFFFF" />
+                <item android:offset="0.5" android:color="#1FFFFFFF" />
+                <item android:offset="1.0" android:color="#0AFFFFFF" />
+            </gradient>
+        </aapt:attr>
     </path>
-    <!-- Inner Left Tall Bar -->
-    <path android:pathData="M332,272 C332,236 360,208 396,208 C432,208 460,236 460,272 L460,752 C460,788 432,816 396,816 C360,816 332,788 332,752 Z">
-      <aapt:attr name="android:fillColor">
-        <gradient android:startX="332" android:startY="208" android:endX="460" android:endY="816" android:type="linear">
-          <item android:color="#FFD166" android:offset="0.0" />
-          <item android:color="#FF5E7E" android:offset="1.0" />
-        </gradient>
-      </aapt:attr>
+
+    <!-- Glass sheen streak across the top of the disc. -->
+    <path
+        android:pathData="M392,292 L632,292"
+        android:strokeWidth="16"
+        android:strokeLineCap="round"
+        android:strokeColor="#33FFFFFF" />
+
+    <!-- The Resonance Wave: one continuous audio waveform ribbon. -->
+    <path
+        android:pathData="M262,512 C300,512 300,430 345,430 C390,430 385,590 430,590 C470,590 470,360 512,360 C554,360 554,624 596,624 C640,624 635,450 680,450 C720,450 724,512 762,512"
+        android:strokeWidth="46"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:type="linear"
+                android:startX="262"
+                android:startY="360"
+                android:endX="762"
+                android:endY="624">
+                <item android:offset="0.0" android:color="#FF67E8F9" />
+                <item android:offset="0.45" android:color="#FF22D3EE" />
+                <item android:offset="0.72" android:color="#FF8B5CF6" />
+                <item android:offset="1.0" android:color="#FFFB7185" />
+            </gradient>
+        </aapt:attr>
     </path>
-    <!-- Center Peak Crown Bar -->
-    <path android:pathData="M514,176 C514,140 542,112 578,112 C614,112 642,140 642,176 L642,848 C642,884 614,912 578,912 C542,912 514,884 514,848 Z">
-      <aapt:attr name="android:fillColor">
-        <gradient android:startX="514" android:startY="112" android:endX="642" android:endY="912" android:type="linear">
-          <item android:color="#FFFFFF" android:offset="0.0" />
-          <item android:color="#38BDF8" android:offset="0.55" />
-          <item android:color="#2AF598" android:offset="1.0" />
-        </gradient>
-      </aapt:attr>
-    </path>
-    <!-- Outer Right Bar -->
-    <path android:pathData="M696,342 C696,306 724,278 760,278 C796,278 824,306 824,342 L824,682 C824,718 796,746 760,746 C724,746 696,718 696,682 Z">
-      <aapt:attr name="android:fillColor">
-        <gradient android:startX="696" android:startY="278" android:endX="824" android:endY="746" android:type="linear">
-          <item android:color="#38BDF8" android:offset="0.0" />
-          <item android:color="#2AF598" android:offset="1.0" />
-        </gradient>
-      </aapt:attr>
-    </path>
-  </group>
+
+    <!-- Bright pulse node at the wave's peak. -->
+    <path
+        android:pathData="M512,360 m-26,0 a26,26 0 1,0 52,0 a26,26 0 1,0 -52,0"
+        android:fillColor="#FFFFFFFF" />
+    <path
+        android:pathData="M512,360 m-12,0 a12,12 0 1,0 24,0 a12,12 0 1,0 -24,0"
+        android:fillColor="#FF22D3EE" />
 </vector>

@@ -29,6 +29,12 @@ data class RadioStation(
     val badge: String = "LIVE FM",
     val featured: Boolean = false,
     val backupUrls: List<String> = emptyList(),
+    /** ISO-639 language code(s) reported by Radio Browser, e.g. "ta" / "en,ta". */
+    val language: String = "",
+    /** ISO-3166 country code, e.g. "IN". */
+    val countryCode: String = "",
+    /** Free-form Radio Browser tags (genres/languages). */
+    val tags: String = "",
 )
 
 /**
@@ -83,6 +89,93 @@ object RadioBrowserClient {
         "Japanese" -> { val t = shelfTitle.lowercase(); "japanese" in t || "japan" in t }
         else -> region.lowercase() in shelfTitle.lowercase()
     }
+
+    /** Display box name -> ISO 639 codes Radio Browser reports in its language field. */
+    private val LANGUAGE_ISO_CODES: Map<String, List<String>> = mapOf(
+        "Tamil" to listOf("ta", "tam"),
+        "Hindi" to listOf("hi", "hin"),
+        "English" to listOf("en", "eng"),
+        "Telugu" to listOf("te", "tel"),
+        "Malayalam" to listOf("ml", "mal"),
+        "Kannada" to listOf("kn", "kan"),
+        "Punjabi" to listOf("pa", "pan"),
+        "Bengali" to listOf("bn", "ben"),
+        "Marathi" to listOf("mr", "mar"),
+        "Gujarati" to listOf("gu", "guj"),
+        "Odia" to listOf("or", "ori"),
+        "Urdu" to listOf("ur", "urd"),
+        "Spanish" to listOf("es", "spa"),
+        "Arabic" to listOf("ar", "ara"),
+        "French" to listOf("fr", "fra"),
+        "German" to listOf("de", "deu"),
+        "Japanese" to listOf("ja", "jpn"),
+        "Korean" to listOf("ko", "kor"),
+        "Chinese" to listOf("zh", "zho"),
+        "Russian" to listOf("ru", "rus"),
+        "Thai" to listOf("th", "tha"),
+        "Vietnamese" to listOf("vi", "vie"),
+        "Portuguese" to listOf("pt", "por"),
+    )
+
+    private fun stationMatchesLanguage(station: RadioStation, boxName: String): Boolean {
+        val query = boxName.trim().lowercase()
+        if (query.isBlank()) return false
+        val langTokens = station.language.lowercase()
+            .split(Regex("[^a-z0-9]+")).filter { it.isNotBlank() }
+        val tagTokens = station.tags.lowercase()
+            .split(Regex("[^a-z0-9]+")).filter { it.isNotBlank() }
+        val iso = LANGUAGE_ISO_CODES[boxName].orEmpty().map { it.lowercase() }
+        if (iso.any { it in langTokens || it in tagTokens }) return true
+        if (query in station.language.lowercase() || query in station.tags.lowercase()) return true
+        // Curated/regional stations carry the language in name/subtitle/district.
+        val meta = "${station.name} ${station.subtitle} ${station.district}".lowercase()
+        return query in meta
+    }
+
+    private val languageShelfCache = ConcurrentHashMap<String, Pair<Long, List<HomeShelf>>>()
+    private const val LANGUAGE_SHELF_TTL_MS = 10 * 60 * 1000L
+
+    /**
+     * Language-first Radio box loader. Pulls the top-clicked stations for the
+     * Radio Browser `bylanguage/<name>` endpoint and merges the already-known
+     * curated/registry stations for that language, so every language box opens
+     * to real stations even when the region-titled shelves miss them.
+     */
+    suspend fun loadLanguageRadioShelves(boxName: String): List<HomeShelf> =
+        withContext(Dispatchers.IO) {
+            val query = boxName.trim()
+            if (query.isBlank() || query.equals("All Radio", ignoreCase = true)) {
+                return@withContext emptyList()
+            }
+            val cacheKey = query.lowercase()
+            languageShelfCache[cacheKey]?.let { (at, cached) ->
+                if (System.currentTimeMillis() - at < LANGUAGE_SHELF_TTL_MS) return@withContext cached
+            }
+            val network = runCatching {
+                val path = "/json/stations/bylanguage/${java.net.URLEncoder.encode(query, "UTF-8")}" +
+                    "?order=clickcount&reverse=true&limit=120&hidebroken=true"
+                fetchStations(path)
+            }.getOrDefault(emptyList())
+
+            val local = stationRegistry.values.filter { stationMatchesLanguage(it, query) }
+            val merged = (network + local)
+                .distinctBy { it.id }
+                .filter { it.streamUrl.isNotBlank() }
+                .take(120)
+
+            if (merged.isEmpty()) {
+                // Keep any curated local matches even if the network is empty.
+                val fallback = local.take(80).map(::toShelfItem)
+                if (fallback.isEmpty()) emptyList()
+                else listOf(HomeShelf(title = "$query Radio", items = fallback))
+            } else {
+                listOf(HomeShelf(title = "$query Radio", items = merged.map(::toShelfItem)))
+            }.also { result ->
+                if (result.isNotEmpty()) {
+                    languageShelfCache[cacheKey] = System.currentTimeMillis() to result
+                }
+            }
+        }
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
     private val client by lazy {
@@ -435,6 +528,8 @@ object RadioBrowserClient {
                 ?: return@mapNotNull null
             val state = obj["state"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
             val country = obj["countrycode"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+            val language = obj["language"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+            val tags = obj["tags"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
             val bitrate = obj["bitrate"]?.jsonPrimitive?.intOrNull?.takeIf { it > 0 }
             val subtitle = listOfNotNull(
                 state.ifBlank { null } ?: country.ifBlank { null },
@@ -451,6 +546,9 @@ object RadioBrowserClient {
                 subtitle = subtitle,
                 streamUrl = streamUrl,
                 artworkUrl = favicon,
+                language = language,
+                countryCode = country,
+                tags = tags,
             )
         }
 

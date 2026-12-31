@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Even darkening over the blurred cover so white text/controls stay legible
+     on bright artwork, with a slightly deeper base and bottom for controls. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <gradient
+        android:angle="270"
+        android:startColor="#73000000"
+        android:centerColor="#59000000"
+        android:endColor="#B3000000" />
+</shape>

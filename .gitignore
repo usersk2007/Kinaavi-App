@@ -11,6 +11,10 @@ gradle-app.setting
 # Local configuration file (SDK path, etc.)
 local.properties
 
+# JVM crash logs (Gradle daemon OOM, etc.)
+hs_err_pid*.log
+replay_pid*.log
+
 # Kotlin
 .kotlin/
 
