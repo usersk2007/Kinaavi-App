@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import com.music.kinaavi.ui.theme.excludeSystemBackGesture
 
 /**
  * What a sideways shelf is wrapped in, on top of the row itself.
@@ -51,7 +52,9 @@ fun ShelfRow(
 ) {
     LocalShelfRowChrome.current.Wrap(state) {
         LazyRow(
-            modifier = modifier,
+            // Swiping a row to its end runs to the screen edge; keep that
+            // gesture from being picked up as Android's system Back.
+            modifier = modifier.excludeSystemBackGesture(),
             state = state,
             contentPadding = contentPadding,
             horizontalArrangement = horizontalArrangement,

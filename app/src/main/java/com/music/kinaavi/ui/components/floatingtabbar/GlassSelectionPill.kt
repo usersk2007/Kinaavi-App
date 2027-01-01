@@ -28,7 +28,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
@@ -41,6 +43,7 @@ import com.music.kinaavi.ui.components.LocalAppBackdrop
 import com.music.kinaavi.ui.components.backdrop.Backdrop
 import com.music.kinaavi.ui.components.backdrop.backdrops.LayerBackdrop
 import com.music.kinaavi.ui.components.backdrop.drawBackdrop
+import com.music.kinaavi.ui.components.backdrop.effects.colorControls
 import com.music.kinaavi.ui.components.backdrop.effects.lens
 import com.music.kinaavi.ui.components.backdrop.highlight.Highlight
 import com.music.kinaavi.ui.components.backdrop.shadow.Shadow
@@ -511,15 +514,16 @@ internal fun FlatSelectionPill(
  * The lifted pill: a lens over the tab bar that refracts the bar's own glass
  * and its tab row, drawn above both and free to stand past the bar's edges.
  *
- * Clear while it is lifted — the selection fill fades out as the material
- * comes on and back in as it goes — with a rim and a contact shadow that are
- * the first things shed on landing, and refraction that eases out behind them.
- * At the end of that it is drawing the bar, the fill and the tabs with no lens,
- * which is exactly what [FlatSelectionPill] under the tabs draws.
+ * Clear while it is lifted — the selection fill thins out as the material
+ * comes on and comes back as it goes — with a bright rim, a hairline border
+ * and a contact shadow that are the first things shed on landing, and
+ * refraction that eases out behind them. At the end of that it is drawing the
+ * bar, the fill and the tabs with no lens, which is exactly what
+ * [FlatSelectionPill] under the tabs draws.
  *
- * Under [AppSettings.glassPerformance] it makes the same moves with no lens. The
- * fill stays on throughout, because with nothing bending behind it, a clear pill
- * would be a rim around nothing.
+ * Under [AppSettings.glassPerformance] it makes the same moves with no lens:
+ * the lens goes, but the fill still eases back and the rim, border and shadow
+ * stay, so a moving pill is a clear frosted capsule rather than a bright blob.
  */
 @Composable
 internal fun GlassSelectionPill(
@@ -534,8 +538,12 @@ internal fun GlassSelectionPill(
     val glassPerformance by AppSettings.glassPerformance.collectAsStateWithLifecycle()
     val backdrop = remember(page, barGlass, tabRow, fillColor, glassPerformance) {
         SelectionPillBackdrop(page, barGlass, tabRow) {
-            if (glassPerformance) fillColor
-            else fillColor.copy(alpha = fillColor.alpha * (1f - motion.material))
+            // At rest the fill is the flat pill exactly. Lifted, it fades out
+            // in lens mode so the glass reads clear; in frost mode it only
+            // eases back, because there is no lens to keep the pill visible.
+            val fade = if (glassPerformance) 0.45f else 1f
+            val alpha = fillColor.alpha * (1f - fade * motion.material).coerceIn(0f, 1f)
+            fillColor.copy(alpha = alpha)
         }
     }
     Box(
@@ -543,21 +551,38 @@ internal fun GlassSelectionPill(
             backdrop = backdrop,
             shape = { shape },
             effects = {
+                // Keep the colours under the pill vivid through the glass.
+                colorControls(brightness = 0.02f, contrast = 1.02f, saturation = 1.25f)
                 if (!glassPerformance && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     lens(
                         refractionHeight = LENS_HEIGHT.toPx() * motion.glassPresence,
-                        refractionAmount = LENS_AMOUNT.toPx() * motion.material,
+                        refractionAmount = LENS_AMOUNT.toPx() * motion.glassPresence,
+                        depthEffect = true,
                         chromaticAberration = true,
                     )
                 }
             },
             highlight = {
-                val alpha = motion.material * rimOf(motion.glassPresence)
-                if (alpha > 0f) Highlight.Default.copy(alpha = alpha) else null
+                val alpha = (motion.material * rimOf(motion.glassPresence) * 0.95f)
+                    .coerceIn(0f, 1f)
+                if (alpha > 0f) PILL_HIGHLIGHT.copy(alpha = alpha) else null
             },
             shadow = {
-                val alpha = motion.material * rimOf(motion.glassPresence)
+                val alpha = (motion.material * rimOf(motion.glassPresence) * 0.9f)
+                    .coerceIn(0f, 1f)
                 if (alpha > 0f) PILL_SHADOW.copy(alpha = alpha) else null
+            },
+            onDrawFront = {
+                val edge = (motion.material * rimOf(motion.glassPresence) * 0.9f)
+                    .coerceIn(0f, 1f)
+                if (edge > 0f) {
+                    val outline = shape.createOutline(size, layoutDirection, this)
+                    drawOutline(
+                        outline = outline,
+                        color = Color.White.copy(alpha = 0.55f * edge),
+                        style = Stroke(width = 1.dp.toPx()),
+                    )
+                }
             },
         ),
     )
@@ -566,8 +591,14 @@ internal fun GlassSelectionPill(
 /** The rim and its shadow are gone by the time the hand-off is 55% through. */
 private fun rimOf(presence: Float): Float = ((presence - 0.45f) / 0.55f).coerceIn(0f, 1f)
 
-private val LENS_HEIGHT = 12.dp
-private val LENS_AMOUNT = 14.dp
+private val LENS_HEIGHT = 15.dp
+private val LENS_AMOUNT = 18.dp
+
+private val PILL_HIGHLIGHT: Highlight = Highlight.Default.copy(
+    width = 0.8.dp,
+    blurRadius = 0.4.dp,
+    alpha = 0.9f,
+)
 
 private val PILL_SHADOW = Shadow(
     radius = 12.dp,

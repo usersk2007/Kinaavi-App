@@ -55,6 +55,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -89,8 +90,11 @@ import com.music.kinaavi.data.model.TopPickMood
 import com.music.kinaavi.data.model.UiState
 import java.util.Locale
 import com.music.kinaavi.data.model.artworkAt
+import com.music.kinaavi.data.AppleArtistPhotos
+import com.music.kinaavi.ui.components.ArtworkImage
 import com.music.kinaavi.ui.components.MessageState
 import com.music.kinaavi.ui.components.PAGE_GUTTER
+import com.music.kinaavi.ui.theme.excludeSystemBackGesture
 import com.music.kinaavi.ui.components.RowMoreButton
 import com.music.kinaavi.ui.components.HomeHeroStack
 import com.music.kinaavi.ui.components.PullToRefresh
@@ -697,13 +701,18 @@ private fun TopPicksForYouRow(
     onClick: (TopPick, String) -> Unit,
     onLongPress: ((TopPick) -> Unit)? = null,
 ) {
+    val picks = topPicks
+        .distinctBy { it.browseId ?: it.title }
+        .take(8)
     Column(modifier = Modifier.padding(bottom = 6.dp)) {
         SectionHeader(title = "Top Picks for You")
         LazyRow(
+            modifier = Modifier.excludeSystemBackGesture(),
             contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            items(topPicks.take(8), key = { "tpfy-" + (it.browseId ?: it.title) }) { pick ->
+            items(picks.size, key = { i -> "tpfy-" + i + "-" + (picks[i].browseId ?: picks[i].title) }) { i ->
+                val pick = picks[i]
                 val imageUrl = pick.images.firstOrNull()
                 val hasImage = imageUrl != null
                 val longPress: (() -> Unit)? = onLongPress?.let { callback -> { callback(pick) } }
@@ -811,15 +820,19 @@ private fun FeaturedArtistsRow(
     Column(modifier = modifier) {
         SectionHeader(title = "Featured Artists")
         // One lazy row, gutter supplied as content padding (no double gutter
-        // from leading/trailing spacers), with stable keys.
+        // from leading/trailing spacers), with stable unique keys.
         LazyRow(
+            modifier = Modifier.excludeSystemBackGesture(),
             contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             items(
-                artists,
-                key = { "featured_artist_" + (it.browseId ?: it.videoId ?: it.title) },
-            ) { item ->
+                artists.size,
+                key = { i ->
+                    "featured_artist_" + i + "_" + (artists[i].browseId ?: artists[i].videoId ?: artists[i].title)
+                },
+            ) { i ->
+                val item = artists[i]
                 FeaturedArtistCard(
                     item = item,
                     onClick = { onItemClick(item, "Featured Artists") },
@@ -831,10 +844,11 @@ private fun FeaturedArtistsRow(
 }
 
 /**
- * Large featured-artist card — Apple Music style: the artist photo fills a
- * tall rounded card at high resolution, with a glass "ARTIST" tag and a
- * bottom scrim carrying the name. This is intentionally distinct from the
- * square album [ShelfCard]: artists get a full-bleed portrait treatment.
+ * Large featured-artist card — Apple Music style: the artist's real portrait
+ * fills a tall rounded card edge to edge at high resolution, with the name in
+ * Apple's type treatment over a light bottom gradient. Anything extra (badge,
+ * border, heavy scrim) dulled the full-bleed photo and made the card read as a
+ * framed tile instead of the artist themselves.
  */
 @Composable
 private fun FeaturedArtistCard(
@@ -842,13 +856,18 @@ private fun FeaturedArtistCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(28.dp)
+    val shape = RoundedCornerShape(24.dp)
+    // Apple's real portrait for this artist (same source the artist page and
+    // hero cards use), falling back to the feed art only if Apple has none.
+    var artistPhoto by remember(item.browseId, item.title) { mutableStateOf<String?>(null) }
+    LaunchedEffect(item.browseId, item.title) {
+        artistPhoto = runCatching { AppleArtistPhotos.directPhotoFor(item.title) }.getOrNull()
+    }
     Box(
         modifier = modifier
             .height(286.dp)
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceVariant)
-            .border(0.8.dp, Color.White.copy(alpha = 0.10f), shape)
             .clickable(onClick = onClick),
     ) {
         ArtworkFallback(
@@ -856,63 +875,46 @@ private fun FeaturedArtistCard(
             iconSize = 56.dp,
             modifier = Modifier.matchParentSize(),
         )
-        com.music.kinaavi.ui.components.ArtworkImage(
-            model = item.thumbnailUrl.artworkAt(660),
+        ArtworkImage(
+            model = (artistPhoto ?: item.thumbnailUrl).artworkAt(720),
             contentDescription = item.title,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),
         )
-        // Bottom readability scrim.
+        // Light bottom gradient: legible name, photo left clear.
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        listOf(
-                            Color.Black.copy(alpha = 0f),
-                            Color.Black.copy(alpha = 0.12f),
-                            Color.Black.copy(alpha = 0.74f),
+                        colorStops = arrayOf(
+                            0f to Color.Transparent,
+                            0.55f to Color.Black.copy(alpha = 0.06f),
+                            1f to Color.Black.copy(alpha = 0.68f),
                         ),
                     ),
                 ),
         )
-        // Glass artist tag.
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(12.dp)
-                .clip(RoundedCornerShape(20.dp))
-                .background(Color.Black.copy(alpha = 0.42f))
-                .border(0.7.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(20.dp))
-                .padding(horizontal = 10.dp, vertical = 4.dp),
-        ) {
-            Text(
-                text = "ARTIST",
-                style = MaterialTheme.typography.labelSmall,
-                color = Color.White,
-                fontWeight = FontWeight.W800,
-            )
-        }
         Column(
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .fillMaxWidth()
-                .padding(14.dp),
+                .padding(16.dp),
         ) {
             Text(
                 text = item.title,
                 style = MaterialTheme.typography.titleLarge,
                 color = Color.White,
-                fontWeight = FontWeight.W800,
+                fontWeight = FontWeight.Bold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            val subtitle = item.subtitle?.takeIf { it.isNotBlank() }
+            val subtitle = item.subtitle?.takeIf { it.isNotBlank() && it != item.title }
             if (subtitle != null) {
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.82f),
+                    color = Color.White.copy(alpha = 0.80f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 2.dp),
@@ -1235,9 +1237,9 @@ private fun ArtistPodCard(
             iconSize = 40.dp,
             modifier = Modifier.matchParentSize(),
         )
-        AsyncImage(
+        ArtworkImage(
             model = item.thumbnailUrl.artworkAt(CARD_ART_PX),
-            contentDescription = null,
+            contentDescription = item.title,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),
         )
@@ -1320,9 +1322,9 @@ fun VideoShelfCard(
                 iconSize = 30.dp,
                 modifier = Modifier.matchParentSize(),
             )
-            AsyncImage(
+            ArtworkImage(
                 model = item.thumbnailUrl.artworkAt(720),
-                contentDescription = null,
+                contentDescription = item.title,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
@@ -1485,7 +1487,9 @@ internal fun ShelfCard(
         modifier = modifier
             .then(
                 if (appleStyle) {
-                    Modifier.clip(artShape)
+                    // Only the cover is rounded — clipping the whole column
+                    // trimmed the title/subtitle corners with it.
+                    Modifier
                 } else {
                     Modifier
                         .clip(frameShape)

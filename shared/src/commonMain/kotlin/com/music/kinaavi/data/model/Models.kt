@@ -312,6 +312,11 @@ fun String?.artworkAt(px: Int): String? {
     if (this == null) return null
     val sized = this.replace(SIZE_HINT, "w$px-h$px")
     return when {
+        // Apple Music artwork (artist portraits, album covers): the final path
+        // segment is the rendition. `cc` centre-crops the square portrait so a
+        // full-bleed card gets the face at its exact pixel size, not a thumbnail.
+        "mzstatic.com/image/thumb/" in this ->
+            substringBeforeLast('/') + "/${px}x${px}cc.jpg"
         isGoogleImageHost(this) -> sized.replace(PARAM_SIZE_HINT, "=s$px")
         isYouTubeThumbnailHost(this) -> upgradeYouTubeThumbnail(sized, px)
         else -> sized

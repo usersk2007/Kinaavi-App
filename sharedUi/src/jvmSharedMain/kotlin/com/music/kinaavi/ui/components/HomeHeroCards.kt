@@ -39,9 +39,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.music.kinaavi.data.model.CARD_ART_PX
 import com.music.kinaavi.data.model.ShelfItem
 import com.music.kinaavi.data.model.artworkAt
 import com.music.kinaavi.ui.icons.KinaaviIcons
+import com.music.kinaavi.ui.theme.excludeSystemBackGesture
 import com.music.kinaavi.sharedui.resources.*
 import org.jetbrains.compose.resources.stringResource
 
@@ -84,11 +86,10 @@ fun ArtworkImage(
 @Composable
 fun HomeNewReleaseCard(
     item: ShelfItem,
-    eyebrow: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val artShape = RoundedCornerShape(18.dp)
+    val artShape = RoundedCornerShape(16.dp)
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -101,39 +102,19 @@ fun HomeNewReleaseCard(
                 .clip(artShape)
                 .background(MaterialTheme.colorScheme.surfaceVariant),
         ) {
+            ArtworkFallback(
+                title = item.title,
+                iconSize = 34.dp,
+                modifier = Modifier.matchParentSize(),
+            )
             ArtworkImage(
-                model = item.thumbnailUrl.artworkAt(512),
-                contentDescription = null,
+                model = item.thumbnailUrl.artworkAt(CARD_ART_PX),
+                contentDescription = item.title,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
-            Box(
-                Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(10.dp)
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .background(Color.White),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = KinaaviIcons.Play,
-                    contentDescription = stringResource(Res.string.hero_play),
-                    tint = Color.Black,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
         }
         Spacer(Modifier.height(8.dp))
-        Text(
-            text = eyebrow.uppercase(),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Spacer(Modifier.height(2.dp))
         Text(
             text = item.title,
             style = MaterialTheme.typography.titleMedium,
@@ -300,13 +281,17 @@ fun HomeHeroStack(
             )
             val releases = newReleases.distinctBy { it.videoId ?: it.browseId ?: it.title }
             LazyRow(
+                modifier = Modifier.excludeSystemBackGesture(),
                 contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                items(releases, key = { "hero_new_release_" + (it.videoId ?: it.browseId ?: it.title) }) { release ->
+                items(
+                    releases.size,
+                    key = { i -> "hero_new_release_" + i + "_" + (releases[i].videoId ?: releases[i].browseId ?: releases[i].title) },
+                ) { i ->
+                    val release = releases[i]
                     HomeNewReleaseCard(
                         item = release,
-                        eyebrow = stringResource(Res.string.hero_new_releases),
                         onClick = { onItemClick(release) },
                         modifier = Modifier.width(170.dp),
                     )
@@ -349,10 +334,15 @@ private fun HeroPortraitRow(
 ) {
     val unique = heroes.distinctBy { it.browseId ?: it.videoId ?: it.title }
     LazyRow(
+        modifier = Modifier.excludeSystemBackGesture(),
         contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        items(unique, key = { keyPrefix + (it.browseId ?: it.videoId ?: it.title) }) { hero ->
+        items(
+            unique.size,
+            key = { i -> keyPrefix + i + "_" + (unique[i].browseId ?: unique[i].videoId ?: unique[i].title) },
+        ) { i ->
+            val hero = unique[i]
             HomeSpotlightHero(
                 item = hero,
                 eyebrow = eyebrow,
@@ -385,26 +375,34 @@ fun HomeSpotlightHero(
         modifier = modifier
             .fillMaxWidth()
             // Portrait card in the horizontal hero carousel; the caller sets
-            // width+height (270×400dp). Was a horizontal 16:10 banner, then a
-            // full-width vertical stack card (owner: Apple-like arrangement).
+            // width+height (220×300dp). Full-bleed artist photo, Apple Music style.
             .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
             .clickable(onClick = onClick),
     ) {
+        ArtworkFallback(
+            title = item.title,
+            iconSize = 48.dp,
+            modifier = Modifier.matchParentSize(),
+        )
         ArtworkImage(
-            model = (artistPhoto ?: item.thumbnailUrl).artworkAt(660),
-            contentDescription = null,
+            // Apple's real artist portrait at card resolution (square, centre
+            // cropped to the tall card); feed art only when Apple has none.
+            model = (artistPhoto ?: item.thumbnailUrl).artworkAt(720),
+            contentDescription = item.title,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),
         )
+        // Light bottom gradient so the name stays legible without dulling the photo.
         Box(
             Modifier
                 .matchParentSize()
                 .background(
                     Brush.verticalGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            Color.Black.copy(alpha = 0.28f),
-                            Color.Black.copy(alpha = 0.82f),
+                        colorStops = arrayOf(
+                            0f to Color.Transparent,
+                            0.55f to Color.Black.copy(alpha = 0.06f),
+                            1f to Color.Black.copy(alpha = 0.68f),
                         ),
                     ),
                 ),
@@ -413,18 +411,21 @@ fun HomeSpotlightHero(
             Modifier
                 .align(Alignment.BottomStart)
                 .fillMaxWidth()
-                .padding(18.dp),
+                .padding(16.dp),
         ) {
-            Text(
-                text = eyebrow.uppercase(),
-                style = MaterialTheme.typography.labelMedium,
-                color = Color.White.copy(alpha = 0.85f),
-                fontWeight = FontWeight.Bold,
-            )
-            Spacer(Modifier.height(4.dp))
+            if (eyebrow.isNotBlank()) {
+                Text(
+                    text = eyebrow.uppercase(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White.copy(alpha = 0.78f),
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = MaterialTheme.typography.labelSmall.letterSpacing,
+                )
+                Spacer(Modifier.height(3.dp))
+            }
             Text(
                 text = item.title,
-                style = MaterialTheme.typography.headlineSmall,
+                style = MaterialTheme.typography.titleLarge,
                 color = Color.White,
                 fontWeight = FontWeight.Bold,
                 maxLines = 2,
@@ -434,33 +435,9 @@ fun HomeSpotlightHero(
                 Text(
                     text = item.subtitle,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.88f),
+                    color = Color.White.copy(alpha = 0.82f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Spacer(Modifier.height(10.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(Color.White),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = KinaaviIcons.Play,
-                        contentDescription = stringResource(Res.string.hero_play),
-                        tint = Color.Black,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-                Spacer(Modifier.padding(horizontal = 4.dp))
-                Text(
-                    text = stringResource(Res.string.hero_play),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold,
                 )
             }
         }

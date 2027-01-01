@@ -22,8 +22,11 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.DpOffset
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.kinaavi.data.settings.AppSettings
 import com.music.kinaavi.ui.components.backdrop.Backdrop
@@ -62,10 +65,31 @@ fun isGlassSupported(sdkInt: Int = Build.VERSION.SDK_INT): Boolean = sdkInt >= B
 /** Apple-matched defaults (Echo's GlassEffectConfig()), fixed rather than user sliders. */
 private const val VIBRANCY = 1f
 private const val BLUR_RADIUS_DP = 10f
-private const val LENS_HEIGHT = 0.5f
-private const val LENS_AMOUNT = 0.5f
-private const val LENS_MAX_DP = 48f
-private const val SURFACE_OPACITY = 0.34f
+private const val LENS_HEIGHT = 0.55f
+private const val LENS_AMOUNT = 0.75f
+private const val LENS_MAX_DP = 52f
+private const val SURFACE_OPACITY = 0.26f
+
+/** Frost-mode tint: a little more body to keep text legible without a lens. */
+private const val FROST_SURFACE_OPACITY = 0.30f
+
+/**
+ * The directional shine along a glass edge: a touch wider and brighter than
+ * the library default, so the rim reads as light catching the glass and not
+ * just a faint hairline.
+ */
+private val GlassHighlight: Highlight = Highlight.Default.copy(
+    width = 0.8.dp,
+    blurRadius = 0.4.dp,
+    alpha = 0.9f,
+)
+
+/** A soft contact shadow so the glass floats off the page. */
+private val GlassShadow = Shadow(
+    radius = 20.dp,
+    offset = DpOffset(0.dp, 4.dp),
+    color = Color.Black.copy(alpha = 0.24f),
+)
 
 /**
  * Resolution fraction the glass surface records and processes its backdrop at.
@@ -161,7 +185,7 @@ fun Modifier.lightweightLiquidGlass(
             if (useGlass) {
                 HighlightElement(
                     shapeProvider = shapeProvider,
-                    highlight = { Highlight.Default },
+                    highlight = { GlassHighlight },
                 )
             } else {
                 Modifier
@@ -186,7 +210,7 @@ fun Modifier.liquidGlassRim(shape: CornerBasedShape): Modifier {
     return then(
         HighlightElement(
             shapeProvider = shapeProvider,
-            highlight = { Highlight.Default },
+            highlight = { GlassHighlight },
         ),
     )
 }
@@ -232,18 +256,23 @@ fun Modifier.liquidGlass(
     val blurPx = with(density) { blurRadiusDp.dp.toPx() } * resolutionScale
     val lensHeightPx = with(density) { (LENS_HEIGHT * LENS_MAX_DP).dp.toPx() } * resolutionScale
     val lensAmountPx = with(density) { (LENS_AMOUNT * LENS_MAX_DP).dp.toPx() } * resolutionScale
-    val themeTint = if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) {
-        Color(0xFFFAFAFA)
-    } else {
-        Color(0xFF121212)
-    }
-    val surfaceTintColor = surfaceTint ?: themeTint.copy(alpha = SURFACE_OPACITY)
+    val isDark = MaterialTheme.colorScheme.surface.luminance() <= 0.5f
+    val themeTint = if (isDark) Color(0xFF121212) else Color(0xFFFAFAFA)
+    val surfaceTintColor = surfaceTint ?: themeTint.copy(
+        alpha = if (glassPerformance) FROST_SURFACE_OPACITY else SURFACE_OPACITY,
+    )
 
     return drawBackdrop(
         backdrop = backdrop,
         shape = { shape },
         effects = {
-            colorControls(saturation = 1f + 0.5f * VIBRANCY)
+            // Richer, slightly lifted colours so what shows through the glass
+            // looks vivid rather than washed out.
+            colorControls(
+                brightness = 0.02f,
+                contrast = 1.04f,
+                saturation = 1f + 0.65f * VIBRANCY,
+            )
             blur(blurPx)
             if (!glassPerformance && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 lens(
@@ -254,10 +283,20 @@ fun Modifier.liquidGlass(
                 )
             }
         },
-        highlight = { Highlight.Default },
-        shadow = { Shadow.Default },
+        highlight = { GlassHighlight },
+        shadow = { GlassShadow },
         onDrawSurface = {
             drawRect(color = surfaceTintColor, size = size)
+        },
+        // A crisp hairline edge on top of the glass, the border that defines
+        // the surface even over a flat page.
+        onDrawFront = {
+            val outline = shape.createOutline(size, layoutDirection, this)
+            drawOutline(
+                outline = outline,
+                color = Color.White.copy(alpha = if (isDark) 0.22f else 0.55f),
+                style = Stroke(width = 0.75.dp.toPx()),
+            )
         },
         exportedBackdrop = exportedBackdrop,
         backdropScale = resolutionScale,

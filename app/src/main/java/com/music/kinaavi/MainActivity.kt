@@ -295,9 +295,7 @@ import com.music.kinaavi.playback.rememberPlayerState
 import com.music.kinaavi.playback.setQueueDragActive
 import com.music.kinaavi.ui.MainViewModel
 import com.music.kinaavi.ui.SearchSource
-import com.music.kinaavi.ui.components.BottomFadeBlur
 import com.music.kinaavi.ui.components.BottomFadeScrim
-import com.music.kinaavi.ui.components.TopFadeBlur
 import com.music.kinaavi.ui.components.TopFadeBlur
 import com.music.kinaavi.ui.components.FloatingBarsTapGuard
 import com.music.kinaavi.ui.components.BottomTab
@@ -3147,6 +3145,11 @@ private fun KinaaviApp(
     val canGoBack = navigator.entries.isNotEmpty() || detailStack.isNotEmpty() ||
         selectedMoodGenre != null || selectedTab != TAB_HOME
     val goBack: () -> Unit = {
+        // Never let a menu (or its exiting lifted card) outlive the step that
+        // was supposed to have closed it — it would sit over whatever Back
+        // navigates to, or surface the moment the player is pulled down.
+        if (songActions != null) songActions = null
+        if (browseActions != null) browseActions = null
         if (!navigator.pop() && !viewModel.closeMoodGenre()) {
             when (selectedTab) {
                 TAB_TV -> selectedTab = TAB_PODCAST
@@ -4669,14 +4672,6 @@ private fun KinaaviApp(
                     },
                 )
 
-                // Drawn before the bars so their own glass reads on top of it.
-                BottomFadeBlur(
-                    modifier = Modifier.align(Alignment.BottomCenter),
-                    withMiniPlayer = player.song != null,
-                    pageColor = chromePageColor,
-                    hazeState = hazeState,
-                )
-
                 // Whichever bar is drawing reports its height here, for the
                 // guard to read at layout — never in composition, see the guard.
                 val floatingBarsHeight = remember { mutableIntStateOf(0) }
@@ -5455,10 +5450,31 @@ private fun KinaaviApp(
             // page, as on a tablet — hangs the same menu off that button. While the
             // player is a sheet the sheet draws its own (above), so it can sit
             // over the player and blur it.
-            // A player menu goes with the player: left up, it would carry on here,
-            // over the page.
+            // A menu never crosses the player's boundary in either direction.
+            // Raised from the page and then the player opens: the page's menu
+            // (often a held card mid-exit) would stay composed underneath the
+            // sheet, where a Back press or a slight pull-down uncovers it.
+            // Closed with the player: a player menu goes with the player.
             LaunchedEffect(playerRaised) {
-                if (!playerRaised && menuFromPlayer) songActions = null
+                if (playerRaised) {
+                    songActions = null
+                    browseActions = null
+                    songMenuOrigin = null
+                    songMenuAnchor = null
+                    menuFromPlayer = false
+                    menuFromQueue = false
+                    menuFromHistory = false
+                    browseMenuOrigin = null
+                    browseMenuAnchor = null
+                    browseRenameInSheet = false
+                } else if (menuFromPlayer) {
+                    songActions = null
+                    songMenuOrigin = null
+                    songMenuAnchor = null
+                    menuFromPlayer = false
+                    menuFromQueue = false
+                    menuFromHistory = false
+                }
             }
             IosMenuPopover(
                 item = songActions?.takeIf { songMenuOrigin == null && !(menuFromPlayer && playerRaised) },
