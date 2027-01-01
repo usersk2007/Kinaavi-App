@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="Kinaavi Resonance Wave">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#070A13"/>
+      <stop offset="0.52" stop-color="#0C1224"/>
+      <stop offset="1" stop-color="#05070F"/>
+    </linearGradient>
+    <radialGradient id="gCyan" gradientUnits="userSpaceOnUse" cx="250" cy="210" r="620">
+      <stop offset="0" stop-color="#22D3EE" stop-opacity="0.24"/>
+      <stop offset="0.55" stop-color="#22D3EE" stop-opacity="0.08"/>
+      <stop offset="1" stop-color="#22D3EE" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="gViolet" gradientUnits="userSpaceOnUse" cx="800" cy="840" r="640">
+      <stop offset="0" stop-color="#8B5CF6" stop-opacity="0.25"/>
+      <stop offset="0.55" stop-color="#8B5CF6" stop-opacity="0.09"/>
+      <stop offset="1" stop-color="#8B5CF6" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="gRose" gradientUnits="userSpaceOnUse" cx="180" cy="880" r="480">
+      <stop offset="0" stop-color="#F43F5E" stop-opacity="0.15"/>
+      <stop offset="1" stop-color="#F43F5E" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="wave" gradientUnits="userSpaceOnUse" x1="262" y1="360" x2="762" y2="624">
+      <stop offset="0" stop-color="#67E8F9"/>
+      <stop offset="0.45" stop-color="#22D3EE"/>
+      <stop offset="0.72" stop-color="#8B5CF6"/>
+      <stop offset="1" stop-color="#FB7185"/>
+    </linearGradient>
+    <linearGradient id="ring" x1="212" y1="212" x2="812" y2="812" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.35"/>
+      <stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0.04"/>
+    </linearGradient>
+    <clipPath id="tile"><rect x="0" y="0" width="1024" height="1024" rx="232" ry="232"/></clipPath>
+  </defs>
+
+  <g clip-path="url(#tile)">
+    <rect width="1024" height="1024" fill="url(#bg)"/>
+    <rect width="1024" height="1024" fill="url(#gCyan)"/>
+    <rect width="1024" height="1024" fill="url(#gViolet)"/>
+    <rect width="1024" height="1024" fill="url(#gRose)"/>
+
+    <circle cx="512" cy="512" r="300" fill="#FFFFFF" fill-opacity="0.06" stroke="url(#ring)" stroke-width="5"/>
+    <line x1="392" y1="292" x2="632" y2="292" stroke="#FFFFFF" stroke-opacity="0.20" stroke-width="16" stroke-linecap="round"/>
+
+    <path d="M262,512 C300,512 300,430 345,430 C390,430 385,590 430,590 C470,590 470,360 512,360 C554,360 554,624 596,624 C640,624 635,450 680,450 C720,450 724,512 762,512"
+          fill="none" stroke="url(#wave)" stroke-width="46" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <circle cx="512" cy="360" r="26" fill="#FFFFFF"/>
+    <circle cx="512" cy="360" r="12" fill="#22D3EE"/>
+  </g>
+</svg>

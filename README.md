@@ -1,43 +1,85 @@
-# Kinaavi
-> **Pure sound. Crystal clarity.**
-
 <p align="center">
-  <img src="docs/kinaavi_emblem.jpg" width="160" alt="Kinaavi Crystal Prism Emblem" />
+  <img src="docs/branding/kinaavi-logo.svg" width="168" alt="Kinaavi — Resonance Wave logo" />
 </p>
 
-[![Latest release](https://img.shields.io/github/v/release/usersk2007/Kinaavi-App?style=for-the-badge&labelColor=0d1117)](https://github.com/usersk2007/Kinaavi-App/releases)
-[![License](https://img.shields.io/github/license/usersk2007/Kinaavi-App?style=for-the-badge&labelColor=0d1117)](https://github.com/usersk2007/Kinaavi-App/blob/main/LICENSE)
-[![Downloads](https://img.shields.io/github/downloads/usersk2007/Kinaavi-App/total?style=for-the-badge&labelColor=0d1117)](https://github.com/usersk2007/Kinaavi-App/releases)
+<h1 align="center">Kinaavi</h1>
+
+<p align="center">
+  <strong>Pure sound. Crystal clarity.</strong><br/>
+  <span>Audiophile music player · Language-first Live Radio &amp; TV · Podcasts · Replay · Liquid Glass</span>
+</p>
+
+<p align="center">
+  <a href="https://github.com/usersk2007/Kinaavi-App/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/usersk2007/Kinaavi-App?style=for-the-badge&labelColor=0d1117&color=22d3ee" /></a>
+  <a href="https://github.com/usersk2007/Kinaavi-App/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/usersk2007/Kinaavi-App/total?style=for-the-badge&labelColor=0d1117&color=8b5cf6" /></a>
+  <a href="https://github.com/usersk2007/Kinaavi-App/blob/main/LICENSE"><img alt="License GPL-3.0" src="https://img.shields.io/github/license/usersk2007/Kinaavi-App?style=for-the-badge&labelColor=0d1117" /></a>
+  <img alt="Android" src="https://img.shields.io/badge/Android-8.0%2B%20(API%2026%2B)-3ddc84?style=for-the-badge&labelColor=0d1117&logo=android&logoColor=white" />
+</p>
+
+<p align="center">
+  <a href="https://github.com/usersk2007/Kinaavi-App/releases/latest"><strong>⬇ Download the latest signed APK</strong></a>
+</p>
 
 ---
 
-## Overview
-**Kinaavi** (`v0.10.20`) is an independent, audiophile-grade music streaming & local player for **Android Phone**. Built with a native C++ audio core (`kinaavi_audio`) and a customizable **Liquid Glass** interface, Kinaavi delivers bit-perfect USB DAC output, Hi-Res FLAC via built-in **Monochrome** ISRC resolution and custom addons, **Dolby Atmos (E-AC-3 JOC)** spatial rendering, Live Tamil & All-India FM Radio + Podcasts, a built-in Ringtone & Alarm trimmer, and a multilingual Prism Voice AI assistant.
+## ✨ What's new in `0.10.21` — The Liquid Glass Update
+
+- **A brand-new Liquid Glass identity** that actually applies everywhere — deep OLED glass surfaces, rounded geometry and the Outfit typeface. The theme no longer "reverts".
+- **New original Resonance Wave icon** and matching monochrome status-bar glyph.
+- **Apple Music–style Featured Artists** — large, full-resolution artist artwork on the Home feed.
+- **Radio & TV organized by LANGUAGE** — Tamil, Hindi, English, Telugu, Malayalam, Kannada, Bengali, Punjabi and 20+ more. Country/region boxes are gone; every channel stays searchable.
+- **Language-first Radio engine** with top-rated stations, logos and fast fallback, plus **Cricfy / World Live TV** always available.
+- **Samsung-style full-cover Now Playing notification** — blurred artwork fills the shade with the complete, uncropped cover; compact and expanded layouts.
+- **Replay 2026** unlocks exactly **January 1 at 00:00**, with accurate Jan 1 – Dec 31 stats and the auto-playing story.
+- **Refined download button** with a unique tray/done glyph and circular glass control.
+- Faster, lower-memory build pipeline and dozens of Home, artwork and stability fixes.
 
 ---
 
-## Key Features (`v0.10.20`)
+## 🎧 Sound, first
 
-- **Hi-Res Lossless, Monochrome & Bit-Perfect**: Built-in **Monochrome (`hifi-api`)** ISRC resolution with automatic mirror failover, JioSaavn 320kbps, custom addons, multi-client YouTube extraction (up to 256kbps Opus when signed in with YouTube Premium), and direct USB DAC pass-through.
-- **Dolby Atmos & Spatializer**: Native C++ engine (`kinaavi_audio`) and Android `Spatializer` pipeline for genuine `E-AC-3 JOC` Dolby Atmos & studio mid/side spatial sound.
-- **Live FM Radio & Podcasts**: Built-in **Radio Browser** integration featuring **Tamil Nadu FM**, **All-India FM**, World radio stations with station logos, and Podcasts right inside the Radio tab.
-- **Kinaavi Prism Voice AI**: Curated 8 distinct voice personalities, 16+ regional & global languages (Tamil, Tanglish, Hindi, Telugu, Malayalam, Kannada, English, and more), custom `"Hey <Name>"` activation, UI theme/font voice commands, and battery-safe on-demand triggers.
-- **Built-in Ringtone & Alarm Maker**: Visual waveform range trimmer that clips and exports `.m4a` tones directly to Android Ringtones / Alarms.
-- **Deep Visual Personalization**: 10 typography presets, 8 backdrop themes + custom gallery photo wallpaper & dimming, optional animated Waveform Seekbar, and edge-to-edge full-resolution player artwork.
-- **Seasonal Kinaavi Replay (10 Adaptive Insights)**: Quietly tracks accurate monthly and yearly listening counts year-round, surfacing **Monthly Replay** at month-end beside Top Picks and **Yearly Replay** during Dec 31 – Jan 7.
-- **Play-Protect Clean Releases**: Signed release builds for Android Phone (`app-prod-release.apk`) without unnecessary self-installer permissions.
+- **Bit-perfect USB DAC output** with a native C++ audio core and direct USB volume handling.
+- **Hi-Res FLAC / lossless** with built-in **Monochrome ISRC resolution**, automatic mirror failover, JioSaavn 320 kbps, custom addon sources and multi-client YouTube extraction.
+- **Dolby Atmos (E-AC-3 JOC)** rendering and a studio mid/side spatializer.
+- Gapless playback, crossfade, parametric EQ, and a ringtone/alarm trimmer.
+
+## 📻 Live world, sorted your way
+
+- **Radio:** thousands of stations via Radio Browser, classified by language, with Tamil Nadu / All-India FM and district stations.
+- **Live TV:** free IPTV and Cricfy channels grouped by language, with quality selection, EPG hooks and stream failover.
+- **Podcasts:** search, subscribe, episodes and resume — including Spotify shows through public RSS mirrors and your connected Spotify library.
+
+## 🪩 Interface & personalization
+
+- Liquid Glass theming with dynamic cover-art accent color, 10 typography presets, backdrop themes, edge-to-edge artwork and an animated waveform seekbar.
+- **Kinaavi Prism Voice AI** — Tamil / Tanglish / English and 16+ languages, wake-word and voice commands.
+- **Seasonal Replay:** accurate monthly and yearly listening insights presented as an auto-advancing story.
+- Built-in **downloads manager** with lyrics + tags, and a unified media notification.
 
 ---
 
-## Installation
+## 📲 Install
 
-Grab the latest signed **Release** APK from [Releases](https://github.com/usersk2007/Kinaavi-App/releases):
-- **Android Phone**: `app-prod-release.apk` (or universal/arm64 release asset)
+1. Open the **[latest Release](https://github.com/usersk2007/Kinaavi-App/releases/latest)** on your Android phone.
+2. Download the asset that matches your device — `app-arm64-v8a-…apk` for modern phones, or the universal APK.
+3. Allow installs from the trusted source when prompted, then open **Kinaavi**.
+
+Signed release builds · `minSdk 26` (Android 8.0) · `targetSdk 36`.
+
+## 🛠 Build from source
+
+```bash
+git clone https://github.com/usersk2007/Kinaavi-App.git
+cd Kinaavi-App
+# Add your own local.properties with sdk.dir and (optional) SPOTIFY_CLIENT_ID
+./gradlew :app:assembleProdRelease
+```
+
+- JDK 17 · Android SDK (compile/target 36) · NDK + CMake for the native audio module.
+- For low-memory machines, cap Gradle/Kotlin heaps in `gradle.properties` and build a single ABI.
 
 ---
 
-## Disclaimer & Licensing
+## 📜 License
 
-- **Independent Audio Client**: Kinaavi is an independent media player and client. It is not affiliated with Google LLC, Apple Inc., Spotify, Dolby Laboratories, or any streaming service.
-- **No Media Hosting**: Kinaavi does not host or distribute copyrighted media files; it plays local audio, radio streams, and content from public or user-configured endpoints.
-- **License**: Distributed under the GNU General Public License v3.0 (GPLv3).
+**Kinaavi** is free software released under the **[GNU GPL v3.0](LICENSE)**.
