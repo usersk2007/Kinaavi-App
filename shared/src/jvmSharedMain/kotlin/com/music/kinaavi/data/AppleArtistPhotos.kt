@@ -50,6 +50,17 @@ object AppleArtistPhotos {
     private val known = ConcurrentHashMap<String, String>()
 
     /**
+     * Cache for [directPhotoFor]: normalised name → photo URL, with "" marking
+     * a miss (including a failed lookup) so repeated Home compositions and
+     * returns to Home do not re-run the iTunes search + og:image fetch. Kept
+     * separate from [known] because the direct lookup skips the title proof.
+     */
+    private val directKnown = ConcurrentHashMap<String, String>()
+
+    /** Per-name locks so concurrent compositions asking for one artist share a single lookup. */
+    private val directLocks = ConcurrentHashMap<String, Any>()
+
+    /**
      * Marks answers made with the catalogue check. Answers stored before it
      * were matched on name alone, so [seed] drops anything without it.
      */
@@ -122,24 +133,40 @@ object AppleArtistPhotos {
     suspend fun directPhotoFor(artistName: String): String? {
         val key = artistName.matchKey()
         if (key.isEmpty()) return null
+        directKnown[key]?.let { return it.ifEmpty { null } }
+        // One in-flight lookup per artist: a second composition for the same
+        // name waits on the same lock and then reads the cached answer.
+        val lock = directLocks.computeIfAbsent(key) { Any() }
         return withContext(Dispatchers.IO) {
-            runCatching {
-                val url = "https://itunes.apple.com/search?term=${URLEncoder.encode(artistName, "UTF-8")}" +
-                    "&entity=musicArtist&limit=5"
-                val body = client.newCall(Request.Builder().url(url).header("User-Agent", USER_AGENT).build())
-                    .execute().use { if (it.isSuccessful) it.body?.string() else null }
-                    ?: return@withContext null
-                val results = json.parseToJsonElement(body).jsonObject["results"]?.jsonArray
-                    ?: return@withContext null
-                val candidates = results.asSequence()
-                    .map { it.jsonObject }
-                    .filter { it.string("artistName").orEmpty().matchKey() == key }
-                    .filter { it.string("artistLinkUrl").orEmpty().startsWith("https://music.apple.com/") }
-                    .mapNotNull { it.string("artistLinkUrl")?.substringBefore('?') }
-                    .toList()
-                candidates.firstNotNullOfOrNull(::ogImage)
-            }.getOrNull()
+            synchronized(lock) {
+                directKnown[key]?.let { cached -> return@withContext cached.ifEmpty { null } }
+                val found = runCatching { directLookup(artistName, key) }
+                    .onFailure { Log.d(TAG, "direct lookup failed for $artistName: $it") }
+                    .getOrNull()
+                // Nulls are remembered too ("" = miss) — the Home feed asks for
+                // the same small artist set on every open.
+                directKnown[key] = found.orEmpty()
+                found
+            }
         }
+    }
+
+    /** The uncached iTunes-search → artist-page og:image walk used by [directPhotoFor]. */
+    private fun directLookup(artistName: String, key: String): String? {
+        val url = "https://itunes.apple.com/search?term=${URLEncoder.encode(artistName, "UTF-8")}" +
+            "&entity=musicArtist&limit=5"
+        val body = client.newCall(Request.Builder().url(url).header("User-Agent", USER_AGENT).build())
+            .execute().use { if (it.isSuccessful) it.body?.string() else null }
+            ?: return null
+        val results = json.parseToJsonElement(body).jsonObject["results"]?.jsonArray
+            ?: return null
+        val candidates = results.asSequence()
+            .map { it.jsonObject }
+            .filter { it.string("artistName").orEmpty().matchKey() == key }
+            .filter { it.string("artistLinkUrl").orEmpty().startsWith("https://music.apple.com/") }
+            .mapNotNull { it.string("artistLinkUrl")?.substringBefore('?') }
+            .toList()
+        return candidates.firstNotNullOfOrNull(::ogImage)
     }
 
     private fun lookup(artistName: String, key: String, titles: Set<String>): String? {

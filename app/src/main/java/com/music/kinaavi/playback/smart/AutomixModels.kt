@@ -47,7 +47,7 @@ object AutomixModels {
      * disk they keep the plain names.
      */
     private const val RELEASE_URL =
-        "https://github.com/usersk2007/Kinaavi/releases/latest/download/model_"
+        "https://github.com/usersk2007/Kinaavi-App/releases/latest/download/model_"
 
     val BEAT = Model(
         BeatTracker.MODEL_ASSET,

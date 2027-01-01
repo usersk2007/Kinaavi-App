@@ -139,10 +139,25 @@ fun <T : Any> HeldContextMenu(
         }
     }
 
+    // Stay enabled while the lifted card is still shown — including its ~230ms
+    // exit window. Otherwise a second back press falls through to global
+    // navigation while the retained card remains mounted and swallows touches
+    // (the "featured-artist box stays on screen after back" bug).
+    val menuBackEnabled = open || last != null
+    val handleMenuBack: () -> Unit = {
+        if (open) {
+            onDismiss()
+        } else {
+            // Mid-exit: collapse immediately and consume the press so the
+            // overlay leaves composition instead of navigating underneath it.
+            last = null
+            lastPreview = null
+        }
+    }
     if (inPlayerSheet) {
-        PlayerBackHandler(enabled = open, onBack = onDismiss)
+        PlayerBackHandler(enabled = menuBackEnabled, onBack = handleMenuBack)
     } else {
-        BackHandler(enabled = open, onBack = onDismiss)
+        BackHandler(enabled = menuBackEnabled, onBack = handleMenuBack)
     }
 
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f

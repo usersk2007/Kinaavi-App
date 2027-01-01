@@ -468,6 +468,7 @@ class MainActivity : AppCompatActivity() {
         JamInviteLink.consume(intent)
         // Likewise for a link tapped or shared from another app — see [MusicLink].
         MusicLink.consume(intent)
+        com.music.kinaavi.ui.replay.ReplayOpenLink.consume(intent)
         VoiceAiEngine.initialize(this)
         VoiceWakeService.sync(this)
         handleVoiceLaunchIntent(intent)
@@ -598,6 +599,7 @@ class MainActivity : AppCompatActivity() {
         PlayerDeepLink.consume(intent)
         JamInviteLink.consume(intent)
         MusicLink.consume(intent)
+        com.music.kinaavi.ui.replay.ReplayOpenLink.consume(intent)
         handleVoiceLaunchIntent(intent)
     }
 
@@ -3157,6 +3159,19 @@ private fun KinaaviApp(
         }
     }
 
+    // A Replay notification tap (cold/warm start) carries the open_replay extra
+    // through ReplayOpenLink; clear the stack to Home and raise the year story.
+    val replayOpenRequest by com.music.kinaavi.ui.replay.ReplayOpenLink.pending
+        .collectAsStateWithLifecycle()
+    LaunchedEffect(replayOpenRequest) {
+        if (replayOpenRequest) {
+            runCatching { navigator.clear() }
+            selectedTab = TAB_HOME
+            yearStoryOpen = true
+            com.music.kinaavi.ui.replay.ReplayOpenLink.handled()
+        }
+    }
+
     Box(
         Modifier
             .fillMaxSize()
@@ -3822,7 +3837,11 @@ private fun KinaaviApp(
                                 // Nothing on Home is seen while the greeting covers it.
                                 artworkMotion = artworkMotion,
                                 replayYear = replayYearBadge,
-                                onOpenMonthlyReplay = if (com.music.kinaavi.ui.replay.year.ReplayYear.isMonthlyReplayWindow()) {
+                                // Jan 1–3: the large Replay card opens the full-screen
+                                // year story directly, not the ordinary Replay page.
+                                onOpenMonthlyReplay = if (replayYear != null) {
+                                    { yearStoryOpen = true }
+                                } else if (com.music.kinaavi.ui.replay.year.ReplayYear.isMonthlyReplayWindow()) {
                                     {
                                         setReplayPeriod(com.music.kinaavi.data.stats.ReplayPeriod.THIS_MONTH)
                                         replayLandingPage = ReplayStoryPage.INTRO
@@ -5404,56 +5423,6 @@ private fun KinaaviApp(
 
     }
 }
-        // ---- Replay stories ----
-        // Mounted out here rather than inside the pane above, because a story
-        // covers the window: on a tablet the page is only the left half of the
-        // row, and a story laid out inside it would run alongside the player
-        // instead of over it.
-        replayStory?.let { start ->
-            replay.summary?.takeUnless { it.isEmpty }?.let { summary ->
-                ReplayStories(
-                    summary = summary,
-                    start = start,
-                    onClose = { replayStory = null },
-                    onShare = { card ->
-                        replaySharePage = card
-                        showReplayShare = true
-                    },
-                    paused = showReplayShare,
-                )
-            }
-        }
-
-        // ---- Share the Replay ----
-        if (showReplayShare) {
-            replay.summary?.takeUnless { it.isEmpty }?.let { summary ->
-                ModalBottomSheet(
-                    onDismissRequest = { showReplayShare = false },
-                    // Straight to full height. The sheet is a picture and two
-                    // buttons, and half-open it showed the picture with both
-                    // buttons below the fold — a sheet whose only two controls
-                    // need a drag to reach.
-                    sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-                    containerColor = MaterialTheme.colorScheme.background,
-                ) {
-                    ReplayShareSheet(
-                        summary = summary,
-                        holder = account?.name.orEmpty(),
-                        memberSince = replay.memberSince,
-                        page = replaySharePage,
-                        onDismiss = { showReplayShare = false },
-                    )
-                }
-            }
-        }
-
-        // ---- Replay year story ----
-        // Mounted over the window like the Replay story, for the same reason.
-        com.music.kinaavi.ui.replay.year.ReplayYearHost(
-            year = replayYear,
-            open = yearStoryOpen,
-            onClose = { yearStoryOpen = false },
-        )
 
         // ---- Track menu ----
         // In a recompose scope of its own: whether a menu is up is read in
@@ -6392,6 +6361,57 @@ private fun KinaaviApp(
 
         }
 
+
+        // ---- Replay stories ----
+        // Mounted out here rather than inside the pane above, because a story
+        // covers the window: on a tablet the page is only the left half of the
+        // row, and a story laid out inside it would run alongside the player
+        // instead of over it.
+        replayStory?.let { start ->
+            replay.summary?.takeUnless { it.isEmpty }?.let { summary ->
+                ReplayStories(
+                    summary = summary,
+                    start = start,
+                    onClose = { replayStory = null },
+                    onShare = { card ->
+                        replaySharePage = card
+                        showReplayShare = true
+                    },
+                    paused = showReplayShare,
+                )
+            }
+        }
+
+        // ---- Share the Replay ----
+        if (showReplayShare) {
+            replay.summary?.takeUnless { it.isEmpty }?.let { summary ->
+                ModalBottomSheet(
+                    onDismissRequest = { showReplayShare = false },
+                    // Straight to full height. The sheet is a picture and two
+                    // buttons, and half-open it showed the picture with both
+                    // buttons below the fold — a sheet whose only two controls
+                    // need a drag to reach.
+                    sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                    containerColor = MaterialTheme.colorScheme.background,
+                ) {
+                    ReplayShareSheet(
+                        summary = summary,
+                        holder = account?.name.orEmpty(),
+                        memberSince = replay.memberSince,
+                        page = replaySharePage,
+                        onDismiss = { showReplayShare = false },
+                    )
+                }
+            }
+        }
+
+        // ---- Replay year story ----
+        // Mounted over the window like the Replay story, for the same reason.
+        com.music.kinaavi.ui.replay.year.ReplayYearHost(
+            year = replayYear,
+            open = yearStoryOpen,
+            onClose = { yearStoryOpen = false },
+        )
 
         // ---- In-app Spotify Episode Web Player (for Spotify-Exclusive DRM shows) ----
         val spEpUrl = spotifyEpisodeWebUrl

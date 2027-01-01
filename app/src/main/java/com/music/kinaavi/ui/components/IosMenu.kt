@@ -490,7 +490,16 @@ fun <T : Any> IosMenuPopover(
 
     // Not a plain BackHandler: inside the player's sheet that loses to the
     // sheet's own dismiss, and back would take the player down under the menu.
-    PlayerBackHandler(enabled = open, onBack = onDismiss)
+    // Stay enabled through the exit animation too: otherwise a second back
+    // falls through to global navigation while the retained panel is still
+    // mounted and swallowing touches.
+    PlayerBackHandler(enabled = open || last != null) {
+        if (open) {
+            onDismiss()
+        } else {
+            last = null
+        }
+    }
 
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val plain by AppSettings.disableBlendEffects.collectAsStateWithLifecycle()

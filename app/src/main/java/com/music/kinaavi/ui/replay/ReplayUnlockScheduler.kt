@@ -9,8 +9,36 @@ import android.os.Build
 import com.music.kinaavi.MainActivity
 import com.music.kinaavi.data.replay.Replay2026Analytics
 import com.music.kinaavi.notification.KinaaviCustomNotificationManager
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import java.time.LocalDate
 import java.util.Calendar
+
+/**
+ * Process-level relay so a Replay notification tap (cold or warm start) can ask
+ * the Compose layer to open the full-screen year story. The Activity parses the
+ * intent extra and calls [consume]; composition observes [pending].
+ */
+object ReplayOpenLink {
+    const val EXTRA_OPEN_REPLAY = "open_replay"
+    const val ACTION_OPEN_REPLAY = "com.music.kinaavi.OPEN_REPLAY"
+
+    private val _pending = MutableStateFlow(false)
+    val pending: StateFlow<Boolean> = _pending.asStateFlow()
+
+    /** Reads the launch/onNewIntent [intent]; when it carries the Replay extra, arms the relay. */
+    fun consume(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_OPEN_REPLAY, false) != true) return
+        intent.removeExtra(EXTRA_OPEN_REPLAY)
+        _pending.value = true
+    }
+
+    /** Called by the UI once the Replay story has been requested to open. */
+    fun handled() {
+        _pending.value = false
+    }
+}
 
 object ReplayUnlockScheduler {
 
@@ -55,7 +83,6 @@ object ReplayUnlockScheduler {
                 alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
             }
         }.onFailure {
-            // Last-resort: never let alarm scheduling crash app start.
             runCatching {
                 alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
             }
@@ -89,6 +116,8 @@ object ReplayUnlockScheduler {
 
     private fun openActivityIntent(context: Context): PendingIntent {
         val intent = Intent(context, MainActivity::class.java).apply {
+            action = ReplayOpenLink.ACTION_OPEN_REPLAY
+            putExtra(ReplayOpenLink.EXTRA_OPEN_REPLAY, true)
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
         return PendingIntent.getActivity(

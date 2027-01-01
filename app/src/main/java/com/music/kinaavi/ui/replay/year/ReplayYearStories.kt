@@ -23,6 +23,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,8 +41,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.IosShare
+import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -79,6 +83,7 @@ import com.music.kinaavi.ui.player.MeshGradientBackground
 import com.music.kinaavi.ui.player.rememberArtworkColors
 import com.music.kinaavi.ui.replay.BACK_ZONE
 import com.music.kinaavi.ui.replay.Segment
+import com.music.kinaavi.ui.replay.ShareAction
 import com.music.kinaavi.ui.replay.StoryFrame
 import com.music.kinaavi.ui.replay.rotated
 import kotlinx.coroutines.delay
@@ -109,6 +114,8 @@ fun ReplayYearStories(
     onClose: () -> Unit,
     /** Shares the card on screen, as its nearest card in the ordinary Replay. */
     onShare: (YearSlide) -> Unit,
+    /** Opens the end card's "Save video" export flow. */
+    onSaveVideo: () -> Unit = {},
     /** Holds everything while something (the share sheet) is up in front. */
     paused: Boolean = false,
 ) {
@@ -123,6 +130,9 @@ fun ReplayYearStories(
     var ready by remember { mutableStateOf(false) }
     var muted by remember { mutableStateOf(readMuted(context)) }
     var progress by remember { mutableFloatStateOf(0f) }
+    // Once the last card has played out, the story holds on it and shows the
+    // end card (Replay again / Save video / Done) instead of closing itself.
+    var ended by remember { mutableStateOf(false) }
 
     // Off screen (home, another app, the screen locked) the story stops where
     // it is, music and all, as if a finger were on the card, and carries on
@@ -173,7 +183,9 @@ fun ReplayYearStories(
             player.prime(clipOf(player, year.clips[next], starts, next))
         }
     }
-    LaunchedEffect(held, paused, hidden) { player.hold(held || paused || hidden) }
+    LaunchedEffect(held, paused, hidden, ended) {
+        player.hold(held || paused || hidden || ended)
+    }
 
     // The card's haptics, written down by its own animations as it composes
     // (see [SlideClock.beat]) and struck here as its clock passes each one, so
@@ -202,19 +214,31 @@ fun ReplayYearStories(
     }
 
     fun step(ahead: Boolean) {
+        if (ahead && ended) return
         if (ahead && index == slides.lastIndex) {
-            onClose()
+            ended = true
+            return
+        }
+        if (!ahead && ended) {
+            ended = false
             return
         }
         goTo(index + if (ahead) 1 else -1)
     }
 
-    LaunchedEffect(index, held, paused, hidden, ready) {
-        if (!ready || held || paused || hidden) return@LaunchedEffect
+    fun restart() {
+        ended = false
+        forward = true
+        progress = 0f
+        index = 0
+    }
+
+    LaunchedEffect(index, held, paused, hidden, ready, ended) {
+        if (!ready || held || paused || hidden || ended) return@LaunchedEffect
         val remaining = ((1f - progress) * PAGE_MS).toInt().coerceAtLeast(0)
         animate(progress, 1f, animationSpec = tween(remaining, easing = LinearEasing)) { value, _ -> progress = value }
-        // The last card waits out its time and then closes, as the Replay story does.
-        if (index == slides.lastIndex) onClose() else goTo(index + 1)
+        // The last card holds with the end card up rather than closing itself.
+        if (index == slides.lastIndex) ended = true else goTo(index + 1)
     }
 
     val palette = paletteFor(year, slide)
@@ -294,7 +318,7 @@ fun ReplayYearStories(
                     onClose = onClose,
                 )
 
-                if (ready) {
+                if (ready && !ended) {
                     Box(
                         Modifier
                             .align(Alignment.BottomEnd)
@@ -312,6 +336,15 @@ fun ReplayYearStories(
                             modifier = Modifier.size(20.dp),
                         )
                     }
+                }
+
+                if (ready && ended) {
+                    YearEndCard(
+                        year = year.year,
+                        onReplayAgain = { restart() },
+                        onSaveVideo = onSaveVideo,
+                        onDone = onClose,
+                    )
                 }
             }
         }
@@ -378,6 +411,84 @@ private fun Building() {
                 color = Color.White,
                 modifier = Modifier.breathe(LocalSlideClock.current, 0, amount = 0.04f, periodMs = 1_400f),
             )
+        }
+    }
+}
+
+/**
+ * Shown over the last card once it has played out: replay the year, save the
+ * whole story as an MP4, or close.
+ */
+@Composable
+private fun YearEndCard(
+    year: Int,
+    onReplayAgain: () -> Unit,
+    onSaveVideo: () -> Unit,
+    onDone: () -> Unit,
+) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.66f))
+            // Swallow taps so the story controls underneath don't advance/close.
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = {},
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 26.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                text = stringResource(R.string.replay_end_title, year),
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.W800,
+                color = Color.White,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.replay_end_subtitle),
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color.White.copy(alpha = 0.78f),
+            )
+            Spacer(Modifier.height(24.dp))
+            ShareAction(
+                label = stringResource(R.string.replay_save_video),
+                icon = Icons.Rounded.Download,
+                accent = true,
+                enabled = true,
+                modifier = Modifier.fillMaxWidth(),
+                onClick = onSaveVideo,
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                ShareAction(
+                    label = stringResource(R.string.replay_again),
+                    icon = Icons.Rounded.Replay,
+                    accent = false,
+                    plainFill = Color.White.copy(alpha = 0.18f),
+                    enabled = true,
+                    modifier = Modifier.weight(1f),
+                    onClick = onReplayAgain,
+                )
+                ShareAction(
+                    label = stringResource(R.string.done),
+                    icon = Icons.Rounded.Check,
+                    accent = false,
+                    plainFill = Color.White.copy(alpha = 0.18f),
+                    enabled = true,
+                    modifier = Modifier.weight(1f),
+                    onClick = onDone,
+                )
+            }
         }
     }
 }

@@ -12,27 +12,41 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 
 /**
- * The year story and its share sheet, as the app mounts them over everything.
+ * The year story and its share/export sheets, as the app mounts them over
+ * everything.
  *
  * A function of its own rather than more of the app's body, which is already
  * as large as one JVM method is allowed to be. Back unwinds them in the order
- * they opened: the share sheet first, then the story.
+ * they opened: the sheet first, then the story.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReplayYearHost(year: ReplayYear?, open: Boolean, onClose: () -> Unit) {
     var sharing by rememberSaveable { mutableStateOf<YearSlide?>(null) }
-    year ?: return
+    var exporting by rememberSaveable { mutableStateOf(false) }
+    val sheetOpen = sharing != null || exporting
+    val close: () -> Unit = {
+        sharing = null
+        exporting = false
+        onClose()
+    }
 
-    BackHandler(enabled = open && sharing == null, onBack = onClose)
+    // Register the handlers before the null-year return: an open request with
+    // no data yet must still consume Back and close, never fall through to
+    // global navigation underneath an invisible host.
+    BackHandler(enabled = open && !sheetOpen, onBack = close)
     BackHandler(enabled = sharing != null) { sharing = null }
+    BackHandler(enabled = exporting) { exporting = false }
+
+    year ?: return
 
     if (open) {
         ReplayYearStories(
             year = year,
-            onClose = onClose,
+            onClose = close,
             onShare = { slide -> sharing = slide },
-            paused = sharing != null,
+            onSaveVideo = { exporting = true },
+            paused = sheetOpen,
         )
     }
     // Its own sheet: a card of the year story is shared as that card, as it
@@ -44,6 +58,15 @@ fun ReplayYearHost(year: ReplayYear?, open: Boolean, onClose: () -> Unit) {
             containerColor = MaterialTheme.colorScheme.background,
         ) {
             ReplayYearShareSheet(year = year, slide = slide, onDismiss = { sharing = null })
+        }
+    }
+    if (exporting) {
+        ModalBottomSheet(
+            onDismissRequest = { exporting = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = MaterialTheme.colorScheme.background,
+        ) {
+            ReplayYearExportSheet(year = year, onDismiss = { exporting = false })
         }
     }
 }

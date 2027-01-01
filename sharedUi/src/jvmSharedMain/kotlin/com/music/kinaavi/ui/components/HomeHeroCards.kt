@@ -76,9 +76,11 @@ fun ArtworkImage(
     )
 }
 
-/** New Releases card (Apple Music style): tall portrait rectangle, full-bleed
- *  cover art, title + artist at the bottom, play badge top-right. Shown in the
- *  horizontal hero carousel (see [HomeHeroStack]), sized artwork (lag). */
+/**
+ * New Releases card (Apple Music style): a square, full-bleed rounded cover
+ * with the title and artist BELOW it in theme colours. Shown in the horizontal
+ * New Releases row (see [HomeHeroStack]).
+ */
 @Composable
 fun HomeNewReleaseCard(
     item: ShelfItem,
@@ -86,42 +88,30 @@ fun HomeNewReleaseCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(28.dp)
+    val artShape = RoundedCornerShape(18.dp)
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(shape)
             .clickable(onClick = onClick),
     ) {
         Box(
             Modifier
                 .fillMaxWidth()
-                .aspectRatio(1f),
+                .aspectRatio(1f)
+                .clip(artShape)
+                .background(MaterialTheme.colorScheme.surfaceVariant),
         ) {
             ArtworkImage(
-                model = item.thumbnailUrl.artworkAt(900),
+                model = item.thumbnailUrl.artworkAt(512),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
             Box(
                 Modifier
-                    .matchParentSize()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                Color.Transparent,
-                                Color.Black.copy(alpha = 0.30f),
-                                Color.Black.copy(alpha = 0.82f),
-                            ),
-                        ),
-                    ),
-            )
-            Box(
-                Modifier
                     .align(Alignment.TopEnd)
-                    .padding(12.dp)
-                    .size(44.dp)
+                    .padding(10.dp)
+                    .size(38.dp)
                     .clip(CircleShape)
                     .background(Color.White),
                 contentAlignment = Alignment.Center,
@@ -130,43 +120,36 @@ fun HomeNewReleaseCard(
                     imageVector = KinaaviIcons.Play,
                     contentDescription = stringResource(Res.string.hero_play),
                     tint = Color.Black,
-                    modifier = Modifier.size(22.dp),
+                    modifier = Modifier.size(20.dp),
                 )
             }
         }
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(18.dp)
-                .height(84.dp),
-        ) {
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = eyebrow.uppercase(),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = item.title,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onBackground,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (item.subtitle.isNotBlank()) {
             Text(
-                text = eyebrow.uppercase(),
-                style = MaterialTheme.typography.labelSmall,
-                color = Color.White.copy(alpha = 0.85f),
-                fontWeight = FontWeight.Bold,
+                text = item.subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = item.title,
-                style = MaterialTheme.typography.titleLarge,
-                color = Color.White,
-                fontWeight = FontWeight.Bold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (item.subtitle.isNotBlank()) {
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = item.subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.88f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
         }
     }
 }
@@ -242,7 +225,7 @@ fun HomeReplayWeekCard(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleLarge,
-                color = Color.White,
+                color = MaterialTheme.colorScheme.onBackground,
                 fontWeight = FontWeight.Bold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -251,7 +234,7 @@ fun HomeReplayWeekCard(
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodyMedium,
-                color = Color.White.copy(alpha = 0.88f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -272,7 +255,7 @@ fun HomeReplayWeekCard(
                         Text(
                             text = day.toString(),
                             style = MaterialTheme.typography.labelMedium,
-                            color = Color.White,
+                            color = MaterialTheme.colorScheme.onSurface,
                             fontWeight = FontWeight.Bold,
                         )
                     }
@@ -296,51 +279,46 @@ fun HomeHeroStack(
      *  window (via the caller's month-end/year-end gate), never a permanent tile. */
     showReplayWeek: Boolean = false,
 ) {
-    // Apple Music "Listen Now" layout (owner): full-width wide featured cards
-    // stacked vertically (16:9, artwork fills without side-cropping), then a
-    // horizontal row of square new-release cards like Apple's New Releases.
+    // Apple Music "Listen Now" layout: every hero group is its own
+    // left-to-right row of tall, full-bleed portrait cards. Nothing is stacked
+    // as a full-width banner column.
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        spotlights.forEachIndexed { index, artist ->
-            HomeSpotlightHero(
-                item = artist,
+        if (spotlights.isNotEmpty()) {
+            HeroPortraitRow(
+                heroes = spotlights,
                 eyebrow = stringResource(Res.string.hero_artist_spotlight),
-                onClick = { onItemClick(artist) },
-                modifier = Modifier
-                    .padding(horizontal = PAGE_GUTTER)
-                    .fillMaxWidth()
-                    .aspectRatio(16f / 9f),
+                keyPrefix = "hero_spotlight_",
+                onItemClick = onItemClick,
             )
         }
         if (newReleases.isNotEmpty()) {
             com.music.kinaavi.ui.screens.SectionHeader(
                 title = stringResource(Res.string.hero_new_releases),
             )
+            val releases = newReleases.distinctBy { it.videoId ?: it.browseId ?: it.title }
             LazyRow(
                 contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                items(newReleases, key = { "hero_new_release_" + it.browseId + it.videoId }) { release ->
+                items(releases, key = { "hero_new_release_" + (it.videoId ?: it.browseId ?: it.title) }) { release ->
                     HomeNewReleaseCard(
                         item = release,
                         eyebrow = stringResource(Res.string.hero_new_releases),
                         onClick = { onItemClick(release) },
-                        modifier = Modifier.width(158.dp),
+                        modifier = Modifier.width(170.dp),
                     )
                 }
             }
         }
-        deepCuts.forEachIndexed { index, cut ->
-            HomeSpotlightHero(
-                item = cut,
+        if (deepCuts.isNotEmpty()) {
+            HeroPortraitRow(
+                heroes = deepCuts,
                 eyebrow = stringResource(Res.string.hero_deep_cuts),
-                onClick = { onItemClick(cut) },
-                modifier = Modifier
-                    .padding(horizontal = PAGE_GUTTER)
-                    .fillMaxWidth()
-                    .aspectRatio(16f / 9f),
+                keyPrefix = "hero_deep_cut_",
+                onItemClick = onItemClick,
             )
         }
         if (showReplayWeek) {
@@ -352,6 +330,36 @@ fun HomeHeroStack(
                 modifier = Modifier
                     .padding(horizontal = PAGE_GUTTER)
                     .fillMaxWidth(),
+            )
+        }
+    }
+}
+
+/**
+ * A left-to-right row of tall (220×300dp) full-bleed hero cards. Artist
+ * spotlights and deep cuts share it; keys are stable and duplicates collapsed
+ * so a repeated shelf entry cannot crash the lazy row.
+ */
+@Composable
+private fun HeroPortraitRow(
+    heroes: List<ShelfItem>,
+    eyebrow: String,
+    keyPrefix: String,
+    onItemClick: (ShelfItem) -> Unit,
+) {
+    val unique = heroes.distinctBy { it.browseId ?: it.videoId ?: it.title }
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        items(unique, key = { keyPrefix + (it.browseId ?: it.videoId ?: it.title) }) { hero ->
+            HomeSpotlightHero(
+                item = hero,
+                eyebrow = eyebrow,
+                onClick = { onItemClick(hero) },
+                modifier = Modifier
+                    .width(220.dp)
+                    .height(300.dp),
             )
         }
     }
@@ -383,7 +391,7 @@ fun HomeSpotlightHero(
             .clickable(onClick = onClick),
     ) {
         ArtworkImage(
-            model = (artistPhoto ?: item.thumbnailUrl).artworkAt(900),
+            model = (artistPhoto ?: item.thumbnailUrl).artworkAt(660),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),

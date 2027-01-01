@@ -2,6 +2,7 @@ package com.music.kinaavi.ui.components
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.FlingBehavior
+import androidx.compose.foundation.gestures.ScrollableDefaults
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -34,8 +35,9 @@ val LocalShelfRowChrome = staticCompositionLocalOf<ShelfRowChrome> { NoShelfRowC
 
 /** A sideways-scrolling shelf, in whatever the platform wraps one in — see [ShelfRowChrome].
  *
- * Snaps to each cell rather than stopping mid-card: a fling always settles with
- * a column aligned to the leading edge instead of leaving items cut in half.
+ * Uses a normal, free fling by default so rows glide and settle naturally
+ * (Apple Music style) instead of locking to page-sized cell snaps. Callers
+ * that genuinely want paging can still pass [rememberSnapFlingBehavior].
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -44,7 +46,7 @@ fun ShelfRow(
     horizontalArrangement: Arrangement.Horizontal,
     modifier: Modifier = Modifier,
     state: LazyListState = rememberLazyListState(),
-    flingBehavior: FlingBehavior = rememberSnapFlingBehavior(lazyListState = state),
+    flingBehavior: FlingBehavior = ScrollableDefaults.flingBehavior(),
     content: LazyListScope.() -> Unit,
 ) {
     LocalShelfRowChrome.current.Wrap(state) {

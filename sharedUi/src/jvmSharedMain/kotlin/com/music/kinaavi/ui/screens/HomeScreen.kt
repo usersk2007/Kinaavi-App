@@ -241,7 +241,11 @@ fun HomeScreen(
                     if (!topPicks.isNullOrEmpty()) {
                         onTopPickClick?.let { handler ->
                             item(key = "kinaavi_top_picks_for_you") {
-                                TopPicksForYouRow(topPicks = topPicks.orEmpty(), onClick = handler)
+                                TopPicksForYouRow(
+                                    topPicks = topPicks.orEmpty(),
+                                    onClick = handler,
+                                    onLongPress = onTopPickLongPress,
+                                )
                             }
                         }
                     }
@@ -352,27 +356,18 @@ private fun androidx.compose.foundation.lazy.LazyListScope.itemsIndexedShelves(
     shelves.forEachIndexed { index, shelf ->
         item(key = shelf.title + index) {
             val openItem: (ShelfItem) -> Unit = { item -> onItemClick(item, shelf.title) }
-            // Listen again and Quick picks are lists on the web player, as
-            // Recents is here: one pager for all three.
-            if (shelf.layout == ShelfLayout.LIST ||
-                (index == 0 && shelf.title.equals(RECENTS_TITLE, ignoreCase = true))
-            ) {
-                RecentShelf(
-                    shelf = shelf,
-                    onItemClick = openItem,
-                    onItemLongPress = onItemLongPress,
-                    currentSong = currentSong,
-                    isPlaying = isPlaying,
-                )
-            } else {
-                Shelf(
-                    shelf = shelf,
-                    onItemClick = openItem,
-                    onItemLongPress = onItemLongPress,
-                    currentSong = currentSong,
-                    isPlaying = isPlaying,
-                )
-            }
+            // Apple Music layout: every shelf — Recents, Quick picks, Listen
+            // again and LIST shelves included — is the same left-to-right row
+            // of cards. The old four-tracks-per-column pager ([RecentShelf]) is
+            // retained below for any caller that still wants it, but Home no
+            // longer pages top-to-bottom.
+            Shelf(
+                shelf = shelf,
+                onItemClick = openItem,
+                onItemLongPress = onItemLongPress,
+                currentSong = currentSong,
+                isPlaying = isPlaying,
+            )
         }
     }
 }
@@ -691,18 +686,17 @@ internal fun SectionHeader(title: String, subtitle: String = "", onShowAll: (() 
 }
 
 /**
- * "Top Picks for You" editorial row (BitChord/Apple Listen Now treatment):
- * large orange-gradient cards with concentric rings, artwork thumb and
- * title/artist, fed by the listener's own [TopPick]s.
+ * "Top Picks for You" editorial row (Apple Listen Now treatment): tall
+ * full-bleed artwork cards with a bottom scrim carrying the title/artist, fed
+ * by the listener's own [TopPick]s. Cards without artwork use a neutral
+ * surface tile rather than the old orange gradient + rings.
  */
 @Composable
-private fun TopPicksForYouRow(topPicks: List<TopPick>, onClick: (TopPick, String) -> Unit) {
-    val palettes = listOf(
-        Color(0xFFF97316) to Color(0xFFEA580C),
-        Color(0xFFFB923C) to Color(0xFFEA580C),
-        Color(0xFFF59E0B) to Color(0xFFB45309),
-        Color(0xFFEF4444) to Color(0xFFB91C1C),
-    )
+private fun TopPicksForYouRow(
+    topPicks: List<TopPick>,
+    onClick: (TopPick, String) -> Unit,
+    onLongPress: ((TopPick) -> Unit)? = null,
+) {
     Column(modifier = Modifier.padding(bottom = 6.dp)) {
         SectionHeader(title = "Top Picks for You")
         LazyRow(
@@ -710,53 +704,71 @@ private fun TopPicksForYouRow(topPicks: List<TopPick>, onClick: (TopPick, String
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             items(topPicks.take(8), key = { "tpfy-" + (it.browseId ?: it.title) }) { pick ->
-                val idx = ((pick.title.hashCode() % palettes.size) + palettes.size) % palettes.size
-                val (from, to) = palettes[idx]
+                val imageUrl = pick.images.firstOrNull()
+                val hasImage = imageUrl != null
+                val longPress: (() -> Unit)? = onLongPress?.let { callback -> { callback(pick) } }
                 Box(
                     modifier = Modifier
-                        .width(248.dp)
+                        .width(220.dp)
                         .height(300.dp)
-                        .clip(RoundedCornerShape(28.dp))
-                        .background(Brush.linearGradient(listOf(from, to)))
-                        .clickable { onClick(pick, "Top Picks for You") },
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .longPressMenuClickable(
+                            onClick = { onClick(pick, "Top Picks for You") },
+                            onLongClick = longPress,
+                        )
+                        .contextClick(longPress),
                 ) {
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        val center = Offset(size.width * 0.68f, size.height * 0.34f)
-                        listOf(52f, 88f, 126f, 166f, 208f).forEachIndexed { ringIdx, radius ->
-                            drawCircle(
-                                color = Color.White.copy(alpha = 0.30f - ringIdx * 0.045f),
-                                radius = radius.dp.toPx(),
-                                center = center,
-                                style = Stroke(width = 1.4.dp.toPx()),
-                            )
-                        }
-                    }
-                    pick.images.firstOrNull()?.let { url ->
+                    if (hasImage) {
                         com.music.kinaavi.ui.components.ArtworkImage(
-                            model = url.artworkAt(480),
+                            model = imageUrl.artworkAt(660),
                             contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                        // Bottom readability scrim for the overlaid text.
+                        Box(
                             modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .padding(14.dp)
-                                .size(72.dp)
-                                .clip(RoundedCornerShape(14.dp)),
+                                .fillMaxSize()
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            Color.Black.copy(alpha = 0f),
+                                            Color.Black.copy(alpha = 0.12f),
+                                            Color.Black.copy(alpha = 0.74f),
+                                        ),
+                                    ),
+                                ),
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Rounded.LibraryMusic,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .size(52.dp),
                         )
                     }
                     Column(
                         modifier = Modifier
                             .align(Alignment.BottomStart)
-                            .padding(16.dp)
-                            .padding(end = 84.dp),
+                            .fillMaxWidth()
+                            .padding(16.dp),
                     ) {
                         Text(
                             text = "Kinaavi Music",
                             style = MaterialTheme.typography.labelSmall,
-                            color = Color.White.copy(alpha = 0.85f),
+                            color = if (hasImage) {
+                                Color.White.copy(alpha = 0.85f)
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
                         )
                         Text(
                             text = pick.title.ifBlank { pick.subtitle },
                             style = MaterialTheme.typography.titleLarge,
-                            color = Color.White,
+                            color = if (hasImage) Color.White else MaterialTheme.colorScheme.onBackground,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -768,7 +780,11 @@ private fun TopPicksForYouRow(topPicks: List<TopPick>, onClick: (TopPick, String
                             Text(
                                 text = line2,
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = Color.White.copy(alpha = 0.85f),
+                                color = if (hasImage) {
+                                    Color.White.copy(alpha = 0.85f)
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -789,27 +805,27 @@ private fun FeaturedArtistsRow(
 ) {
     val artists = shelves.flatMap { it.items }
         .filter { it.browseId?.startsWith("UC") == true || it.title.contains("artist", ignoreCase = true) }
-        .distinctBy { it.title }
-        .take(10)
+        .distinctBy { it.browseId ?: it.title }
+        .take(12)
     if (artists.isEmpty()) return
     Column(modifier = modifier) {
         SectionHeader(title = "Featured Artists")
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = PAGE_GUTTER),
+        // One lazy row, gutter supplied as content padding (no double gutter
+        // from leading/trailing spacers), with stable keys.
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Spacer(Modifier.width(PAGE_GUTTER))
-            artists.forEachIndexed { index, item ->
+            items(
+                artists,
+                key = { "featured_artist_" + (it.browseId ?: it.videoId ?: it.title) },
+            ) { item ->
                 FeaturedArtistCard(
                     item = item,
                     onClick = { onItemClick(item, "Featured Artists") },
                     modifier = Modifier.width(212.dp),
                 )
-                Spacer(Modifier.width(14.dp))
             }
-            Spacer(Modifier.width(PAGE_GUTTER))
         }
     }
 }
@@ -841,7 +857,7 @@ private fun FeaturedArtistCard(
             modifier = Modifier.matchParentSize(),
         )
         com.music.kinaavi.ui.components.ArtworkImage(
-            model = item.thumbnailUrl.artworkAt(800),
+            model = item.thumbnailUrl.artworkAt(660),
             contentDescription = item.title,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),
@@ -1154,12 +1170,16 @@ internal fun Shelf(
         val isCurrentItem = shelf.items.playingItemMatcher(currentSong)
         val isArtistShelf = shelf.title.contains("artist", ignoreCase = true) ||
             (shelf.items.isNotEmpty() && shelf.items.all { it.browseId?.startsWith("UC") == true && it.videoId == null })
+        // Duplicate-safe stable keys (a shelf can list one item twice, or two
+        // keyless items can share a title) — see shelfCardKeys.
+        val cardKeys = shelfCardKeys(shelf.items)
         ShelfRow(
             contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             leadingCard?.let { card -> item(key = "leading") { card() } }
-            items(shelf.items) { item ->
+            items(shelf.items.size, key = { index -> cardKeys[index] }) { index ->
+                val item = shelf.items[index]
                 if (shelf.layout == ShelfLayout.VIDEO) {
                     VideoShelfCard(
                         item = item,
@@ -1188,6 +1208,11 @@ internal fun Shelf(
     }
 }
 
+/**
+ * Artist shelf card — Apple Music portrait treatment: a ~150×210 rounded,
+ * full-bleed photo (Crop) with a bottom scrim and the name over it. Replaces
+ * the old circular photo with a gradient ring. Click and long-press are kept.
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ArtistPodCard(
@@ -1195,62 +1220,63 @@ private fun ArtistPodCard(
     onClick: () -> Unit,
     onLongPress: (() -> Unit)? = null,
 ) {
-    Column(
+    val shape = RoundedCornerShape(20.dp)
+    Box(
         modifier = Modifier
-            .width(126.dp)
-            .clip(RoundedCornerShape(18.dp))
+            .width(150.dp)
+            .height(210.dp)
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
-            .contextClick(onLongPress)
-            .padding(6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .contextClick(onLongPress),
     ) {
+        ArtworkFallback(
+            title = item.title,
+            iconSize = 40.dp,
+            modifier = Modifier.matchParentSize(),
+        )
+        AsyncImage(
+            model = item.thumbnailUrl.artworkAt(CARD_ART_PX),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
+        // Bottom readability scrim.
         Box(
             modifier = Modifier
-                .size(106.dp)
-                .clip(CircleShape)
-                .border(
-                    width = 1.5.dp,
-                    brush = Brush.linearGradient(
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
                         listOf(
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.72f),
-                            MaterialTheme.colorScheme.tertiary.copy(alpha = 0.45f),
-                            Color.White.copy(alpha = 0.25f),
+                            Color.Black.copy(alpha = 0f),
+                            Color.Black.copy(alpha = 0.10f),
+                            Color.Black.copy(alpha = 0.72f),
                         ),
                     ),
-                    shape = CircleShape,
-                )
-                .padding(3.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceVariant),
-        ) {
-            ArtworkFallback(
-                title = item.title,
-                iconSize = 30.dp,
-                modifier = Modifier.matchParentSize(),
-            )
-            AsyncImage(
-                model = item.thumbnailUrl.artworkAt(CARD_ART_PX),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = item.title,
-            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-            color = MaterialTheme.colorScheme.onBackground,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+                ),
         )
-        if (item.subtitle.isNotBlank()) {
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .padding(12.dp),
+        ) {
             Text(
-                text = localizeCardSubtitle(item.subtitle),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
+                text = item.title,
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                color = Color.White,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (item.subtitle.isNotBlank()) {
+                Text(
+                    text = localizeCardSubtitle(item.subtitle),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White.copy(alpha = 0.82f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
@@ -1273,32 +1299,20 @@ fun VideoShelfCard(
     subtitleColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     placeholderColor: Color = MaterialTheme.colorScheme.surfaceVariant,
 ) {
-    val frameShape = RoundedCornerShape(20.dp)
+    // Apple Music: the 16:9 thumbnail is the card itself — rounded directly,
+    // cropped to fill, with no outer panel/padding and no inner hairline frame.
+    val videoShape = RoundedCornerShape(16.dp)
     Column(
         modifier = modifier
-            .clip(frameShape)
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.34f))
-            .border(0.7.dp, Color.White.copy(alpha = 0.12f), frameShape)
-            .padding(7.dp)
+            .clip(videoShape)
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .contextClick(onLongPress),
     ) {
-        val videoShape = RoundedCornerShape(14.dp)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(VIDEO_ASPECT)
                 .clip(videoShape)
-                .border(
-                    width = 0.85.dp,
-                    brush = Brush.verticalGradient(
-                        listOf(
-                            Color.White.copy(alpha = 0.24f),
-                            Color.White.copy(alpha = 0.05f),
-                        ),
-                    ),
-                    shape = videoShape,
-                )
                 .background(placeholderColor),
         ) {
             ArtworkFallback(
@@ -1307,7 +1321,7 @@ fun VideoShelfCard(
                 modifier = Modifier.matchParentSize(),
             )
             AsyncImage(
-                model = item.thumbnailUrl,
+                model = item.thumbnailUrl.artworkAt(720),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
@@ -1332,7 +1346,7 @@ fun VideoShelfCard(
             }
             if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
             text = item.title,
             style = MaterialTheme.typography.titleMedium,
@@ -1457,77 +1471,113 @@ internal fun ShelfCard(
     isPinned: Boolean = false,
     isCurrent: Boolean = false,
     isPlaying: Boolean = false,
+    /**
+     * Apple Music full-bleed card (default): no outer panel/background/hairline
+     * frame and no inner image border — the cover is a rounded square cropped
+     * to fill, with title/subtitle beneath it in theme colours. `false` keeps
+     * the older framed panel with the cover fitted inside.
+     */
+    appleStyle: Boolean = true,
 ) {
     val frameShape = RoundedCornerShape(20.dp)
+    val artShape = RoundedCornerShape(if (appleStyle) 18.dp else 14.dp)
     Column(
         modifier = modifier
-            .clip(frameShape)
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.34f))
-            .border(0.7.dp, Color.White.copy(alpha = 0.12f), frameShape)
-            .padding(7.dp)
+            .then(
+                if (appleStyle) {
+                    Modifier.clip(artShape)
+                } else {
+                    Modifier
+                        .clip(frameShape)
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.34f))
+                        .border(0.7.dp, Color.White.copy(alpha = 0.12f), frameShape)
+                        .padding(7.dp)
+                },
+            )
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .contextClick(onLongPress),
     ) {
-        when (item.browseId) {
-            "local:downloads" -> ServiceCard(
-                colors = listOf(Color(0xFF1E3C72), Color(0xFF2A5298)),
-                trackKey = "local:downloads",
-                icon = KinaaviIcons.Download,
-            )
-            "local:all" -> ServiceCard(
-                colors = listOf(Color(0xFF134E5E), Color(0xFF71B280)),
-                trackKey = "local:all",
-                icon = Icons.Rounded.LibraryMusic,
-            )
-            "local:cache" -> ServiceCard(
-                colors = listOf(Color(0xFF42275A), Color(0xFF734B6D)),
-                trackKey = "local:cache",
-                icon = Icons.Rounded.Cached,
-            )
-            "local:webdav" -> ServiceCard(
-                colors = listOf(Color(0xFF3A1C71), Color(0xFFD76D77)),
-                trackKey = "local:webdav",
-                icon = Icons.Rounded.Folder,
-            )
-            "local:smb" -> ServiceCard(
-                colors = listOf(Color(0xFF0F2027), Color(0xFF2C5364)),
-                trackKey = "local:smb",
-                icon = Icons.Rounded.Storage,
-            )
-            else -> {
-                val cardShape = RoundedCornerShape(14.dp)
+        // Device/local sources keep their own tile. Apple style gives them a
+        // neutral surface rounded square with the existing glyph; the classic
+        // framed style keeps the per-source gradient [ServiceCard].
+        val localIcon: ImageVector? = when (item.browseId) {
+            "local:downloads" -> KinaaviIcons.Download
+            "local:all" -> Icons.Rounded.LibraryMusic
+            "local:cache" -> Icons.Rounded.Cached
+            "local:webdav" -> Icons.Rounded.Folder
+            "local:smb" -> Icons.Rounded.Storage
+            else -> null
+        }
+        if (localIcon != null) {
+            if (appleStyle) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(1f)
-                        .clip(cardShape)
-                        .border(
-                            width = 0.85.dp,
-                            brush = Brush.verticalGradient(
-                                listOf(
-                                    Color.White.copy(alpha = 0.22f),
-                                    Color.White.copy(alpha = 0.04f),
-                                ),
-                            ),
-                            shape = cardShape,
-                        )
+                        .clip(artShape)
                         .background(MaterialTheme.colorScheme.surfaceVariant),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    ArtworkFallback(
-                        title = item.title,
-                        iconSize = 34.dp,
-                        modifier = Modifier.matchParentSize(),
-                    )
-                    com.music.kinaavi.ui.components.ArtworkImage(
-                        model = item.thumbnailUrl.artworkAt(CARD_ART_PX),
+                    Icon(
+                        imageVector = localIcon,
                         contentDescription = null,
-                        // Owner: show the whole cover inside the box (no left/right/
-                        // top/bottom cropping like a zoomed thumbnail).
-                        contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize(),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(40.dp),
                     )
-                    if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
                 }
+            } else {
+                val localColors = when (item.browseId) {
+                    "local:downloads" -> listOf(Color(0xFF1E3C72), Color(0xFF2A5298))
+                    "local:all" -> listOf(Color(0xFF134E5E), Color(0xFF71B280))
+                    "local:cache" -> listOf(Color(0xFF42275A), Color(0xFF734B6D))
+                    "local:webdav" -> listOf(Color(0xFF3A1C71), Color(0xFFD76D77))
+                    else -> listOf(Color(0xFF0F2027), Color(0xFF2C5364))
+                }
+                ServiceCard(
+                    colors = localColors,
+                    trackKey = item.browseId.orEmpty(),
+                    icon = localIcon,
+                )
+            }
+        } else {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(1f)
+                    .clip(artShape)
+                    .then(
+                        if (appleStyle) {
+                            Modifier.background(MaterialTheme.colorScheme.surfaceVariant)
+                        } else {
+                            Modifier
+                                .border(
+                                    width = 0.85.dp,
+                                    brush = Brush.verticalGradient(
+                                        listOf(
+                                            Color.White.copy(alpha = 0.22f),
+                                            Color.White.copy(alpha = 0.04f),
+                                        ),
+                                    ),
+                                    shape = artShape,
+                                )
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                        },
+                    ),
+            ) {
+                ArtworkFallback(
+                    title = item.title,
+                    iconSize = 34.dp,
+                    modifier = Modifier.matchParentSize(),
+                )
+                com.music.kinaavi.ui.components.ArtworkImage(
+                    model = item.thumbnailUrl.artworkAt(CARD_ART_PX),
+                    contentDescription = null,
+                    // Apple style crops to fill the rounded square; the classic
+                    // framed card fits the whole cover inside its bordered box.
+                    contentScale = if (appleStyle) ContentScale.Crop else ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
             }
         }
         Spacer(Modifier.height(10.dp))

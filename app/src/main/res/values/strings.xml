@@ -1456,6 +1456,16 @@
 
     <!-- Replay year story -->
     <string name="replay_year_open">Open your Replay %1$s</string>
+    <string name="replay_end_title">Replay %1$d</string>
+    <string name="replay_end_subtitle">That was your year in music.</string>
+    <string name="replay_save_video">Save video</string>
+    <string name="replay_again">Replay again</string>
+    <string name="replay_export_title">Save your Replay video</string>
+    <string name="replay_export_description">Your story is turned into a 1080p video you can share or keep in your gallery.</string>
+    <string name="replay_export_preparing">Preparing card %1$d of %2$d&#8230;</string>
+    <string name="replay_export_encoding">Making your video&#8230;</string>
+    <string name="replay_export_ready">Video ready</string>
+    <string name="replay_export_failed">Couldn&#8217;t make the video. Try again.</string>
     <string name="replay_year_building">Building your year&#8230;</string>
     <string name="replay_year_opener_start">Your</string>
     <string name="replay_year_opener_end">in Kinaavi</string>
