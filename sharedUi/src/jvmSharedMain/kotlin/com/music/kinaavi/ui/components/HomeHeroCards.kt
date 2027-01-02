@@ -135,7 +135,11 @@ fun HomeNewReleaseCard(
     }
 }
 
-/** Jan 1–7 Replay card: vertical full-height card, cover art at top, 7-day chips below. */
+/**
+ * Jan 1–7 Replay card: an editorial panel with the cover at its exact square
+ * shape (never stretched across the card and cropped on the sides), title and
+ * subtitle beside it, and the seven day chips underneath.
+ */
 @Composable
 fun HomeReplayWeekCard(
     title: String,
@@ -149,42 +153,56 @@ fun HomeReplayWeekCard(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .clickable(onClick = onClick),
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f))
+            .clickable(onClick = onClick)
+            .padding(16.dp),
     ) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(210.dp),
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            artworkUrl?.let {
-                AsyncImage(
-                    model = it.artworkAt(900),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } ?: Box(
+            Box(
                 Modifier
-                    .fillMaxSize()
+                    .size(96.dp)
+                    .clip(RoundedCornerShape(18.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant),
-            )
+            ) {
+                ArtworkFallback(
+                    title = title,
+                    iconSize = 30.dp,
+                    modifier = Modifier.matchParentSize(),
+                )
+                if (artworkUrl != null) {
+                    ArtworkImage(
+                        model = artworkUrl.artworkAt(360),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.width(10.dp))
             Box(
                 Modifier
-                    .matchParentSize()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                Color.Transparent,
-                                Color.Black.copy(alpha = 0.30f),
-                                Color.Black.copy(alpha = 0.82f),
-                            ),
-                        ),
-                    ),
-            )
-            Box(
-                Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(12.dp)
                     .size(44.dp)
                     .clip(CircleShape)
                     .background(Color(0xFF8B5CF6)),
@@ -198,48 +216,26 @@ fun HomeReplayWeekCard(
                 )
             }
         }
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(18.dp),
+        Spacer(Modifier.height(14.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-                fontWeight = FontWeight.Bold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(14.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                (1..7).map { day ->
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .size(32.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = day.toString(),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
+            (1..7).map { day ->
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .height(32.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = day.toString(),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.Bold,
+                    )
                 }
             }
         }
@@ -321,9 +317,10 @@ fun HomeHeroStack(
 }
 
 /**
- * A left-to-right row of tall (220×300dp) full-bleed hero cards. Artist
+ * A left-to-right row of square (188dp) full-bleed hero cards. Artist
  * spotlights and deep cuts share it; keys are stable and duplicates collapsed
- * so a repeated shelf entry cannot crash the lazy row.
+ * so a repeated shelf entry cannot crash the lazy row. The box is square so
+ * the square source artwork fills it exactly with no side cropping.
  */
 @Composable
 private fun HeroPortraitRow(
@@ -347,9 +344,7 @@ private fun HeroPortraitRow(
                 item = hero,
                 eyebrow = eyebrow,
                 onClick = { onItemClick(hero) },
-                modifier = Modifier
-                    .width(220.dp)
-                    .height(300.dp),
+                modifier = Modifier.width(188.dp),
             )
         }
     }
@@ -373,9 +368,10 @@ fun HomeSpotlightHero(
     }
     Box(
         modifier = modifier
-            .fillMaxWidth()
-            // Portrait card in the horizontal hero carousel; the caller sets
-            // width+height (220×300dp). Full-bleed artist photo, Apple Music style.
+            // Square card in the horizontal hero carousel; the caller sets the
+            // width (188dp) and the square aspect matches the square artist
+            // photo exactly, so no side of the picture is cut off.
+            .aspectRatio(1f)
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .clickable(onClick = onClick),

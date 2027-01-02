@@ -47,7 +47,7 @@ object TopPicks {
     private const val TAG = "Kinaavi"
 
     /** How many artists get a page fetched — and so a card. */
-    private const val ARTISTS = 3
+    private const val ARTISTS = 5
 
     /**
      * How far down the listener's chart those artists are drawn from. Every
@@ -117,6 +117,15 @@ object TopPicks {
                 )
             }
             artists.getOrNull(2)?.let { andSimilar(it, photos) }?.let(::add)
+            // The remaining ranked artists add more cards to the row, so it
+            // keeps going past the first few faces.
+            artists.drop(3).forEachIndexed { index, artist ->
+                if (index % 2 == 0) {
+                    featured(artist, photos)?.let(::add)
+                } else {
+                    andSimilar(artist, photos)?.let(::add)
+                }
+            }
             discoveryStation(mixes, artists, history)?.let(::add)
         }.shuffled()
         listOfNotNull(lead) + rest

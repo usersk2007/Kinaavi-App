@@ -253,22 +253,26 @@ fun HomeScreen(
                             }
                         }
                     }
-                    // Hero carousel count raised (owner): up to 3 featured ARTISTS
-                    // (channel items, with a real artist photo loaded below —
-                    // never a random song cover), 3 new releases, 2 deep cuts.
+                    // Hero carousel: long rows so each group keeps going on a
+                    // swipe — up to 10 featured ARTISTS (channel items, with a
+                    // real artist photo loaded below — never a random song
+                    // cover), 12 new releases, and 10 deep cuts drawn across the
+                    // whole feed rather than only its last shelf.
                     val allHeroItems = state.data.flatMap { it.items }
                     val heroArtists = allHeroItems
                         .filter { it.thumbnailUrl != null && it.browseId?.startsWith("UC") == true }
                         .distinctBy { it.browseId }
-                        .take(3)
+                        .take(10)
                     val heroNewReleases = (state.data.firstOrNull {
                         it.title.contains("new", ignoreCase = true)
                     }?.items ?: state.data.getOrNull(1)?.items.orEmpty())
-                        .filter { it.thumbnailUrl != null }
-                        .take(3)
-                    val heroDeepCuts = state.data.lastOrNull()?.items.orEmpty()
-                        .filter { it.thumbnailUrl != null && it !in heroArtists && it !in heroNewReleases }
-                        .take(2)
+                        .filter { it.thumbnailUrl != null && !it.isVideo }
+                        .distinctBy { it.browseId ?: it.videoId ?: it.title }
+                        .take(12)
+                    val heroDeepCuts = state.data.asReversed().flatMap { it.items }
+                        .filter { it.thumbnailUrl != null && !it.isVideo && it !in heroArtists && it !in heroNewReleases }
+                        .distinctBy { it.browseId ?: it.videoId ?: it.title }
+                        .take(10)
                     // Artist photo state/effect lives inside the hero item below
                     // (this LazyListScope block is not a composable context).
                     if (heroArtists.isNotEmpty() || heroNewReleases.isNotEmpty() || heroDeepCuts.isNotEmpty()) {
@@ -294,6 +298,7 @@ fun HomeScreen(
                     item {
                         FeaturedArtistsRow(
                             shelves = state.data,
+                            topPicks = topPicks.orEmpty(),
                             onItemClick = onItemClick,
                             modifier = Modifier.padding(bottom = 10.dp),
                         )
@@ -308,6 +313,17 @@ fun HomeScreen(
                                 isPlaying = isPlaying,
                             )
                         }
+                    }
+                    // New feed-card style: one long row of compact editorial
+                    // cards drawn round-robin from every shelf, so the feed
+                    // keeps producing fresh cards instead of ending at a shelf.
+                    item(key = "kinaavi_more_to_explore") {
+                        ExploreFeedRow(
+                            shelves = state.data,
+                            onItemClick = onItemClick,
+                            onItemLongPress = onItemLongPress,
+                            modifier = Modifier.padding(bottom = 12.dp),
+                        )
                     }
                     itemsIndexedShelves(
                         shelves = state.data,
@@ -690,10 +706,11 @@ internal fun SectionHeader(title: String, subtitle: String = "", onShowAll: (() 
 }
 
 /**
- * "Top Picks for You" editorial row (Apple Listen Now treatment): tall
- * full-bleed artwork cards with a bottom scrim carrying the title/artist, fed
- * by the listener's own [TopPick]s. Cards without artwork use a neutral
- * surface tile rather than the old orange gradient + rings.
+ * "Top Picks for You" editorial row (Apple Listen Now treatment): full-bleed
+ * SQUARE artwork cards with a bottom scrim carrying the title/artist, fed by
+ * the listener's own [TopPick]s. Square boxes match the square artwork source
+ * exactly — nothing is cut off at the sides. Cards without artwork use a
+ * neutral surface tile. The old "Kinaavi Music" eyebrow has been removed.
  */
 @Composable
 private fun TopPicksForYouRow(
@@ -703,7 +720,7 @@ private fun TopPicksForYouRow(
 ) {
     val picks = topPicks
         .distinctBy { it.browseId ?: it.title }
-        .take(8)
+        .take(30)
     Column(modifier = Modifier.padding(bottom = 6.dp)) {
         SectionHeader(title = "Top Picks for You")
         LazyRow(
@@ -718,8 +735,8 @@ private fun TopPicksForYouRow(
                 val longPress: (() -> Unit)? = onLongPress?.let { callback -> { callback(pick) } }
                 Box(
                     modifier = Modifier
-                        .width(220.dp)
-                        .height(300.dp)
+                        .width(210.dp)
+                        .aspectRatio(1f)
                         .clip(RoundedCornerShape(24.dp))
                         .background(MaterialTheme.colorScheme.surfaceVariant)
                         .longPressMenuClickable(
@@ -766,15 +783,6 @@ private fun TopPicksForYouRow(
                             .padding(16.dp),
                     ) {
                         Text(
-                            text = "Kinaavi Music",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (hasImage) {
-                                Color.White.copy(alpha = 0.85f)
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                        )
-                        Text(
                             text = pick.title.ifBlank { pick.subtitle },
                             style = MaterialTheme.typography.titleLarge,
                             color = if (hasImage) Color.White else MaterialTheme.colorScheme.onBackground,
@@ -805,17 +813,160 @@ private fun TopPicksForYouRow(
     }
 }
 
-/** A horizontal carousel of artist cards pulled from the feed's artist shelves. */
+/**
+ * "More to Explore": a new card style for the Home feed — compact editorial
+ * panels (a small square cover tucked beside two lines of text) instead of
+ * the tall cover-above-title cards. Drawn round-robin from every shelf, so the
+ * row mixes albums, playlists, artists and songs and runs on for a long swipe.
+ */
+@Composable
+private fun ExploreFeedRow(
+    shelves: List<HomeShelf>,
+    onItemClick: (ShelfItem, String) -> Unit,
+    onItemLongPress: ((ShelfItem) -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
+    val exploreItems = remember(shelves) { buildExploreFeed(shelves) }
+    if (exploreItems.isEmpty()) return
+    Column(modifier = modifier) {
+        SectionHeader(title = "More to Explore", subtitle = "A fresh mix from across your feed")
+        ShelfRow(
+            contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            items(
+                exploreItems.size,
+                key = { i ->
+                    "explore_feed_" + i + "_" +
+                        (exploreItems[i].browseId ?: exploreItems[i].videoId ?: exploreItems[i].title)
+                },
+            ) { i ->
+                val item = exploreItems[i]
+                FeedExploreCard(
+                    item = item,
+                    onClick = { onItemClick(item, "More to Explore") },
+                    onLongPress = onItemLongPress?.let { callback -> { callback(item) } },
+                )
+            }
+        }
+    }
+}
+
+/** Round-robin, de-duplicated feed items for [ExploreFeedRow], capped so the row stays light. */
+private fun buildExploreFeed(shelves: List<HomeShelf>): List<ShelfItem> {
+    val pools = shelves
+        .map { shelf -> shelf.items.filter { !it.isVideo && !it.thumbnailUrl.isNullOrBlank() } }
+        .filter { it.isNotEmpty() }
+    if (pools.isEmpty()) return emptyList()
+    val out = ArrayList<ShelfItem>()
+    val seen = HashSet<String>()
+    var index = 0
+    var progressed = true
+    while (progressed && out.size < 60) {
+        progressed = false
+        for (pool in pools) {
+            if (out.size >= 60) break
+            val item = pool.getOrNull(index) ?: continue
+            val id = item.browseId ?: item.videoId ?: item.title
+            if (seen.add(id)) {
+                out += item
+                progressed = true
+            }
+        }
+        index++
+    }
+    return out
+}
+
+/** One compact editorial card: exact square cover inset in a rounded panel with its text. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun FeedExploreCard(
+    item: ShelfItem,
+    onClick: () -> Unit,
+    onLongPress: (() -> Unit)? = null,
+) {
+    val shape = RoundedCornerShape(22.dp)
+    val artShape = RoundedCornerShape(14.dp)
+    Row(
+        modifier = Modifier
+            .width(264.dp)
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f))
+            .border(0.8.dp, Color.White.copy(alpha = 0.10f), shape)
+            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
+            .contextClick(onLongPress)
+            .padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(64.dp)
+                .clip(artShape)
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+        ) {
+            ArtworkFallback(
+                title = item.title,
+                iconSize = 24.dp,
+                modifier = Modifier.matchParentSize(),
+            )
+            ArtworkImage(
+                model = item.thumbnailUrl.artworkAt(CARD_ART_PX),
+                contentDescription = item.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = item.title,
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            val subtitle = localizeCardSubtitle(item.subtitle)
+            if (subtitle.isNotBlank()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * A long horizontal carousel of artist cards pulled from the feed's artist
+ * shelves, extended with the artists behind Top Picks so the row keeps going.
+ */
 @Composable
 private fun FeaturedArtistsRow(
     shelves: List<HomeShelf>,
+    topPicks: List<TopPick>,
     onItemClick: (ShelfItem, String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val artists = shelves.flatMap { it.items }
+    val shelfArtists = shelves.flatMap { it.items }
         .filter { it.browseId?.startsWith("UC") == true || it.title.contains("artist", ignoreCase = true) }
+    val pickArtists = topPicks.mapNotNull { pick ->
+        val name = pick.artistName?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+        val browseId = pick.artistBrowseId?.takeIf { it.startsWith("UC") } ?: return@mapNotNull null
+        ShelfItem(
+            title = name,
+            subtitle = "Artist",
+            thumbnailUrl = pick.images.firstOrNull(),
+            videoId = null,
+            browseId = browseId,
+        )
+    }
+    val artists = (shelfArtists + pickArtists)
         .distinctBy { it.browseId ?: it.title }
-        .take(12)
+        .take(40)
     if (artists.isEmpty()) return
     Column(modifier = modifier) {
         SectionHeader(title = "Featured Artists")
@@ -836,7 +987,7 @@ private fun FeaturedArtistsRow(
                 FeaturedArtistCard(
                     item = item,
                     onClick = { onItemClick(item, "Featured Artists") },
-                    modifier = Modifier.width(212.dp),
+                    modifier = Modifier.width(168.dp),
                 )
             }
         }
@@ -844,11 +995,12 @@ private fun FeaturedArtistsRow(
 }
 
 /**
- * Large featured-artist card — Apple Music style: the artist's real portrait
- * fills a tall rounded card edge to edge at high resolution, with the name in
- * Apple's type treatment over a light bottom gradient. Anything extra (badge,
- * border, heavy scrim) dulled the full-bleed photo and made the card read as a
- * framed tile instead of the artist themselves.
+ * Featured-artist card — Apple Music style: the artist's real photo fills a
+ * SQUARE rounded card edge to edge at the exact aspect of the square artwork
+ * source, so no side of the picture is cut off, with the name in Apple's type
+ * treatment over a light bottom gradient. Anything extra (badge, border,
+ * heavy scrim) dulled the full-bleed photo and made the card read as a framed
+ * tile instead of the artist themselves.
  */
 @Composable
 private fun FeaturedArtistCard(
@@ -865,7 +1017,7 @@ private fun FeaturedArtistCard(
     }
     Box(
         modifier = modifier
-            .height(286.dp)
+            .aspectRatio(1f)
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .clickable(onClick = onClick),
@@ -1211,9 +1363,10 @@ internal fun Shelf(
 }
 
 /**
- * Artist shelf card — Apple Music portrait treatment: a ~150×210 rounded,
- * full-bleed photo (Crop) with a bottom scrim and the name over it. Replaces
- * the old circular photo with a gradient ring. Click and long-press are kept.
+ * Artist shelf card — Apple Music treatment: a square 150dp rounded,
+ * full-bleed photo with a bottom scrim and the name over it. The square box
+ * matches the square channel/artist artwork exactly, so the sides are never
+ * cropped. Click and long-press are kept.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -1226,7 +1379,7 @@ private fun ArtistPodCard(
     Box(
         modifier = Modifier
             .width(150.dp)
-            .height(210.dp)
+            .aspectRatio(1f)
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
@@ -1483,6 +1636,10 @@ internal fun ShelfCard(
 ) {
     val frameShape = RoundedCornerShape(20.dp)
     val artShape = RoundedCornerShape(if (appleStyle) 18.dp else 14.dp)
+    // Music videos carry a 16:9 thumbnail; every other cover is square. The
+    // box follows the source's own aspect so a video thumbnail is never
+    // cropped at its sides inside a square card.
+    val artAspect = if (item.isVideo) VIDEO_ASPECT else 1f
     Column(
         modifier = modifier
             .then(
@@ -1547,7 +1704,7 @@ internal fun ShelfCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .aspectRatio(1f)
+                    .aspectRatio(artAspect)
                     .clip(artShape)
                     .then(
                         if (appleStyle) {

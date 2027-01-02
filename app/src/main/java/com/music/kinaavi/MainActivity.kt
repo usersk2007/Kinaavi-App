@@ -4712,17 +4712,21 @@ private fun KinaaviApp(
                 }
 
                 val miniArtwork = rememberMiniAutoMixArtwork(player.song, player.queue, player.queueIndex)
-                val miniFade by animateFloatAsState(
-                    targetValue = if (showNowPlaying) 0f else 1f,
-                    animationSpec = tween(200),
-                    label = "miniPlayerFade",
-                )
+                // The bars stay drawn under the opening player for the whole
+                // slide — they are not faded out the moment showNowPlaying flips.
+                // The player fades itself in over the trip (see dockFade in
+                // NowPlayingScreen), so fading the bars early exposed the Home
+                // feed under them, the "featured artist" card flashing out and
+                // then vanishing behind the rising sheet. Left opaque, the bar
+                // is veiled by the player's own backdrop and scrim as it comes
+                // up, is wiped out by the opaque player before it fully opens
+                // (the root stops drawing then — see coveredByPlayer), and is
+                // simply uncovered again as the player slides back down.
                 if (glassActive) Column(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .widthIn(max = FLOATING_BAR_MAX_WIDTH)
                         .fillMaxWidth()
-                        .graphicsLayer { alpha = miniFade }
                         .onSizeChanged { floatingBarsHeight.intValue = it.height },
                 ) {
                     QueueActionNoticeHost(queueNotice)
@@ -4768,7 +4772,6 @@ private fun KinaaviApp(
                         // already been bounded by the time it is applied.
                         .widthIn(max = FLOATING_BAR_MAX_WIDTH)
                         .fillMaxWidth()
-                        .graphicsLayer { alpha = miniFade }
                         .onSizeChanged { floatingBarsHeight.intValue = it.height },
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
